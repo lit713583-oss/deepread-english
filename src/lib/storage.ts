@@ -1,11 +1,40 @@
-import type { Document, WordEntry } from '../types';
+import type { AiProvider, AiSettings, Document, SentenceNote, WordEntry } from '../types';
 
 const STORAGE_KEYS = {
   articles: 'deepread.articles',
   vocabulary: 'deepread.vocabulary',
   currentArticleId: 'deepread.currentArticleId',
   openaiApiKey: 'deepread.openaiApiKey',
+  aiSettings: 'deepread.aiSettings',
+  sentenceNotes: 'deepread.sentenceNotes',
 } as const;
+
+export const DEFAULT_AI_SETTINGS: Record<AiProvider, AiSettings> = {
+  openai: {
+    provider: 'openai',
+    apiKey: '',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+  },
+  deepseek: {
+    provider: 'deepseek',
+    apiKey: '',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+  },
+  glm: {
+    provider: 'glm',
+    apiKey: '',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'glm-4-flash',
+  },
+  custom: {
+    provider: 'custom',
+    apiKey: '',
+    baseUrl: '',
+    model: '',
+  },
+};
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -25,6 +54,18 @@ function normalizeWordEntry(entry: WordEntry): WordEntry {
     ...entry,
     addedAt: new Date(entry.addedAt),
     status: entry.status ?? 'new',
+  };
+}
+
+function normalizeAiSettings(settings: Partial<AiSettings> | null): AiSettings {
+  const provider = settings?.provider ?? 'openai';
+  const defaults = DEFAULT_AI_SETTINGS[provider];
+
+  return {
+    provider,
+    apiKey: settings?.apiKey ?? '',
+    baseUrl: settings?.baseUrl ?? defaults.baseUrl,
+    model: settings?.model ?? defaults.model,
   };
 }
 
@@ -97,6 +138,26 @@ export const storage = {
     storage.saveVocabulary([]);
   },
 
+  getSentenceNotes(): SentenceNote[] {
+    return readJson<SentenceNote[]>(STORAGE_KEYS.sentenceNotes, []);
+  },
+
+  saveSentenceNote(note: SentenceNote): void {
+    storage.saveSentenceNotes([note, ...storage.getSentenceNotes()]);
+  },
+
+  saveSentenceNotes(notes: SentenceNote[]): void {
+    writeJson(STORAGE_KEYS.sentenceNotes, notes);
+  },
+
+  deleteSentenceNote(id: string): void {
+    storage.saveSentenceNotes(storage.getSentenceNotes().filter((note) => note.id !== id));
+  },
+
+  clearSentenceNotes(): void {
+    storage.saveSentenceNotes([]);
+  },
+
   getCurrentArticleId(): string | null {
     return localStorage.getItem(STORAGE_KEYS.currentArticleId);
   },
@@ -115,5 +176,38 @@ export const storage = {
 
   clearApiKey(): void {
     localStorage.removeItem(STORAGE_KEYS.openaiApiKey);
+  },
+
+  getDefaultAiSettings(provider: AiProvider): AiSettings {
+    return { ...DEFAULT_AI_SETTINGS[provider] };
+  },
+
+  getAiSettings(): AiSettings {
+    const existingSettings = readJson<Partial<AiSettings> | null>(STORAGE_KEYS.aiSettings, null);
+
+    if (existingSettings) {
+      return normalizeAiSettings(existingSettings);
+    }
+
+    const legacyApiKey = storage.getApiKey();
+    const migratedSettings = {
+      ...DEFAULT_AI_SETTINGS.openai,
+      apiKey: legacyApiKey,
+    };
+
+    if (legacyApiKey) {
+      storage.saveAiSettings(migratedSettings);
+    }
+
+    return migratedSettings;
+  },
+
+  saveAiSettings(settings: AiSettings): void {
+    writeJson(STORAGE_KEYS.aiSettings, normalizeAiSettings(settings));
+  },
+
+  clearAiSettings(): void {
+    localStorage.removeItem(STORAGE_KEYS.aiSettings);
+    storage.clearApiKey();
   },
 };

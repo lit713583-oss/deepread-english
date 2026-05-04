@@ -5,6 +5,7 @@ import { Reader } from './pages/Reader';
 import { Vocabulary } from './pages/Vocabulary';
 import { Settings } from './pages/Settings';
 import { ImportArticle } from './pages/ImportArticle';
+import { SentenceBank } from './pages/SentenceBank';
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
           <Route path="/reader" element={<Reader />} />
           <Route path="/import" element={<ImportArticle />} />
           <Route path="/vocabulary" element={<Vocabulary />} />
+          <Route path="/sentences" element={<SentenceBank />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

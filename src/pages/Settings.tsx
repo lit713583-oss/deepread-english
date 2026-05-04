@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { storage } from '../lib/storage';
+import type { AiProvider, AiSettings } from '../types';
+
+const providerOptions: Array<{ value: AiProvider; label: string }> = [
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'glm', label: 'GLM' },
+  { value: 'custom', label: 'Custom OpenAI-Compatible' },
+];
 
 export function Settings() {
   const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('auto');
   const [wordsPerPage, setWordsPerPage] = useState(20);
-  const [apiKey, setApiKey] = useState(() => storage.getApiKey());
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => storage.getAiSettings());
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const showSavedMessage = () => {
@@ -14,14 +22,23 @@ export function Settings() {
   };
 
   const handleSave = () => {
-    storage.saveApiKey(apiKey);
+    storage.saveAiSettings(aiSettings);
     showSavedMessage();
   };
 
-  const handleClearApiKey = () => {
-    storage.clearApiKey();
-    setApiKey('');
+  const handleClearAiSettings = () => {
+    storage.clearAiSettings();
+    setAiSettings(storage.getDefaultAiSettings('openai'));
     showSavedMessage();
+  };
+
+  const handleProviderChange = (provider: AiProvider) => {
+    const defaults = storage.getDefaultAiSettings(provider);
+
+    setAiSettings((currentSettings) => ({
+      ...defaults,
+      apiKey: currentSettings.apiKey,
+    }));
   };
 
   return (
@@ -44,17 +61,86 @@ export function Settings() {
 
         <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
           <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
-            🔑 OpenAI API Key
+            🔑 AI Provider
           </h3>
           <div className="space-y-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Provider
+              </label>
+              <select
+                value={aiSettings.provider}
+                onChange={(event) => handleProviderChange(event.target.value as AiProvider)}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {providerOptions.map((providerOption) => (
+                  <option key={providerOption.value} value={providerOption.value}>
+                    {providerOption.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                API Key
+              </label>
+              <input
+                type="password"
+                value={aiSettings.apiKey}
+                onChange={(event) =>
+                  setAiSettings((currentSettings) => ({
+                    ...currentSettings,
+                    apiKey: event.target.value,
+                  }))
+                }
+                placeholder="Enter your provider API key"
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Base URL
+              </label>
+              <input
+                type="url"
+                value={aiSettings.baseUrl}
+                onChange={(event) =>
+                  setAiSettings((currentSettings) => ({
+                    ...currentSettings,
+                    baseUrl: event.target.value,
+                  }))
+                }
+                placeholder="https://api.example.com/v1"
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Model
+              </label>
+              <input
+                type="text"
+                value={aiSettings.model}
+                onChange={(event) =>
+                  setAiSettings((currentSettings) => ({
+                    ...currentSettings,
+                    model: event.target.value,
+                  }))
+                }
+                placeholder="Model name"
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
             <input
-              type="password"
-              value={apiKey}
-              onChange={(event) => setApiKey(event.target.value)}
-              placeholder="Enter your OpenAI API key (sk-...)"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              type="hidden"
+              value={aiSettings.provider}
+              readOnly
             />
-            <div className="flex gap-2">
+            <div className="flex gap-2 pt-1">
               <button
                 type="button"
                 onClick={handleSave}
@@ -64,14 +150,14 @@ export function Settings() {
               </button>
               <button
                 type="button"
-                onClick={handleClearApiKey}
+                onClick={handleClearAiSettings}
                 className="flex-1 px-4 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors font-medium"
               >
                 🗑️ Clear
               </button>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Your API key is stored locally in your browser. This demo does not call the OpenAI API.
+              BYOK local MVP: your provider settings are stored only in this browser and used with OpenAI-compatible chat completions.
             </p>
           </div>
         </section>

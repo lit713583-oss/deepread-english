@@ -30,3 +30,24 @@ export type Settings = {
   theme: 'light' | 'dark' | 'auto';
   wordsPerPage: number;
 };
+
+export type AiProvider = 'openai' | 'deepseek' | 'glm' | 'custom';
+
+export type AiSettings = {
+  provider: AiProvider;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+};
+
+export type SentenceNote = {
+  id: string;
+  sentence: string;
+  analysis: string;
+  translation?: string;
+  sourceArticleId: string;
+  sourceArticleTitle: string;
+  createdAt: string;
+  tags: string[];
+  status: 'new' | 'learning' | 'mastered';
+};
