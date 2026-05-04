@@ -403,6 +403,13 @@ export function Review() {
                   <AnalysisWorkspace analysis={currentSentence.analysis ?? '暂无 AI 精读分析'} />
                   <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                     <p><span className="font-medium">来源文章：</span>{currentSentence.sourceArticleTitle}</p>
+                    {(currentSentence.analysisGeneratedAt || currentSentence.analysisDetailLevel || currentSentence.analysisModel || currentSentence.analysisProvider) && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {currentSentence.analysisGeneratedAt ? `Generated: ${new Date(currentSentence.analysisGeneratedAt).toLocaleString('zh-CN')}` : ''}
+                        {currentSentence.analysisDetailLevel ? ` · Mode: ${currentSentence.analysisDetailLevel}` : ''}
+                        {currentSentence.analysisModel || currentSentence.analysisProvider ? ` · Model: ${[currentSentence.analysisProvider, currentSentence.analysisModel].filter(Boolean).join(' / ')}` : ''}
+                      </p>
+                    )}
                     <p><span className="font-medium">当前状态：</span>{normalizeStatus(currentSentence.status)}</p>
                   </div>
                 </div>

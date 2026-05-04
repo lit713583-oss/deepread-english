@@ -23,12 +23,14 @@ export type AnalyzeSentenceInput = {
   paragraphText?: string;
   articleTitle?: string;
   detailLevel?: Settings['closeReadingDetailLevel'];
+  signal?: AbortSignal;
 };
 
 type ChatCompletionOptions = {
   temperature?: number;
   maxTokens?: number;
   taskLabel?: string;
+  signal?: AbortSignal;
 };
 
 const DETAIL_LEVEL_INSTRUCTIONS: Record<Settings['closeReadingDetailLevel'], string> = {
@@ -251,10 +253,13 @@ function getApiErrorMessage(status: number, response: ChatCompletionResponse, se
 }
 
 export async function analyzeSentence(input: string | AnalyzeSentenceInput, context?: string): Promise<string> {
-  return callChatCompletion(createPrompt(normalizeAnalyzeInput(input, context)), {
+  const normalizedInput = normalizeAnalyzeInput(input, context);
+
+  return callChatCompletion(createPrompt(normalizedInput), {
     temperature: 0.2,
     maxTokens: 4096,
     taskLabel: '精读',
+    signal: normalizedInput.signal,
   });
 }
 
@@ -313,8 +318,13 @@ async function callChatCompletion(prompt: string, options: ChatCompletionOptions
         temperature: options.temperature ?? 0.2,
         max_tokens: options.maxTokens ?? 4096,
       }),
+      signal: options.signal,
     });
   } catch {
+    if (options.signal?.aborted) {
+      throw new Error('请求已取消。');
+    }
+
     throw new Error('网络请求失败，请检查网络连接、baseUrl 或供应商服务状态后重试。');
   }
 

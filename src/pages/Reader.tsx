@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Languages, Sparkles, Trash2 } from 'lucide-react';
@@ -10,7 +10,7 @@ import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
 import type { LocalDictionaryLookupResult } from '../lib/localDictionary';
-import type { Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings } from '../types';
+import type { CloseReadingDetailLevel, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings } from '../types';
 
 type SentenceItem = {
   id: string;
@@ -29,10 +29,22 @@ type TermSelection = {
 
 type PanelState =
   | { type: 'idle' }
-  | { type: 'sentence'; text: string; translation?: string; localTranslationHint?: string; analysis?: string; saved: boolean }
+  | {
+      type: 'sentence';
+      text: string;
+      translation?: string;
+      localTranslationHint?: string;
+      analysis?: string;
+      analysisDetailLevel?: CloseReadingDetailLevel;
+      analysisGeneratedAt?: string;
+      analysisModel?: string;
+      analysisProvider?: string;
+      saved: boolean;
+    }
   | { type: 'term'; term: string; explanation: string; source: 'local' | 'ai' }
   | { type: 'loading'; text: string; message: string }
-  | { type: 'error'; text: string; message: string }
+  | { type: 'error'; text: string; message: string; action?: 'analysis' }
+  | { type: 'cancelled'; text: string; message: string }
   | { type: 'added'; text: string; message: string };
 
 type DragTarget = 'left' | 'right' | null;
@@ -41,6 +53,58 @@ type NoteDraft = {
   note: string;
   editingId?: string;
 } | null;
+
+type CloseReadingAnalyzeOptions = {
+  force?: boolean;
+  skipCostConfirm?: boolean;
+  skipOverwriteConfirm?: boolean;
+};
+
+const closeReadingModeDescriptions: Record<CloseReadingDetailLevel, string> = {
+  concise: '快速理解',
+  standard: '日常精读',
+  detailed: '更完整，生成较慢',
+  exam: '更详细，包含考试同义替换，消耗更多 token',
+};
+
+function formatCloseReadingMode(level: CloseReadingDetailLevel): string {
+  return level.charAt(0).toUpperCase() + level.slice(1);
+}
+
+function createAnalysisMetadata(level: CloseReadingDetailLevel) {
+  const aiSettings = storage.getAiSettings();
+
+  return {
+    analysisDetailLevel: level,
+    analysisGeneratedAt: new Date().toISOString(),
+    analysisModel: aiSettings.model || undefined,
+    analysisProvider: aiSettings.provider || undefined,
+  };
+}
+
+function QualityChecklist() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="tool-section-muted">
+      <button
+        type="button"
+        onClick={() => setIsOpen((current) => !current)}
+        className="flex w-full items-center justify-between gap-3 text-left text-sm font-medium text-slate-700 dark:text-slate-200"
+      >
+        <span>Quality checklist</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">{isOpen ? '收起' : '展开'}</span>
+      </button>
+      {isOpen && (
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
+          <li>是否选中了完整句子？</li>
+          <li>是否需要切换 detailed / exam？</li>
+          <li>是否需要带上下文重新生成？</li>
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function LocalDictionaryResultCard({ lookup }: { lookup: LocalDictionaryLookupResult }) {
   if (!lookup.entry) {
@@ -181,6 +245,10 @@ function createSentenceNote(params: {
   translation?: string;
   localTranslationHint?: string;
   analysis?: string;
+  analysisDetailLevel?: CloseReadingDetailLevel;
+  analysisGeneratedAt?: string;
+  analysisModel?: string;
+  analysisProvider?: string;
 }): SentenceNote {
   return {
     id: `sentence_${Date.now()}`,
@@ -189,6 +257,10 @@ function createSentenceNote(params: {
     translation: params.translation,
     localTranslationHint: params.localTranslationHint,
     analysis: params.analysis,
+    analysisDetailLevel: params.analysisDetailLevel,
+    analysisGeneratedAt: params.analysisGeneratedAt,
+    analysisModel: params.analysisModel,
+    analysisProvider: params.analysisProvider,
     sourceArticleId: params.sourceArticle.id,
     sourceArticleTitle: params.sourceArticle.title,
     createdAt: new Date().toISOString(),
@@ -280,6 +352,8 @@ export function Reader() {
   const [readerSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
+  const activeAnalyzeControllerRef = useRef<AbortController | null>(null);
+  const lastAnalyzeOptionsRef = useRef<CloseReadingAnalyzeOptions | null>(null);
 
   const selectedDoc = useMemo(() => {
     return articles.find((article) => article.id === selectedDocId) ?? articles[0] ?? null;
@@ -375,6 +449,10 @@ export function Reader() {
     translation?: string;
     localTranslationHint?: string;
     analysis?: string;
+    analysisDetailLevel?: CloseReadingDetailLevel;
+    analysisGeneratedAt?: string;
+    analysisModel?: string;
+    analysisProvider?: string;
   }) => {
     if (!selectedDoc) {
       return null;
@@ -395,6 +473,10 @@ export function Reader() {
           translation: params.translation ?? existingNote.translation,
           localTranslationHint: params.localTranslationHint ?? existingNote.localTranslationHint,
           analysis: params.analysis ?? existingNote.analysis,
+          analysisDetailLevel: params.analysisDetailLevel ?? existingNote.analysisDetailLevel,
+          analysisGeneratedAt: params.analysisGeneratedAt ?? existingNote.analysisGeneratedAt,
+          analysisModel: params.analysisModel ?? existingNote.analysisModel,
+          analysisProvider: params.analysisProvider ?? existingNote.analysisProvider,
           sourceArticleTitle: selectedDoc.title,
         }
       : createSentenceNote({
@@ -404,6 +486,10 @@ export function Reader() {
           translation: params.translation,
           localTranslationHint: params.localTranslationHint,
           analysis: params.analysis,
+          analysisDetailLevel: params.analysisDetailLevel,
+          analysisGeneratedAt: params.analysisGeneratedAt,
+          analysisModel: params.analysisModel,
+          analysisProvider: params.analysisProvider,
         });
 
     const nextNotes = existingNote
@@ -420,6 +506,12 @@ export function Reader() {
       storage.saveCurrentArticleId(selectedDoc.id);
     }
   }, [selectedDoc?.id]);
+
+  useEffect(() => {
+    return () => {
+      activeAnalyzeControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!dragTarget) {
@@ -455,6 +547,7 @@ export function Reader() {
   };
 
   const handleArticleChange = (articleId: string) => {
+    activeAnalyzeControllerRef.current?.abort();
     setSelectedDocId(articleId);
     storage.saveCurrentArticleId(articleId);
     setActiveSentenceId(null);
@@ -474,6 +567,7 @@ export function Reader() {
     const remainingArticles = storage.removeArticle(selectedDoc.id);
     const nextArticleId = remainingArticles[0]?.id ?? '';
 
+    activeAnalyzeControllerRef.current?.abort();
     setArticles(remainingArticles);
     setSelectedDocId(nextArticleId);
     setActiveSentenceId(null);
@@ -517,6 +611,10 @@ export function Reader() {
         translation: sentence.savedNote.translation,
         localTranslationHint: sentence.savedNote.localTranslationHint,
         analysis: sentence.savedNote.analysis,
+        analysisDetailLevel: sentence.savedNote.analysisDetailLevel,
+        analysisGeneratedAt: sentence.savedNote.analysisGeneratedAt,
+        analysisModel: sentence.savedNote.analysisModel,
+        analysisProvider: sentence.savedNote.analysisProvider,
         saved: Boolean(sentence.savedNote.analysis),
       });
       return;
@@ -559,6 +657,10 @@ export function Reader() {
         translation: activeSentence.savedNote.translation,
         localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
+        analysisDetailLevel: activeSentence.savedNote.analysisDetailLevel,
+        analysisGeneratedAt: activeSentence.savedNote.analysisGeneratedAt,
+        analysisModel: activeSentence.savedNote.analysisModel,
+        analysisProvider: activeSentence.savedNote.analysisProvider,
         saved: Boolean(activeSentence.savedNote.analysis),
       });
       return;
@@ -574,6 +676,10 @@ export function Reader() {
         translation: note?.translation,
         localTranslationHint,
         analysis: note?.analysis,
+        analysisDetailLevel: note?.analysisDetailLevel,
+        analysisGeneratedAt: note?.analysisGeneratedAt,
+        analysisModel: note?.analysisModel,
+        analysisProvider: note?.analysisProvider,
         saved: Boolean(note?.analysis),
       });
       showNotice('已使用本地词义辅助，不调用 AI。');
@@ -597,6 +703,10 @@ export function Reader() {
         translation,
         localTranslationHint: note?.localTranslationHint,
         analysis: note?.analysis,
+        analysisDetailLevel: note?.analysisDetailLevel,
+        analysisGeneratedAt: note?.analysisGeneratedAt,
+        analysisModel: note?.analysisModel,
+        analysisProvider: note?.analysisProvider,
         saved: Boolean(note?.analysis),
       });
       showNotice('翻译已保存，下次点击该句会直接复用。');
@@ -611,7 +721,35 @@ export function Reader() {
     }
   }, [activeSentence, isTranslating, readerSettings.translationMode, selectedDoc, upsertSentenceNote]);
 
-  const handleAnalyze = useCallback(async (options: { force?: boolean } = {}) => {
+  const confirmCloseReadingCost = useCallback((level: CloseReadingDetailLevel, skipCostConfirm?: boolean) => {
+    if (skipCostConfirm || level === 'concise' || level === 'standard') {
+      return true;
+    }
+
+    const confirmations = storage.getCloseReadingConfirmations();
+
+    if (level === 'detailed') {
+      if (confirmations.detailedConfirmed) {
+        return true;
+      }
+
+      const confirmed = window.confirm('详细模式会生成较长内容，可能消耗更多 token。是否继续？');
+
+      if (confirmed) {
+        storage.saveCloseReadingConfirmations({ ...confirmations, detailedConfirmed: true });
+      }
+
+      return confirmed;
+    }
+
+    return window.confirm('Exam 模式会生成更长内容，并包含考试同义替换与定位，消耗更多 token。是否继续？');
+  }, []);
+
+  const handleCancelAnalyze = useCallback(() => {
+    activeAnalyzeControllerRef.current?.abort();
+  }, []);
+
+  const handleAnalyze = useCallback(async (options: CloseReadingAnalyzeOptions = {}) => {
     if (!activeSentence || isAnalyzing) {
       return;
     }
@@ -623,12 +761,16 @@ export function Reader() {
         translation: activeSentence.savedNote.translation,
         localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
+        analysisDetailLevel: activeSentence.savedNote.analysisDetailLevel,
+        analysisGeneratedAt: activeSentence.savedNote.analysisGeneratedAt,
+        analysisModel: activeSentence.savedNote.analysisModel,
+        analysisProvider: activeSentence.savedNote.analysisProvider,
         saved: true,
       });
       return;
     }
 
-    if (activeSentence.savedNote?.analysis && options.force) {
+    if (activeSentence.savedNote?.analysis && options.force && !options.skipOverwriteConfirm) {
       const shouldOverwrite = window.confirm('这句已经保存过精读分析。确定重新生成并覆盖旧分析吗？');
 
       if (!shouldOverwrite) {
@@ -636,6 +778,19 @@ export function Reader() {
       }
     }
 
+    const detailLevel = readerSettings.closeReadingDetailLevel;
+
+    if (!confirmCloseReadingCost(detailLevel, options.skipCostConfirm)) {
+      return;
+    }
+
+    const abortController = new AbortController();
+    activeAnalyzeControllerRef.current = abortController;
+    lastAnalyzeOptionsRef.current = {
+      force: options.force,
+      skipCostConfirm: detailLevel !== 'exam',
+      skipOverwriteConfirm: true,
+    };
     setIsAnalyzing(true);
     setNotice('');
     setPanelState({
@@ -651,14 +806,17 @@ export function Reader() {
         nextSentence: activeSentenceContext.nextSentence,
         paragraphText: activeSentence.paragraphText,
         articleTitle: selectedDoc?.title,
-        detailLevel: readerSettings.closeReadingDetailLevel,
+        detailLevel,
+        signal: abortController.signal,
       });
+      const analysisMetadata = createAnalysisMetadata(detailLevel);
       const updatedNote = activeSentence.savedNote?.analysis && options.force
         ? upsertSentenceNote({
             sentence: activeSentence,
             translation: activeSentence.savedNote.translation,
             localTranslationHint: activeSentence.savedNote.localTranslationHint,
             analysis,
+            ...analysisMetadata,
           })
         : null;
 
@@ -668,6 +826,10 @@ export function Reader() {
         translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
         localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
         analysis,
+        analysisDetailLevel: updatedNote?.analysisDetailLevel ?? analysisMetadata.analysisDetailLevel,
+        analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
+        analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
+        analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
         saved: Boolean(updatedNote),
       });
 
@@ -675,15 +837,32 @@ export function Reader() {
         showNotice('已重新生成并覆盖旧精读。');
       }
     } catch (error) {
+      if (abortController.signal.aborted) {
+        setPanelState({
+          type: 'cancelled',
+          text: activeSentence.text,
+          message: '已取消生成',
+        });
+        return;
+      }
+
       setPanelState({
         type: 'error',
         text: activeSentence.text,
         message: error instanceof Error ? error.message : 'AI 精读失败，请稍后重试。',
+        action: 'analysis',
       });
     } finally {
+      if (activeAnalyzeControllerRef.current === abortController) {
+        activeAnalyzeControllerRef.current = null;
+      }
       setIsAnalyzing(false);
     }
-  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, isAnalyzing, readerSettings.closeReadingDetailLevel, selectedDoc?.title, upsertSentenceNote]);
+  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings.closeReadingDetailLevel, selectedDoc?.title, upsertSentenceNote]);
+
+  const handleRetryAnalyze = useCallback(() => {
+    void handleAnalyze(lastAnalyzeOptionsRef.current ?? { skipCostConfirm: true, skipOverwriteConfirm: true });
+  }, [handleAnalyze]);
 
   const handleSaveSentenceNote = useCallback(() => {
     if (!activeSentence || panelState.type !== 'sentence' || !panelState.analysis) {
@@ -695,6 +874,10 @@ export function Reader() {
       translation: panelState.translation,
       localTranslationHint: panelState.localTranslationHint,
       analysis: panelState.analysis,
+      analysisDetailLevel: panelState.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel,
+      analysisGeneratedAt: panelState.analysisGeneratedAt ?? new Date().toISOString(),
+      analysisModel: panelState.analysisModel ?? storage.getAiSettings().model,
+      analysisProvider: panelState.analysisProvider ?? storage.getAiSettings().provider,
     });
 
     setPanelState({
@@ -703,10 +886,14 @@ export function Reader() {
       translation: note?.translation,
       localTranslationHint: note?.localTranslationHint,
       analysis: note?.analysis,
+      analysisDetailLevel: note?.analysisDetailLevel,
+      analysisGeneratedAt: note?.analysisGeneratedAt,
+      analysisModel: note?.analysisModel,
+      analysisProvider: note?.analysisProvider,
       saved: true,
     });
     showNotice('已保存到句子库');
-  }, [activeSentence, panelState, upsertSentenceNote]);
+  }, [activeSentence, panelState, readerSettings.closeReadingDetailLevel, upsertSentenceNote]);
 
   const handleAddTerm = useCallback((term?: string) => {
     if (!activeSentence || !selectedDoc) {
@@ -964,6 +1151,7 @@ export function Reader() {
   }, [termSelection]);
 
   const handleCancelActiveSentence = useCallback(() => {
+    activeAnalyzeControllerRef.current?.abort();
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     setTermSelection(null);
@@ -1272,6 +1460,14 @@ export function Reader() {
               </p>
               <div className="rounded-2xl border border-white/60 bg-white/45 p-2 dark:border-white/10 dark:bg-white/[0.035]">
                 <div className="grid grid-cols-1 gap-2">
+                  <div className="rounded-xl bg-white/60 px-3 py-2 text-xs leading-5 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-slate-700 dark:text-slate-200">
+                        Close Reading Mode: {formatCloseReadingMode(readerSettings.closeReadingDetailLevel)}
+                      </span>
+                      <span>{closeReadingModeDescriptions[readerSettings.closeReadingDetailLevel]}</span>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => void handleTranslate()}
@@ -1286,9 +1482,9 @@ export function Reader() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleAnalyze()}
+                    onClick={isAnalyzing ? handleCancelAnalyze : () => void handleAnalyze()}
                     disabled={isAnalyzing || isTranslating}
-                    className="btn-secondary w-full py-1.5"
+                    className={`${isAnalyzing ? 'btn-danger' : 'btn-secondary'} w-full py-1.5`}
                   >
                     <Sparkles className="mr-2 h-4 w-4 opacity-70" />
                     {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
@@ -1296,6 +1492,15 @@ export function Reader() {
                       {readerSettings.closeReadingDetailLevel}
                     </span>
                   </button>
+                  {isAnalyzing && (
+                    <button
+                      type="button"
+                      onClick={handleCancelAnalyze}
+                      className="btn-danger w-full py-1.5"
+                    >
+                      取消生成
+                    </button>
+                  )}
                   {activeSentence.savedNote?.analysis && (
                     <button
                       type="button"
@@ -1455,8 +1660,20 @@ export function Reader() {
                 <AnalysisWorkspace
                   analysis={panelState.analysis}
                   footer={
-                    panelState.saved ? (
-                      <div className="space-y-2">
+                    <div className="space-y-3">
+                      {(panelState.analysisDetailLevel || panelState.analysisGeneratedAt || panelState.analysisModel || panelState.analysisProvider) && (
+                        <div className="rounded-xl bg-white/55 px-3 py-2 text-xs leading-5 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
+                          {panelState.analysisGeneratedAt && <span>Generated: {new Date(panelState.analysisGeneratedAt).toLocaleString('zh-CN')}</span>}
+                          {panelState.analysisDetailLevel && <span className="ml-2">Mode: {panelState.analysisDetailLevel}</span>}
+                          {(panelState.analysisModel || panelState.analysisProvider) && (
+                            <span className="ml-2">
+                              Model: {[panelState.analysisProvider, panelState.analysisModel].filter(Boolean).join(' / ')}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {panelState.saved ? (
+                        <>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
                           已保存到句子库
                         </p>
@@ -1468,23 +1685,27 @@ export function Reader() {
                         >
                           重新精读
                         </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleSaveSentenceNote}
-                        className="btn-success w-full"
-                      >
-                        保存到句子库
-                      </button>
-                    )
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleSaveSentenceNote}
+                          className="btn-success w-full"
+                        >
+                          保存到句子库
+                        </button>
+                      )}
+                    </div>
                   }
                 />
               )}
               {!panelState.translation && !panelState.analysis && (
-                <div className="text-sm text-slate-500 dark:text-slate-400">
-                  Choose an action above, or select a word inside the active sentence.
-                </div>
+                <>
+                  <div className="text-sm text-slate-500 dark:text-slate-400">
+                    Choose an action above, or select a word inside the active sentence.
+                  </div>
+                  <QualityChecklist />
+                </>
               )}
             </div>
           )}
@@ -1509,6 +1730,15 @@ export function Reader() {
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                 "{panelState.text}"
               </p>
+              {isAnalyzing && (
+                <button
+                  type="button"
+                  onClick={handleCancelAnalyze}
+                  className="btn-danger mt-3 w-full"
+                >
+                  取消生成
+                </button>
+              )}
             </div>
           )}
 
@@ -1523,6 +1753,36 @@ export function Reader() {
               <p className="mt-2 text-sm">
                 {panelState.message}
               </p>
+              {panelState.action === 'analysis' && (
+                <div className="mt-3 space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleRetryAnalyze}
+                    className="btn-secondary w-full"
+                  >
+                    重试精读
+                  </button>
+                  <QualityChecklist />
+                </div>
+              )}
+            </div>
+          )}
+
+          {panelState.type === 'cancelled' && (
+            <div className="message-info p-3">
+              <p className="text-sm font-medium">
+                {panelState.message}
+              </p>
+              <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
+                "{panelState.text}"
+              </p>
+              <button
+                type="button"
+                onClick={handleRetryAnalyze}
+                className="btn-secondary mt-3 w-full"
+              >
+                重新生成
+              </button>
             </div>
           )}
 

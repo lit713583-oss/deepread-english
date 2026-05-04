@@ -11,7 +11,12 @@ const STORAGE_KEYS = {
   readerNotes: 'deepread.readerNotes',
   readerSettings: 'deepread.readerSettings',
   readerLayout: 'deepread.readerLayout',
+  closeReadingConfirmations: 'deepread.closeReadingConfirmations',
 } as const;
+
+type CloseReadingConfirmations = {
+  detailedConfirmed: boolean;
+};
 
 const DEFAULT_READER_SETTINGS: Settings = {
   fontSize: 'medium',
@@ -144,6 +149,16 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
     sentenceId: note.sentenceId,
     sentence: note.sentence ?? '',
     analysis: note.analysis ?? '',
+    analysisDetailLevel:
+      note.analysisDetailLevel === 'concise' ||
+      note.analysisDetailLevel === 'standard' ||
+      note.analysisDetailLevel === 'detailed' ||
+      note.analysisDetailLevel === 'exam'
+        ? note.analysisDetailLevel
+        : undefined,
+    analysisGeneratedAt: note.analysisGeneratedAt,
+    analysisModel: note.analysisModel,
+    analysisProvider: note.analysisProvider,
     sourceArticleId: note.sourceArticleId ?? '',
     sourceArticleTitle: note.sourceArticleTitle ?? 'Unknown article',
     createdAt: note.createdAt ?? new Date().toISOString(),
@@ -356,6 +371,18 @@ export const storage = {
 
   clearReaderNotes(): void {
     storage.saveReaderNotes([]);
+  },
+
+  getCloseReadingConfirmations(): CloseReadingConfirmations {
+    const confirmations = readJson<Partial<CloseReadingConfirmations> | null>(STORAGE_KEYS.closeReadingConfirmations, null);
+
+    return {
+      detailedConfirmed: confirmations?.detailedConfirmed === true,
+    };
+  },
+
+  saveCloseReadingConfirmations(confirmations: CloseReadingConfirmations): void {
+    writeJson(STORAGE_KEYS.closeReadingConfirmations, confirmations);
   },
 
   getReaderSettings(): Settings {

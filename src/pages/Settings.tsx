@@ -282,6 +282,9 @@ export function Settings() {
             <label className="form-label">
               Close Reading Detail Level
             </label>
+            <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+              Concise：快速理解 · Standard：日常精读 · Detailed：长难句深入分析 · Exam：考试同义替换与定位
+            </p>
             <select
               value={readerSettings.closeReadingDetailLevel}
               onChange={(event) =>
@@ -297,6 +300,11 @@ export function Settings() {
               <option value="detailed">Detailed 详细</option>
               <option value="exam">Exam 考试/雅思导向</option>
             </select>
+            {readerSettings.closeReadingDetailLevel === 'exam' && (
+              <p className="-mt-4 mb-6 text-sm text-amber-700 dark:text-amber-300">
+                Exam 模式会生成更多考试定位和同义替换内容，token 消耗更高。
+              </p>
+            )}
 
             <label className="form-label">
               Words per Vocabulary Page: {readerSettings.wordsPerPage}

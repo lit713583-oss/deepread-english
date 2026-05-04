@@ -45,6 +45,8 @@ export type Settings = {
   wordsPerPage: number;
 };
 
+export type CloseReadingDetailLevel = Settings['closeReadingDetailLevel'];
+
 export type AiProvider = 'openai' | 'deepseek' | 'glm' | 'custom';
 
 export type AiSettings = {
@@ -59,6 +61,10 @@ export type SentenceNote = {
   sentenceId?: string;
   sentence: string;
   analysis?: string;
+  analysisDetailLevel?: CloseReadingDetailLevel;
+  analysisGeneratedAt?: string;
+  analysisModel?: string;
+  analysisProvider?: string;
   translation?: string;
   localTranslationHint?: string;
   sourceArticleId: string;

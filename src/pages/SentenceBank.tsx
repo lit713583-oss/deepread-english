@@ -20,6 +20,24 @@ function formatDate(date: string): string {
   }).format(parsedDate);
 }
 
+function AnalysisMeta({ note }: { note: SentenceNote }) {
+  if (!note.analysisGeneratedAt && !note.analysisDetailLevel && !note.analysisModel && !note.analysisProvider) {
+    return null;
+  }
+
+  return (
+    <div className="tool-section-muted text-xs leading-5 text-slate-500 dark:text-slate-400">
+      {note.analysisGeneratedAt && <span>Generated: {formatDate(note.analysisGeneratedAt)}</span>}
+      {note.analysisDetailLevel && <span className="ml-3">Mode: {note.analysisDetailLevel}</span>}
+      {(note.analysisModel || note.analysisProvider) && (
+        <span className="ml-3">
+          Model: {[note.analysisProvider, note.analysisModel].filter(Boolean).join(' / ')}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function SentenceBank() {
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
   const [message, setMessage] = useState('');
@@ -131,6 +149,7 @@ export function SentenceBank() {
                           <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">{note.translation}</p>
                         </div>
                       )}
+                      <AnalysisMeta note={note} />
                       <AnalysisWorkspace analysis={note.analysis ?? '暂无 AI 精读分析'} />
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <button type="button" onClick={() => updateSentenceStatus(note.id, 'mastered')} className="btn-success">已掌握</button>
