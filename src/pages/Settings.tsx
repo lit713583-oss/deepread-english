@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageHeader, PageShell } from '../components/PageLayout';
 import { storage } from '../lib/storage';
 import type { AiProvider, AiSettings, Settings as ReaderSettings } from '../types';
 
@@ -46,17 +47,12 @@ export function Settings() {
   };
 
   return (
-    <div className="page-shell-narrow">
-      <div className="space-y-6">
-        <div>
-          <p className="page-kicker">Preferences</p>
-          <h2 className="page-title mt-2">
-            Settings
-          </h2>
-          <p className="page-description">
-            Customize your learning experience
-          </p>
-        </div>
+    <PageShell narrow>
+      <PageHeader
+        eyebrow="Preferences"
+        title="Settings"
+        description="Customize your learning experience"
+      />
 
         {savedSuccess && (
           <div className="message-success">
@@ -177,7 +173,7 @@ export function Settings() {
               Font Size
             </label>
             <div className="flex gap-4">
-              {(['small', 'medium', 'large'] as const).map((size) => (
+              {(['small', 'medium', 'large', 'extraLarge'] as const).map((size) => (
                 <label key={size} className="flex items-center">
                   <input
                     type="radio"
@@ -193,7 +189,7 @@ export function Settings() {
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
                   <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
-                    {size}
+                    {size === 'extraLarge' ? 'Extra Large' : size}
                   </span>
                 </label>
               ))}
@@ -379,8 +375,7 @@ export function Settings() {
             </div>
           </div>
         </section>
-      </div>
-    </div>
+    </PageShell>
   );
 }
 

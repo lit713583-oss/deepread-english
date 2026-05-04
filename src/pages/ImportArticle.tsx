@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PageHeader, PageShell } from '../components/PageLayout';
 import { storage } from '../lib/storage';
 import type { Document } from '../types';
 
@@ -89,17 +90,12 @@ export function ImportArticle() {
   };
 
   return (
-    <div className="page-shell-narrow">
-      <div className="space-y-6">
-        <div>
-          <p className="page-kicker">Import</p>
-          <h2 className="page-title mt-2">
-            导入文章
-          </h2>
-          <p className="page-description">
-            Paste an English article and save it to your local library.
-          </p>
-        </div>
+    <PageShell narrow>
+      <PageHeader
+        eyebrow="Import"
+        title="导入文章"
+        description="Paste an English article and save it to your local library."
+      />
 
         {error && (
           <div className="message-error">
@@ -190,7 +186,6 @@ export function ImportArticle() {
             </div>
           </div>
         </section>
-      </div>
-    </div>
+    </PageShell>
   );
 }

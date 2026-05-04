@@ -1,72 +1,29 @@
 import { Link } from 'react-router-dom';
+import { PageHeader, PageSection, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
 import { mockDocuments, mockVocabulary } from '../mocks/data';
 
 export function Dashboard() {
   const recentVocabulary = mockVocabulary.slice(0, 5);
 
   return (
-    <div className="page-shell max-w-7xl">
-      <div className="space-y-8">
-        <section>
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <p className="page-kicker">Desktop close reading</p>
-              <h2 className="page-title mt-2">
-                Welcome to DeepRead English
-              </h2>
-              <p className="page-description">
-                Improve your English reading skills with curated articles and interactive learning tools
-              </p>
-            </div>
-            <Link
-              to="/import"
-              className="btn-primary whitespace-nowrap"
-            >
-              导入文章
-            </Link>
-          </div>
-        </section>
+    <PageShell>
+      <PageHeader
+        eyebrow="Desktop close reading"
+        title="Welcome to DeepRead English"
+        description="Improve your English reading skills with curated articles and interactive learning tools"
+        action={<Link to="/import" className="btn-primary whitespace-nowrap">导入文章</Link>}
+      />
 
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {mockDocuments.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              Articles Available
-            </div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {mockVocabulary.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              Words Saved
-            </div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              12
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              Total Reading Time (hours)
-            </div>
-          </div>
-        </section>
+      <StatsGrid>
+        <StatCard value={mockDocuments.length} label="Articles Available" />
+        <StatCard value={mockVocabulary.length} label="Words Saved" />
+        <StatCard value={12} label="Total Reading Time (hours)" />
+      </StatsGrid>
 
-        {/* Available Articles */}
-        <section>
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="section-title">
-              Featured Articles
-            </h3>
-            <Link
-              to="/reader"
-              className="text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100"
-            >
-              View All
-            </Link>
-          </div>
+      <PageSection
+        title="Featured Articles"
+        action={<Link to="/reader" className="text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100">View All</Link>}
+      >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {mockDocuments.map((doc) => (
               <Link
@@ -88,21 +45,12 @@ export function Dashboard() {
               </Link>
             ))}
           </div>
-        </section>
+      </PageSection>
 
-        {/* Recent Vocabulary */}
-        <section>
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="section-title">
-              Recently Added Words
-            </h3>
-            <Link
-              to="/vocabulary"
-              className="text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100"
-            >
-              View All
-            </Link>
-          </div>
+      <PageSection
+        title="Recently Added Words"
+        action={<Link to="/vocabulary" className="text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100">View All</Link>}
+      >
           <div className="surface-card overflow-hidden p-0">
             <div className="divide-y divide-slate-200/80 dark:divide-white/10">
               {recentVocabulary.map((word) => (
@@ -135,8 +83,7 @@ export function Dashboard() {
               ))}
             </div>
           </div>
-        </section>
-      </div>
-    </div>
+      </PageSection>
+    </PageShell>
   );
 }

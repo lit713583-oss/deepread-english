@@ -25,11 +25,11 @@ export type WordEntry = {
   sourceText?: string;
   contextualMeaning?: string;
   aiExplanation?: string;
-  status?: 'new' | 'learning' | 'mastered';
+  status?: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
 };
 
 export type Settings = {
-  fontSize: 'small' | 'medium' | 'large';
+  fontSize: 'small' | 'medium' | 'large' | 'extraLarge';
   lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
   translationMode: 'ai' | 'local';
@@ -56,7 +56,22 @@ export type SentenceNote = {
   sourceArticleTitle: string;
   createdAt: string;
   tags: string[];
-  status: 'new' | 'learning' | 'mastered';
+  status: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
+};
+
+export type ReaderNote = {
+  id: string;
+  articleId: string;
+  sentenceId?: string;
+  text: string;
+  selectedText: string;
+  note?: string;
+  noteType: 'bold' | 'highlight' | 'note';
+  styleType: 'bold' | 'note';
+  startOffset?: number;
+  endOffset?: number;
+  createdAt: string;
+  updatedAt?: string;
 };
 
 export type ReaderLayoutSettings = {

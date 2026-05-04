@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import type { AiSettings, Document, SentenceNote, WordEntry } from '../types';
@@ -214,17 +215,12 @@ ${note.analysis ?? '暂无 AI 精读分析'}
   };
 
   return (
-    <div className="page-shell max-w-4xl">
-      <div className="space-y-6">
-        <div>
-          <p className="page-kicker">Local data</p>
-          <h2 className="page-title mt-2">
-            Backup & Export
-          </h2>
-          <p className="page-description">
-            Back up local learning data and export study materials
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        eyebrow="Local data"
+        title="Backup & Export"
+        description="Back up local learning data and export study materials"
+      />
 
         {message && (
           <div
@@ -238,26 +234,11 @@ ${note.analysis ?? '暂无 AI 精读分析'}
           </div>
         )}
 
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {articles.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Articles</div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {vocabulary.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Vocabulary</div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {sentenceNotes.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Sentences</div>
-          </div>
-        </section>
+        <StatsGrid>
+          <StatCard value={articles.length} label="Articles" />
+          <StatCard value={vocabulary.length} label="Vocabulary" />
+          <StatCard value={sentenceNotes.length} label="Sentences" />
+        </StatsGrid>
 
         <section className="surface-card">
           <h3 className="section-title mb-4">
@@ -330,7 +311,6 @@ ${note.analysis ?? '暂无 AI 精读分析'}
             This clears articles, vocabulary, sentence notes, and current article ID. AI settings are kept.
           </p>
         </section>
-      </div>
-    </div>
+    </PageShell>
   );
 }

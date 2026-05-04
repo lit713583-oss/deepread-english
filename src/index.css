@@ -26,11 +26,39 @@
 
 @layer components {
   .page-shell {
-    @apply mx-auto max-w-6xl px-6 py-8;
+    @apply mx-auto max-w-[1120px] px-6 py-8 md:px-8 md:py-10;
   }
 
   .page-shell-narrow {
-    @apply mx-auto max-w-3xl px-6 py-8;
+    @apply mx-auto max-w-3xl px-7 py-9;
+  }
+
+  .page-shell--narrow {
+    @apply max-w-[760px];
+  }
+
+  .page-content {
+    @apply space-y-7;
+  }
+
+  .page-header {
+    @apply flex flex-col gap-4 md:flex-row md:items-start md:justify-between;
+  }
+
+  .page-section {
+    @apply space-y-4;
+  }
+
+  .section-header {
+    @apply flex items-end justify-between gap-4;
+  }
+
+  .stats-grid {
+    @apply grid grid-cols-1 gap-4 md:grid-cols-3;
+  }
+
+  .filter-bar {
+    @apply grid grid-cols-1 gap-4 rounded-2xl border border-white/70 bg-white/70 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.045)] backdrop-blur-xl md:grid-cols-3 dark:border-white/10 dark:bg-white/[0.055] dark:shadow-none;
   }
 
   .page-kicker {
@@ -54,23 +82,23 @@
   }
 
   .surface-card {
-    @apply rounded-xl border border-slate-200/80 bg-white/80 p-6 shadow-sm shadow-slate-200/40 backdrop-blur dark:border-white/10 dark:bg-[#202326]/85 dark:shadow-none;
+    @apply rounded-2xl border border-white/70 bg-white/70 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.045)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-none;
   }
 
   .surface-card-compact {
-    @apply rounded-xl border border-slate-200/80 bg-white/80 p-4 shadow-sm shadow-slate-200/30 backdrop-blur dark:border-white/10 dark:bg-[#202326]/85 dark:shadow-none;
+    @apply rounded-2xl border border-white/70 bg-white/70 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.04)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-none;
   }
 
   .soft-panel {
-    @apply rounded-lg border border-slate-200/70 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.04];
+    @apply rounded-2xl border border-slate-200/60 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.035];
   }
 
   .workspace-pane {
-    @apply border-slate-200/70 bg-stone-50/85 dark:border-white/10 dark:bg-[#1b1e21];
+    @apply border-slate-200/60 bg-stone-50/75 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.035];
   }
 
   .reader-paper {
-    @apply bg-[#fbfaf8] text-slate-800 dark:bg-[#181b1e] dark:text-slate-100;
+    @apply bg-[#fbfaf8] text-slate-800 dark:bg-[#17191c] dark:text-slate-100;
   }
 
   .splitter {
@@ -78,11 +106,31 @@
   }
 
   .tool-section {
-    @apply rounded-xl border border-slate-200/75 bg-white/75 p-4 shadow-sm shadow-slate-200/30 dark:border-white/10 dark:bg-white/[0.045] dark:shadow-none;
+    @apply rounded-2xl border border-white/70 bg-white/65 p-4 shadow-[0_12px_32px_rgba(15,23,42,0.035)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-none;
   }
 
   .tool-section-muted {
-    @apply rounded-xl border border-slate-200/60 bg-slate-50/80 p-4 dark:border-white/10 dark:bg-white/[0.03];
+    @apply rounded-2xl border border-slate-200/50 bg-slate-50/65 p-4 dark:border-white/10 dark:bg-white/[0.035];
+  }
+
+  .analysis-workspace {
+    @apply space-y-4 rounded-[20px] border border-white/70 bg-white/70 p-4 shadow-[0_18px_48px_rgba(15,23,42,0.05)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-none;
+  }
+
+  .analysis-section-card {
+    @apply rounded-2xl border border-slate-200/55 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.04];
+  }
+
+  .analysis-section-header {
+    @apply mb-3 flex items-center gap-2 border-b border-slate-200/70 pb-2 dark:border-white/10;
+  }
+
+  .analysis-section-rule {
+    @apply h-4 w-1 rounded-full bg-stone-400/80 dark:bg-stone-300/60;
+  }
+
+  .analysis-section-title {
+    @apply text-sm font-semibold tracking-tight text-slate-950 dark:text-slate-50;
   }
 
   .empty-state {
@@ -94,15 +142,15 @@
   }
 
   .reader-sentence {
-    @apply relative cursor-pointer rounded-md px-1.5 py-0.5 text-slate-800 transition-[background-color,box-shadow,border-color] duration-150 dark:text-slate-100;
+    @apply relative box-decoration-clone cursor-pointer rounded-md px-1.5 py-0.5 text-slate-800 transition-[background-color,box-shadow,border-color] duration-150 dark:text-slate-100;
   }
 
   .reader-sentence-hover {
-    @apply bg-amber-100/55 shadow-[inset_0_0_0_1px_rgba(180,83,9,0.13)] dark:bg-amber-300/[0.08] dark:shadow-[inset_0_0_0_1px_rgba(252,211,77,0.13)];
+    @apply bg-stone-200/55 shadow-[inset_0_0_0_1px_rgba(120,113,108,0.14)] dark:bg-white/[0.055] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09)];
   }
 
   .reader-sentence-active {
-    @apply border-l-2 border-slate-500 bg-slate-100/85 shadow-[inset_0_0_0_1px_rgba(100,116,139,0.22)] dark:border-slate-400 dark:bg-white/[0.08] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)];
+    @apply rounded-lg border-l-[3px] border-stone-500 bg-stone-200/65 shadow-[inset_0_0_0_1px_rgba(120,113,108,0.16),0_1px_0_rgba(255,255,255,0.55)] dark:border-stone-300/80 dark:bg-white/[0.075] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)];
   }
 
   .reader-sentence-saved {
@@ -113,12 +161,20 @@
     @apply underline decoration-dotted decoration-slate-400 underline-offset-4 dark:decoration-slate-500;
   }
 
+  .reader-inline-note {
+    @apply rounded-md bg-stone-200/70 px-0.5 font-semibold text-slate-950 decoration-transparent dark:bg-white/[0.1] dark:text-white;
+  }
+
+  .reader-inline-user-note {
+    @apply rounded-md underline decoration-dotted decoration-stone-500 underline-offset-4 dark:decoration-stone-300;
+  }
+
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 dark:focus:ring-slate-600;
+    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium transition-colors active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 dark:focus:ring-slate-600;
   }
 
   .btn-primary {
-    @apply btn bg-slate-900 text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white;
+    @apply btn bg-slate-900 text-white shadow-sm shadow-slate-300/30 hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950 dark:shadow-none dark:hover:bg-white;
   }
 
   .btn-secondary {
@@ -130,15 +186,15 @@
   }
 
   .btn-danger {
-    @apply btn border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50;
+    @apply btn border border-rose-200/80 bg-rose-50/70 text-rose-700 hover:bg-rose-100/80 dark:border-rose-900/50 dark:bg-rose-950/20 dark:text-rose-300 dark:hover:bg-rose-950/35;
   }
 
   .btn-success {
-    @apply btn border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50;
+    @apply btn border border-stone-200 bg-stone-100 text-stone-800 hover:bg-stone-200 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-100 dark:hover:bg-white/[0.1];
   }
 
   .btn-accent {
-    @apply btn border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/35 dark:text-sky-300 dark:hover:bg-sky-950/55;
+    @apply btn border border-slate-200 bg-slate-100/80 text-slate-800 hover:bg-slate-200/80 dark:border-white/10 dark:bg-white/[0.065] dark:text-slate-100 dark:hover:bg-white/[0.12];
   }
 
   .form-label {
@@ -146,7 +202,7 @@
   }
 
   .form-control {
-    @apply w-full rounded-lg border border-slate-200 bg-white/80 px-4 py-2 text-slate-900 placeholder-slate-400 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-slate-500 dark:focus:ring-slate-700;
+    @apply w-full rounded-xl border border-slate-200/80 bg-white/70 px-4 py-2.5 text-slate-900 placeholder-slate-400 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-slate-500 dark:focus:ring-slate-700;
   }
 
   .message-success {

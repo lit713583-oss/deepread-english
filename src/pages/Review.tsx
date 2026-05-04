@@ -1,11 +1,50 @@
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
+import { AnalysisWorkspace } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
+import { FilterBar, PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
+import { lookupLocalTerm } from '../lib/localDictionary';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import type { SentenceNote, WordEntry } from '../types';
 
-type ReviewMode = 'vocabulary' | 'sentences';
+type ContentFilter = 'all' | 'vocabulary' | 'sentences';
+type StatusFilter = 'all' | 'learning' | 'mastered' | 'unknown' | 'today';
+type SortOption = 'newest' | 'oldest' | 'learning_first' | 'mastered_first';
+type ReviewStatus = NonNullable<WordEntry['status'] | SentenceNote['status']>;
+
+const statusOrder: Record<ReviewStatus, number> = {
+  needs_review: 0,
+  learning: 1,
+  new: 2,
+  mastered: 3,
+  ignored: 4,
+};
+
+function normalizeStatus(status: WordEntry['status'] | SentenceNote['status'] | undefined): ReviewStatus {
+  if (status === 'mastered' || status === 'learning' || status === 'needs_review' || status === 'ignored' || status === 'new') {
+    return status;
+  }
+
+  return 'learning';
+}
+
+function getStatusClass(status: ReviewStatus): string {
+  if (status === 'mastered') {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300';
+  }
+
+  if (status === 'learning' || status === 'needs_review') {
+    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300';
+  }
+
+  return 'border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300';
+}
+
+function getTime(value: string | Date): number {
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
 
 function getNextIndex(currentIndex: number, total: number): number {
   if (total === 0) {
@@ -15,20 +54,58 @@ function getNextIndex(currentIndex: number, total: number): number {
   return (currentIndex + 1) % total;
 }
 
-function getStatusClass(status: WordEntry['status'] | SentenceNote['status']): string {
-  if (status === 'mastered') {
-    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300';
+function matchesStatus(status: ReviewStatus, filter: StatusFilter): boolean {
+  if (filter === 'all' || filter === 'today') {
+    return true;
   }
 
-  if (status === 'learning') {
-    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300';
+  if (filter === 'unknown') {
+    return status === 'new' || status === 'needs_review' || status === 'ignored';
   }
 
-  return 'border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300';
+  return status === filter;
+}
+
+function sortVocabulary(words: WordEntry[], sortBy: SortOption): WordEntry[] {
+  return [...words].sort((a, b) => {
+    if (sortBy === 'oldest') {
+      return getTime(a.addedAt) - getTime(b.addedAt);
+    }
+    if (sortBy === 'learning_first') {
+      return statusOrder[normalizeStatus(a.status)] - statusOrder[normalizeStatus(b.status)];
+    }
+    if (sortBy === 'mastered_first') {
+      return statusOrder[normalizeStatus(b.status)] - statusOrder[normalizeStatus(a.status)];
+    }
+
+    return getTime(b.addedAt) - getTime(a.addedAt);
+  });
+}
+
+function sortSentences(notes: SentenceNote[], sortBy: SortOption): SentenceNote[] {
+  return [...notes].sort((a, b) => {
+    if (sortBy === 'oldest') {
+      return getTime(a.createdAt) - getTime(b.createdAt);
+    }
+    if (sortBy === 'learning_first') {
+      return statusOrder[normalizeStatus(a.status)] - statusOrder[normalizeStatus(b.status)];
+    }
+    if (sortBy === 'mastered_first') {
+      return statusOrder[normalizeStatus(b.status)] - statusOrder[normalizeStatus(a.status)];
+    }
+
+    return getTime(b.createdAt) - getTime(a.createdAt);
+  });
+}
+
+function getWordAiContent(word: WordEntry): string {
+  return word.contextualMeaning ?? word.aiExplanation ?? '';
 }
 
 export function Review() {
-  const [mode, setMode] = useState<ReviewMode>('vocabulary');
+  const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [vocabulary, setVocabulary] = useState<WordEntry[]>(() => storage.getVocabulary());
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
   const [wordIndex, setWordIndex] = useState(0);
@@ -41,23 +118,45 @@ export function Review() {
     return new Map(articles.map((article) => [article.id, article.title]));
   }, []);
 
-  const currentWord = vocabulary[wordIndex] ?? null;
-  const currentSentence = sentenceNotes[sentenceIndex] ?? null;
-  const totalReviewCount = vocabulary.length + sentenceNotes.length;
+  const filteredVocabulary = useMemo(() => {
+    return sortVocabulary(
+      vocabulary.filter((word) => matchesStatus(normalizeStatus(word.status), statusFilter)),
+      sortBy,
+    );
+  }, [sortBy, statusFilter, vocabulary]);
 
-  const handleModeChange = (nextMode: ReviewMode) => {
-    setMode(nextMode);
+  const filteredSentences = useMemo(() => {
+    return sortSentences(
+      sentenceNotes.filter((note) => matchesStatus(normalizeStatus(note.status), statusFilter)),
+      sortBy,
+    );
+  }, [sentenceNotes, sortBy, statusFilter]);
+
+  const resetReviewProgress = () => {
+    setWordIndex(0);
+    setSentenceIndex(0);
     setShowWordAnswer(false);
     setShowSentenceAnalysis(false);
   };
 
+  const safeWordIndex = filteredVocabulary.length > 0 ? Math.min(wordIndex, filteredVocabulary.length - 1) : 0;
+  const safeSentenceIndex = filteredSentences.length > 0 ? Math.min(sentenceIndex, filteredSentences.length - 1) : 0;
+  const currentWord = filteredVocabulary[safeWordIndex] ?? null;
+  const currentSentence = filteredSentences[safeSentenceIndex] ?? null;
+  const learningCount =
+    vocabulary.filter((word) => normalizeStatus(word.status) === 'learning' || normalizeStatus(word.status) === 'needs_review').length +
+    sentenceNotes.filter((note) => normalizeStatus(note.status) === 'learning' || normalizeStatus(note.status) === 'needs_review').length;
+  const masteredCount =
+    vocabulary.filter((word) => normalizeStatus(word.status) === 'mastered').length +
+    sentenceNotes.filter((note) => normalizeStatus(note.status) === 'mastered').length;
+
   const handleNextWord = () => {
-    setWordIndex((currentIndex) => getNextIndex(currentIndex, vocabulary.length));
+    setWordIndex((currentIndex) => getNextIndex(Math.min(currentIndex, Math.max(filteredVocabulary.length - 1, 0)), filteredVocabulary.length));
     setShowWordAnswer(false);
   };
 
   const handleNextSentence = () => {
-    setSentenceIndex((currentIndex) => getNextIndex(currentIndex, sentenceNotes.length));
+    setSentenceIndex((currentIndex) => getNextIndex(Math.min(currentIndex, Math.max(filteredSentences.length - 1, 0)), filteredSentences.length));
     setShowSentenceAnalysis(false);
   };
 
@@ -66,10 +165,7 @@ export function Review() {
       return;
     }
 
-    const nextVocabulary = vocabulary.map((word) =>
-      word.id === currentWord.id ? { ...word, status } : word,
-    );
-
+    const nextVocabulary = vocabulary.map((word) => (word.id === currentWord.id ? { ...word, status } : word));
     storage.saveVocabulary(nextVocabulary);
     setVocabulary(nextVocabulary);
   };
@@ -79,229 +175,184 @@ export function Review() {
       return;
     }
 
-    const nextSentenceNotes = sentenceNotes.map((note) =>
-      note.id === currentSentence.id ? { ...note, status } : note,
-    );
-
+    const nextSentenceNotes = sentenceNotes.map((note) => (note.id === currentSentence.id ? { ...note, status } : note));
     storage.saveSentenceNotes(nextSentenceNotes);
     setSentenceNotes(nextSentenceNotes);
   };
 
+  const showVocabulary = contentFilter === 'all' || contentFilter === 'vocabulary';
+  const showSentences = contentFilter === 'all' || contentFilter === 'sentences';
+
   return (
-    <div className="page-shell">
-      <div className="space-y-6">
+    <PageShell>
+      <PageHeader
+        eyebrow="Focused practice"
+        title="Review Center"
+        description="Review saved vocabulary and sentences with lightweight filters"
+      />
+
+      <StatsGrid>
+        <StatCard value={vocabulary.length} label="生词总数" />
+        <StatCard value={sentenceNotes.length} label="句子总数" />
+        <StatCard value={learningCount} label="Learning 数量" />
+        <StatCard value={masteredCount} label="Mastered 数量" />
+        <StatCard value={vocabulary.length + sentenceNotes.length} label="今日复习数量" />
+      </StatsGrid>
+
+      <FilterBar>
         <div>
-          <p className="page-kicker">Focused practice</p>
-          <h2 className="page-title mt-2">
-            Review Center
-          </h2>
-          <p className="page-description">
-            Review saved vocabulary and sentences in one focused place
-          </p>
-        </div>
-
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {vocabulary.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              生词数量
-            </div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {sentenceNotes.length}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              句子数量
-            </div>
-          </div>
-          <div className="surface-card">
-            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
-              {totalReviewCount}
-            </div>
-            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-              今日可复习数量
-            </div>
-          </div>
-        </section>
-
-        <div className="surface-card-compact flex gap-2 p-2">
-          <button
-            type="button"
-            onClick={() => handleModeChange('vocabulary')}
-            className={`flex-1 px-4 py-2 rounded font-medium transition-colors ${
-              mode === 'vocabulary'
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]'
-            }`}
+          <label className="form-label">Content</label>
+          <select
+            value={contentFilter}
+            onChange={(event) => {
+              setContentFilter(event.target.value as ContentFilter);
+              resetReviewProgress();
+            }}
+            className="form-control"
           >
-            生词复习
-          </button>
-          <button
-            type="button"
-            onClick={() => handleModeChange('sentences')}
-            className={`flex-1 px-4 py-2 rounded font-medium transition-colors ${
-              mode === 'sentences'
-                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]'
-            }`}
-          >
-            句子复习
-          </button>
+            <option value="all">All</option>
+            <option value="vocabulary">Vocabulary</option>
+            <option value="sentences">Sentences</option>
+          </select>
         </div>
+        <div>
+          <label className="form-label">Status</label>
+          <select
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value as StatusFilter);
+              resetReviewProgress();
+            }}
+            className="form-control"
+          >
+            <option value="all">All</option>
+            <option value="learning">Learning</option>
+            <option value="mastered">Mastered</option>
+            <option value="unknown">Unknown / Needs Review</option>
+            <option value="today">Today</option>
+          </select>
+        </div>
+        <div>
+          <label className="form-label">Sort</label>
+          <select
+            value={sortBy}
+            onChange={(event) => {
+              setSortBy(event.target.value as SortOption);
+              resetReviewProgress();
+            }}
+            className="form-control"
+          >
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="learning_first">Learning first</option>
+            <option value="mastered_first">Mastered first</option>
+          </select>
+        </div>
+      </FilterBar>
 
-        {mode === 'vocabulary' && (
-          <section className="surface-card">
-            {currentWord ? (
-              <div className="space-y-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                      Word / Phrase
-                    </p>
-                    <h3 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
-                      {currentWord.word}
-                    </h3>
-                  </div>
-                  <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(currentWord.status ?? 'new')}`}>
-                    {currentWord.status ?? 'new'}
-                  </span>
+      {showVocabulary && (
+        <section className="surface-card">
+          {currentWord ? (
+            <div className="space-y-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Vocabulary</p>
+                  <h3 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">{currentWord.word}</h3>
                 </div>
-
-                {showWordAnswer ? (
-                  <div className="tool-section-muted space-y-3">
-                    <p className="text-slate-700 dark:text-slate-200">
-                      <span className="font-medium">释义/状态：</span>
-                      {currentWord.definition} / {currentWord.status ?? 'new'}
-                    </p>
-                    <p className="text-slate-700 dark:text-slate-200">
-                      <span className="font-medium">来源文章：</span>
-                      {currentWord.articleId ? articleTitleById.get(currentWord.articleId) ?? currentWord.articleId : '未记录'}
-                    </p>
-                    <p className="text-slate-700 dark:text-slate-200">
-                      <span className="font-medium">来源句子：</span>
-                      {currentWord.sourceText ?? currentWord.examples[0] ?? '未记录'}
-                    </p>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowWordAnswer(true)}
-                    className="btn-accent w-full py-3"
-                  >
-                    显示答案
-                  </button>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => updateWordStatus('mastered')}
-                    className="btn-success py-3"
-                  >
-                    认识
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateWordStatus('learning')}
-                    className="btn-secondary py-3"
-                  >
-                    不认识
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextWord}
-                    className="btn-primary py-3"
-                  >
-                    下一个
-                  </button>
-                </div>
+                <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(normalizeStatus(currentWord.status))}`}>
+                  {normalizeStatus(currentWord.status)}
+                </span>
               </div>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-slate-500 dark:text-slate-400 text-lg mb-4">
-                  还没有可复习的生词。
-                </p>
-                <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
-                  去 Reader 添加生词
-                </Link>
-              </div>
-            )}
-          </section>
-        )}
 
-        {mode === 'sentences' && (
-          <section className="surface-card">
-            {currentSentence ? (
-              <div className="space-y-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                      Sentence
-                    </p>
-                    <p className="text-2xl leading-9 font-semibold text-slate-900 dark:text-slate-50">
-                      {currentSentence.sentence}
-                    </p>
-                  </div>
-                  <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(currentSentence.status)}`}>
-                    {currentSentence.status}
-                  </span>
-                </div>
-
-                {showSentenceAnalysis ? (
+              {showWordAnswer ? (
+                <div className="space-y-4">
+                  {lookupLocalTerm(currentWord.word) && (
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">本地释义</p>
+                      <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
+                        {lookupLocalTerm(currentWord.word)?.chinese} / {lookupLocalTerm(currentWord.word)?.english}
+                      </p>
+                    </div>
+                  )}
                   <div className="tool-section-muted">
-                    <MarkdownContent content={currentSentence.analysis ?? '暂无 AI 精读分析'} />
+                    <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
+                    {getWordAiContent(currentWord) ? (
+                      <MarkdownContent content={getWordAiContent(currentWord)} />
+                    ) : (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">{currentWord.definition}</p>
+                    )}
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowSentenceAnalysis(true)}
-                    className="btn-accent w-full py-3"
-                  >
-                    显示分析
-                  </button>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => updateSentenceStatus('mastered')}
-                    className="btn-success py-3"
-                  >
-                    已掌握
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateSentenceStatus('learning')}
-                    className="btn-secondary py-3"
-                  >
-                    继续学习
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextSentence}
-                    className="btn-primary py-3"
-                  >
-                    下一个
-                  </button>
+                  <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                    <p><span className="font-medium">来源文章：</span>{currentWord.sourceArticleTitle ?? (currentWord.articleId ? articleTitleById.get(currentWord.articleId) ?? currentWord.articleId : '未记录')}</p>
+                    <p><span className="font-medium">来源句子：</span>{currentWord.sourceText ?? currentWord.examples[0] ?? '未记录'}</p>
+                    <p><span className="font-medium">当前状态：</span>{normalizeStatus(currentWord.status)}</p>
+                  </div>
                 </div>
+              ) : (
+                <button type="button" onClick={() => setShowWordAnswer(true)} className="btn-accent w-full py-3">显示答案</button>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <button type="button" onClick={() => updateWordStatus('mastered')} className="btn-success py-3">认识</button>
+                <button type="button" onClick={() => updateWordStatus('needs_review')} className="btn-secondary py-3">不认识</button>
+                <button type="button" onClick={handleNextWord} className="btn-primary py-3">下一个</button>
               </div>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-slate-500 dark:text-slate-400 text-lg mb-4">
-                  还没有可复习的句子。
-                </p>
-                <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
-                  去 Reader 保存句子
-                </Link>
+            </div>
+          ) : (
+            <div className="empty-state">
+              <p className="mb-4 text-lg">没有符合条件的生词。</p>
+              <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">去 Reader 添加生词</Link>
+            </div>
+          )}
+        </section>
+      )}
+
+      {showSentences && (
+        <section className="surface-card">
+          {currentSentence ? (
+            <div className="space-y-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Sentence</p>
+                  <p className="text-2xl font-semibold leading-9 text-slate-900 dark:text-slate-50">{currentSentence.sentence}</p>
+                </div>
+                <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(normalizeStatus(currentSentence.status))}`}>
+                  {normalizeStatus(currentSentence.status)}
+                </span>
               </div>
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+
+              {showSentenceAnalysis ? (
+                <div className="space-y-4">
+                  {currentSentence.translation && (
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">翻译</p>
+                      <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">{currentSentence.translation}</p>
+                    </div>
+                  )}
+                  <AnalysisWorkspace analysis={currentSentence.analysis ?? '暂无 AI 精读分析'} />
+                  <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                    <p><span className="font-medium">来源文章：</span>{currentSentence.sourceArticleTitle}</p>
+                    <p><span className="font-medium">当前状态：</span>{normalizeStatus(currentSentence.status)}</p>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setShowSentenceAnalysis(true)} className="btn-accent w-full py-3">显示分析</button>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <button type="button" onClick={() => updateSentenceStatus('mastered')} className="btn-success py-3">已掌握</button>
+                <button type="button" onClick={() => updateSentenceStatus('learning')} className="btn-secondary py-3">继续学习</button>
+                <button type="button" onClick={handleNextSentence} className="btn-primary py-3">下一个</button>
+              </div>
+            </div>
+          ) : (
+            <div className="empty-state">
+              <p className="mb-4 text-lg">没有符合条件的句子。</p>
+              <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">去 Reader 保存句子</Link>
+            </div>
+          )}
+        </section>
+      )}
+    </PageShell>
   );
 }
-

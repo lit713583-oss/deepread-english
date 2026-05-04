@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 
 export function MarkdownContent({ content }: { content: string }) {
   return (
-    <div className="deepread-markdown text-sm leading-6 text-slate-700 dark:text-slate-200">
+    <div className="deepread-markdown text-[0.95em] leading-[inherit] text-slate-700 dark:text-slate-200">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

@@ -1,4 +1,4 @@
-import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, SentenceNote, Settings, WordEntry } from '../types';
+import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, WordEntry } from '../types';
 
 const STORAGE_KEYS = {
   articles: 'deepread.articles',
@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   openaiApiKey: 'deepread.openaiApiKey',
   aiSettings: 'deepread.aiSettings',
   sentenceNotes: 'deepread.sentenceNotes',
+  readerNotes: 'deepread.readerNotes',
   readerSettings: 'deepread.readerSettings',
   readerLayout: 'deepread.readerLayout',
 } as const;
@@ -92,6 +93,15 @@ function normalizeDocument(article: Partial<Document>): Document {
 }
 
 function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
+  const status =
+    entry.status === 'mastered' ||
+    entry.status === 'learning' ||
+    entry.status === 'needs_review' ||
+    entry.status === 'ignored' ||
+    entry.status === 'new'
+      ? entry.status
+      : 'learning';
+
   return {
     ...entry,
     id: entry.id ?? `word_${Date.now()}`,
@@ -100,11 +110,20 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
     examples: Array.isArray(entry.examples) ? entry.examples : [],
     difficulty: entry.difficulty ?? 'intermediate',
     addedAt: new Date(entry.addedAt ?? new Date().toISOString()),
-    status: entry.status ?? 'new',
+    status,
   };
 }
 
 function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
+  const status =
+    note.status === 'mastered' ||
+    note.status === 'learning' ||
+    note.status === 'needs_review' ||
+    note.status === 'ignored' ||
+    note.status === 'new'
+      ? note.status
+      : 'learning';
+
   return {
     ...note,
     id: note.id ?? `sentence_${Date.now()}`,
@@ -115,12 +134,37 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
     sourceArticleTitle: note.sourceArticleTitle ?? 'Unknown article',
     createdAt: note.createdAt ?? new Date().toISOString(),
     tags: Array.isArray(note.tags) ? note.tags : [],
-    status: note.status ?? 'new',
+    status,
+  };
+}
+
+function normalizeReaderNote(note: Partial<ReaderNote>): ReaderNote {
+  const styleType = note.styleType === 'note' || note.noteType === 'note' ? 'note' : 'bold';
+  const text = note.selectedText ?? note.text ?? '';
+
+  return {
+    id: note.id ?? `reader_note_${Date.now()}`,
+    articleId: note.articleId ?? '',
+    sentenceId: note.sentenceId,
+    text,
+    selectedText: text,
+    note: note.note ?? '',
+    noteType: styleType,
+    styleType,
+    startOffset: typeof note.startOffset === 'number' ? note.startOffset : undefined,
+    endOffset: typeof note.endOffset === 'number' ? note.endOffset : undefined,
+    createdAt: note.createdAt ?? new Date().toISOString(),
+    updatedAt: note.updatedAt,
   };
 }
 
 function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
-  const fontSize = settings?.fontSize === 'small' || settings?.fontSize === 'large' ? settings.fontSize : DEFAULT_READER_SETTINGS.fontSize;
+  const fontSize =
+    settings?.fontSize === 'small' ||
+    settings?.fontSize === 'large' ||
+    settings?.fontSize === 'extraLarge'
+      ? settings.fontSize
+      : DEFAULT_READER_SETTINGS.fontSize;
   const lineHeight = settings?.lineHeight === 'spacious' ? 'spacious' : DEFAULT_READER_SETTINGS.lineHeight;
   const theme = settings?.theme === 'light' || settings?.theme === 'dark' || settings?.theme === 'auto' ? settings.theme : DEFAULT_READER_SETTINGS.theme;
   const translationMode = settings?.translationMode === 'local' ? 'local' : DEFAULT_READER_SETTINGS.translationMode;
@@ -253,6 +297,42 @@ export const storage = {
 
   clearSentenceNotes(): void {
     storage.saveSentenceNotes([]);
+  },
+
+  getReaderNotes(): ReaderNote[] {
+    return readArray<Partial<ReaderNote>>(STORAGE_KEYS.readerNotes)
+      .map(normalizeReaderNote)
+      .filter((note) => note.articleId.trim().length > 0 && note.text.trim().length > 0);
+  },
+
+  saveReaderNote(note: ReaderNote): void {
+    const existingNotes = storage.getReaderNotes();
+    const hasDuplicate = existingNotes.some((existingNote) => {
+      return (
+        existingNote.articleId === note.articleId &&
+        existingNote.sentenceId === note.sentenceId &&
+        existingNote.text.trim().toLowerCase() === note.text.trim().toLowerCase() &&
+        existingNote.styleType === note.styleType
+      );
+    });
+
+    if (hasDuplicate) {
+      return;
+    }
+
+    writeJson(STORAGE_KEYS.readerNotes, [note, ...existingNotes]);
+  },
+
+  saveReaderNotes(notes: ReaderNote[]): void {
+    writeJson(STORAGE_KEYS.readerNotes, notes.map(normalizeReaderNote));
+  },
+
+  deleteReaderNote(id: string): void {
+    storage.saveReaderNotes(storage.getReaderNotes().filter((note) => note.id !== id));
+  },
+
+  clearReaderNotes(): void {
+    storage.saveReaderNotes([]);
   },
 
   getReaderSettings(): Settings {

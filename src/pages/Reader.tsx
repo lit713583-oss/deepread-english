@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { BookOpen, Languages, Sparkles, Trash2 } from 'lucide-react';
+import { AnalysisWorkspace, SentencePreviewCard, TermToolCard, TranslationCard } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTerm } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
-import type { Document, ReaderLayoutSettings, SentenceNote, Settings } from '../types';
+import type { Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings } from '../types';
 
 type SentenceItem = {
   id: string;
@@ -29,6 +32,11 @@ type PanelState =
   | { type: 'added'; text: string; message: string };
 
 type DragTarget = 'left' | 'right' | null;
+type NoteDraft = {
+  selectedText: string;
+  note: string;
+  editingId?: string;
+} | null;
 
 function getMockTranslation(text: string): string {
   const dictionary: Record<string, string> = {
@@ -78,6 +86,67 @@ function createSentenceNote(params: {
   };
 }
 
+function createReaderNote(params: {
+  articleId: string;
+  sentenceId: string;
+  text: string;
+  noteType: ReaderNote['noteType'];
+  note?: string;
+}): ReaderNote {
+  const now = new Date().toISOString();
+
+  return {
+    id: `reader_note_${Date.now()}`,
+    articleId: params.articleId,
+    sentenceId: params.sentenceId,
+    text: params.text,
+    selectedText: params.text,
+    note: params.note,
+    noteType: params.noteType,
+    styleType: params.noteType === 'note' ? 'note' : 'bold',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function renderSentenceWithNotes(sentence: string, notes: ReaderNote[]) {
+  const matchingNotes = notes
+    .map((note) => note.selectedText.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+
+  if (matchingNotes.length === 0) {
+    return sentence;
+  }
+
+  const pattern = new RegExp(`(${matchingNotes.map(escapeRegExp).join('|')})`, 'gi');
+
+  return sentence.split(pattern).map((part, index) => {
+    const matchingReaderNotes = notes.filter((note) => note.selectedText.trim().toLowerCase() === part.toLowerCase());
+    const hasBold = matchingReaderNotes.some((note) => note.styleType === 'bold');
+    const userNote = matchingReaderNotes.find((note) => note.styleType === 'note');
+    const isMarked = hasBold || userNote;
+
+    if (!isMarked) {
+      return part;
+    }
+
+    return (
+      <mark
+        key={`${part}-${index}`}
+        data-reader-note-id={userNote?.id}
+        className={`${hasBold ? 'reader-inline-note' : ''} ${userNote ? 'reader-inline-user-note' : ''}`}
+      >
+        {part}
+      </mark>
+    );
+  });
+}
+
 export function Reader() {
   const [searchParams] = useSearchParams();
   const [articles, setArticles] = useState<Document[]>(() => storage.initializeArticles(mockDocuments));
@@ -85,11 +154,14 @@ export function Reader() {
     return searchParams.get('doc') ?? storage.getCurrentArticleId() ?? articles[0]?.id ?? '';
   });
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
+  const [readerNotes, setReaderNotes] = useState<ReaderNote[]>(() => storage.getReaderNotes());
   const [activeSentenceId, setActiveSentenceId] = useState<string | null>(null);
   const [hoveredSentenceId, setHoveredSentenceId] = useState<string | null>(null);
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
   const [termSelection, setTermSelection] = useState<TermSelection>(null);
   const [termExplanation, setTermExplanation] = useState('');
+  const [noteDraft, setNoteDraft] = useState<NoteDraft>(null);
+  const [selectedReaderNoteId, setSelectedReaderNoteId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -135,6 +207,37 @@ export function Reader() {
   const activeSentence = useMemo(() => {
     return paragraphSentences.flat().find((sentence) => sentence.id === activeSentenceId) ?? null;
   }, [activeSentenceId, paragraphSentences]);
+
+  const readerNotesBySentenceId = useMemo(() => {
+    const notes = new Map<string, ReaderNote[]>();
+
+    for (const note of readerNotes) {
+      if (!note.sentenceId) {
+        continue;
+      }
+
+      notes.set(note.sentenceId, [...(notes.get(note.sentenceId) ?? []), note]);
+    }
+
+    return notes;
+  }, [readerNotes]);
+
+  const activeReaderNotes = useMemo(() => {
+    if (!activeSentence || !selectedDoc) {
+      return [];
+    }
+
+    return readerNotes.filter((note) => {
+      return (
+        note.articleId === selectedDoc.id &&
+        (note.sentenceId === activeSentence.id || (!note.sentenceId && activeSentence.text.includes(note.text)))
+      );
+    });
+  }, [activeSentence, readerNotes, selectedDoc]);
+
+  const selectedReaderNote = useMemo(() => {
+    return readerNotes.find((note) => note.id === selectedReaderNoteId) ?? null;
+  }, [readerNotes, selectedReaderNoteId]);
 
   const upsertSentenceNote = useCallback((params: {
     sentence: SentenceItem;
@@ -227,6 +330,8 @@ export function Reader() {
     setPanelState({ type: 'idle' });
     setTermSelection(null);
     setTermExplanation('');
+    setNoteDraft(null);
+    setSelectedReaderNoteId(null);
     setNotice('');
   };
 
@@ -249,7 +354,18 @@ export function Reader() {
     }
   };
 
-  const handleSentenceClick = (sentence: SentenceItem) => {
+  const handleSentenceClick = (sentence: SentenceItem, event: MouseEvent<HTMLSpanElement>) => {
+    const noteTarget = event.target as HTMLElement | null;
+    const clickedNoteId = noteTarget?.dataset.readerNoteId;
+
+    if (clickedNoteId) {
+      setActiveSentenceId(sentence.id);
+      setSelectedReaderNoteId(clickedNoteId);
+      setNoteDraft(null);
+      setTermSelection(null);
+      return;
+    }
+
     const selectedText = window.getSelection()?.toString().trim();
 
     if (selectedText) {
@@ -259,6 +375,8 @@ export function Reader() {
     setActiveSentenceId(sentence.id);
     setTermSelection(null);
     setTermExplanation('');
+    setNoteDraft(null);
+    setSelectedReaderNoteId(null);
     setNotice('');
 
     if (sentence.savedNote) {
@@ -459,6 +577,130 @@ export function Reader() {
     showNotice('已加入生词本');
   }, [activeSentence, selectedDoc, termExplanation, termSelection]);
 
+  const handleMarkImportant = useCallback(() => {
+    if (!activeSentence || !selectedDoc) {
+      return;
+    }
+
+    const targetText = termSelection?.text.trim();
+
+    if (!targetText) {
+      showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    const existingNote = storage.getReaderNotes().find((note) => {
+      return (
+        note.articleId === selectedDoc.id &&
+        note.sentenceId === activeSentence.id &&
+        note.text.trim().toLowerCase() === targetText.toLowerCase() &&
+        note.noteType === 'bold'
+      );
+    });
+
+    if (existingNote) {
+      showNotice('这个重点已经标记过了');
+      return;
+    }
+
+    storage.saveReaderNote(createReaderNote({
+      articleId: selectedDoc.id,
+      sentenceId: activeSentence.id,
+      text: targetText,
+      noteType: 'bold',
+    }));
+    setReaderNotes(storage.getReaderNotes());
+    setTermSelection(null);
+    showNotice('已标记为重点');
+  }, [activeSentence, selectedDoc, termSelection]);
+
+  const handleOpenNoteDraft = useCallback((existingNote?: ReaderNote) => {
+    if (existingNote) {
+      setNoteDraft({
+        selectedText: existingNote.selectedText,
+        note: existingNote.note ?? '',
+        editingId: existingNote.id,
+      });
+      setSelectedReaderNoteId(existingNote.id);
+      return;
+    }
+
+    const targetText = termSelection?.text.trim();
+
+    if (!targetText) {
+      showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    setNoteDraft({
+      selectedText: targetText,
+      note: '',
+    });
+    setSelectedReaderNoteId(null);
+    setTermSelection(null);
+  }, [termSelection]);
+
+  const handleSaveNoteDraft = useCallback(() => {
+    if (!activeSentence || !selectedDoc || !noteDraft) {
+      return;
+    }
+
+    const trimmedNote = noteDraft.note.trim();
+
+    if (!trimmedNote) {
+      showNotice('请先输入笔记内容');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const existingNotes = storage.getReaderNotes();
+
+    if (noteDraft.editingId) {
+      const nextNotes = existingNotes.map((note) =>
+        note.id === noteDraft.editingId
+          ? {
+              ...note,
+              note: trimmedNote,
+              text: noteDraft.selectedText,
+              selectedText: noteDraft.selectedText,
+              noteType: 'note' as const,
+              styleType: 'note' as const,
+              updatedAt: now,
+            }
+          : note,
+      );
+      storage.saveReaderNotes(nextNotes);
+      setReaderNotes(nextNotes);
+      setSelectedReaderNoteId(noteDraft.editingId);
+    } else {
+      const newNote = createReaderNote({
+        articleId: selectedDoc.id,
+        sentenceId: activeSentence.id,
+        text: noteDraft.selectedText,
+        noteType: 'note',
+        note: trimmedNote,
+      });
+      storage.saveReaderNote(newNote);
+      setReaderNotes(storage.getReaderNotes());
+      setSelectedReaderNoteId(newNote.id);
+    }
+
+    setNoteDraft(null);
+    showNotice('笔记已保存');
+  }, [activeSentence, noteDraft, selectedDoc]);
+
+  const handleDeleteReaderNote = useCallback((noteId: string) => {
+    if (!window.confirm('确定删除这个重点标记吗？')) {
+      return;
+    }
+
+    storage.deleteReaderNote(noteId);
+    setReaderNotes(storage.getReaderNotes());
+    setSelectedReaderNoteId((currentId) => (currentId === noteId ? null : currentId));
+    setNoteDraft((currentDraft) => (currentDraft?.editingId === noteId ? null : currentDraft));
+    showNotice('重点标记已删除');
+  }, []);
+
   const findExistingTermExplanation = useCallback((term: string) => {
     if (!activeSentence || !selectedDoc) {
       return '';
@@ -602,6 +844,8 @@ export function Reader() {
     setPanelState({ type: 'idle' });
     setTermSelection(null);
     setTermExplanation('');
+    setNoteDraft(null);
+    setSelectedReaderNoteId(null);
     setNotice('');
   }, []);
 
@@ -647,6 +891,16 @@ export function Reader() {
         event.preventDefault();
         handleAddTerm();
       }
+
+      if (event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        handleMarkImportant();
+      }
+
+      if (event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        handleOpenNoteDraft();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -657,18 +911,25 @@ export function Reader() {
     handleAnalyze,
     handleCancelActiveSentence,
     handleExplainTerm,
+    handleMarkImportant,
+    handleOpenNoteDraft,
     handleOpenTermTools,
     handleSaveSentenceNote,
     handleTranslate,
   ]);
 
-  const sentenceTextClass = `${readerSettings.fontSize === 'small' ? 'text-base' : readerSettings.fontSize === 'large' ? 'text-xl' : 'text-lg'} ${
-    readerSettings.lineHeight === 'spacious' ? 'leading-loose' : 'leading-relaxed'
-  }`;
-  const analysisTextClass = readerSettings.fontSize === 'large' ? 'text-base' : 'text-sm';
+  const readerFontSizePx = readerSettings.fontSize === 'small'
+    ? 16
+    : readerSettings.fontSize === 'large'
+      ? 21
+      : readerSettings.fontSize === 'extraLarge'
+        ? 24
+        : 18;
+  const readerLineHeight = readerSettings.lineHeight === 'spacious' ? 2 : 1.75;
+  const sidePanelFontSizePx = Math.min(readerFontSizePx - 2, 18);
 
   return (
-    <div className="relative flex h-[calc(100vh-140px)] bg-stone-100 dark:bg-[#151718]">
+    <div className="relative flex h-[calc(100vh-86px)] bg-stone-100 dark:bg-[#151718]">
       <div
         className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
         style={{ width: layout.leftWidth }}
@@ -685,35 +946,35 @@ export function Reader() {
               {articles.map((article) => (
                 <div
                   key={article.id}
-                  className={`rounded-xl transition-colors ${
+                  className={`group rounded-2xl transition-colors ${
                     selectedDoc?.id === article.id
-                      ? 'bg-white shadow-sm ring-1 ring-slate-200 dark:bg-white/[0.065] dark:ring-white/10'
+                      ? 'bg-white/85 shadow-sm shadow-slate-200/50 ring-1 ring-slate-200/80 dark:bg-white/[0.07] dark:shadow-none dark:ring-white/10'
                       : 'hover:bg-white/70 dark:hover:bg-white/[0.04]'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleArticleChange(article.id)}
-                    className="w-full p-3 text-left text-slate-700 dark:text-slate-200"
+                    className="w-full p-3.5 text-left text-slate-700 dark:text-slate-200"
                   >
-                    <div className="font-medium text-sm truncate">{article.title}</div>
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{article.title}</div>
                     {(article.author || article.source) && (
                       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {article.author ?? article.source}
                       </div>
                     )}
                     {article.wordCount && (
-                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="mt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
                         {article.wordCount} words
                       </div>
                     )}
                   </button>
                   {selectedDoc?.id === article.id && (
-                    <div className="px-3 pb-3">
+                    <div className="px-3.5 pb-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       <button
                         type="button"
                         onClick={handleDeleteCurrentArticle}
-                        className="btn-ghost w-full py-1.5 text-xs text-rose-600 dark:text-rose-300"
+                        className="btn-ghost w-full py-1 text-xs text-rose-600 dark:text-rose-300"
                       >
                         Delete
                       </button>
@@ -754,7 +1015,10 @@ export function Reader() {
                 by {selectedDoc.author}
               </p>
             )}
-            <div className={`select-text space-y-7 ${sentenceTextClass}`}>
+            <div
+              className="select-text space-y-7"
+              style={{ fontSize: `${readerFontSizePx}px`, lineHeight: readerLineHeight }}
+            >
               {paragraphSentences.map((sentences, paragraphIndex) => (
                 <p key={`${selectedDoc.id}-${paragraphIndex}`} className="whitespace-pre-wrap">
                   {sentences.map((sentence) => {
@@ -762,6 +1026,8 @@ export function Reader() {
                     const isHovered = hoveredSentenceId === sentence.id;
                     const hasAnalysis = Boolean(sentence.savedNote?.analysis);
                     const hasTranslation = Boolean(sentence.savedNote?.translation || sentence.savedNote?.localTranslationHint);
+                    const sentenceReaderNotes = readerNotesBySentenceId.get(sentence.id) ?? [];
+                    const hasReaderNotes = sentenceReaderNotes.length > 0;
 
                     return (
                       <span
@@ -769,7 +1035,7 @@ export function Reader() {
                         onMouseEnter={() => setHoveredSentenceId(sentence.id)}
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseUp={() => handleSentenceMouseUp(sentence)}
-                        onClick={() => handleSentenceClick(sentence)}
+                        onClick={(event) => handleSentenceClick(sentence, event)}
                         className={`reader-sentence ${
                           isActive
                             ? 'reader-sentence-active'
@@ -782,12 +1048,15 @@ export function Reader() {
                                   : ''
                         }`}
                       >
-                        {sentence.text}
+                        {renderSentenceWithNotes(sentence.text, sentenceReaderNotes)}
                         {hasAnalysis && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-500 align-middle dark:bg-slate-300" />
                         )}
                         {!hasAnalysis && hasTranslation && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-300 align-middle dark:bg-slate-500" />
+                        )}
+                        {!hasAnalysis && !hasTranslation && hasReaderNotes && (
+                          <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400/70 align-middle dark:bg-amber-300/70" />
                         )}{' '}
                       </span>
                     );
@@ -828,13 +1097,13 @@ export function Reader() {
         className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
         style={{ width: layout.rightWidth }}
       >
-        <div className={`p-6 space-y-6 ${analysisTextClass}`}>
+        <div className="space-y-5 p-5" style={{ fontSize: `${sidePanelFontSizePx}px`, lineHeight: 1.7 }}>
           <div>
             <h3 className="mb-2 font-semibold text-slate-900 dark:text-slate-50">
-              Sentence Tools
+              Reader Tools
             </h3>
             <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-              T 翻译 · A 精读 · S 保存 · W 解释词 · V 加生词 · Esc 取消
+              T 翻译 · A 精读 · S 保存 · B 标重点 · N 笔记 · W 解释词 · V 加生词 · Esc 取消
             </p>
           </div>
 
@@ -845,21 +1114,24 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="tool-section">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                当前句子
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                Current Sentence
               </p>
-              <p className="text-sm leading-6 text-slate-900 dark:text-slate-50">
+              <SentencePreviewCard
+                badges={
+                  <>
+                    {activeSentence.savedNote?.translation && (
+                      <span className="status-chip">已翻译</span>
+                    )}
+                    {activeSentence.savedNote?.analysis && (
+                      <span className="status-chip">已保存到句子库</span>
+                    )}
+                  </>
+                }
+              >
                 {activeSentence.text}
-              </p>
-              <div className="flex flex-wrap gap-2 mt-3 text-xs">
-                {activeSentence.savedNote?.translation && (
-                  <span className="status-chip">已翻译</span>
-                )}
-                {activeSentence.savedNote?.analysis && (
-                  <span className="status-chip">已保存到句子库</span>
-                )}
-              </div>
+              </SentencePreviewCard>
             </div>
           ) : (
             <div className="text-center py-8">
@@ -870,76 +1142,196 @@ export function Reader() {
           )}
 
           {activeSentence && (
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                onClick={() => void handleTranslate()}
-                disabled={isTranslating || isAnalyzing}
-                className="btn-accent w-full"
-              >
-                {isTranslating ? '翻译中...' : activeSentence.savedNote?.translation ? '显示已保存翻译' : '翻译'}
-                <span className="ml-2 text-xs opacity-70">
-                  {readerSettings.translationMode === 'ai' ? 'AI' : 'Local'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleAnalyze()}
-                disabled={isAnalyzing || isTranslating}
-                className="btn-secondary w-full"
-              >
-                {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleAddTerm(activeSentence.text)}
-                className="btn-success w-full"
-              >
-                加入生词/短语
-              </button>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                Actions
+              </p>
+              <div className="rounded-2xl border border-white/60 bg-white/45 p-2 dark:border-white/10 dark:bg-white/[0.035]">
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleTranslate()}
+                    disabled={isTranslating || isAnalyzing}
+                    className="btn-accent w-full py-1.5"
+                  >
+                    <Languages className="mr-2 h-4 w-4 opacity-70" />
+                    {isTranslating ? '翻译中...' : activeSentence.savedNote?.translation ? '显示已保存翻译' : '翻译'}
+                    <span className="ml-2 text-xs opacity-70">
+                      {readerSettings.translationMode === 'ai' ? 'AI' : 'Local'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAnalyze()}
+                    disabled={isAnalyzing || isTranslating}
+                    className="btn-secondary w-full py-1.5"
+                  >
+                    <Sparkles className="mr-2 h-4 w-4 opacity-70" />
+                    {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddTerm(activeSentence.text)}
+                    className="btn-success w-full py-1.5"
+                  >
+                    <BookOpen className="mr-2 h-4 w-4 opacity-70" />
+                    加入生词/短语
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeSentence && (
+            <div className="tool-section-muted">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  本句重点 / 笔记
+                </h3>
+                <span className="status-chip">{activeReaderNotes.length}</span>
+              </div>
+              {activeReaderNotes.length > 0 ? (
+                <div className="space-y-2">
+                  {activeReaderNotes.map((note) => (
+                    <div key={note.id} className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2 text-sm dark:bg-white/[0.05]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedReaderNoteId(note.id);
+                          setNoteDraft(null);
+                        }}
+                        className="min-w-0 flex-1 truncate text-left font-semibold text-slate-800 hover:text-slate-950 dark:text-slate-100 dark:hover:text-white"
+                      >
+                        {note.selectedText}
+                        {note.styleType === 'note' && (
+                          <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">笔记</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReaderNote(note.id)}
+                        className="btn-ghost px-2 py-1 text-xs text-rose-600 dark:text-rose-300"
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5 opacity-70" />
+                        删除
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+                  选中句中的词或短语后，点击“标记重点”或按 B。
+                </p>
+              )}
+            </div>
+          )}
+
+          {(noteDraft || selectedReaderNote) && (
+            <div className="tool-section-muted space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
+                  Note
+                </h3>
+                {selectedReaderNote && !noteDraft && (
+                  <span className="status-chip">{selectedReaderNote.styleType === 'note' ? '笔记' : '重点'}</span>
+                )}
+              </div>
+              {noteDraft ? (
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    {noteDraft.selectedText}
+                  </p>
+                  <textarea
+                    value={noteDraft.note}
+                    onChange={(event) =>
+                      setNoteDraft((currentDraft) =>
+                        currentDraft ? { ...currentDraft, note: event.target.value } : currentDraft,
+                      )
+                    }
+                    rows={5}
+                    className="form-control resize-y"
+                    placeholder="写下你对这个词或短语的理解..."
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={handleSaveNoteDraft} className="btn-primary">
+                      保存笔记
+                    </button>
+                    <button type="button" onClick={() => setNoteDraft(null)} className="btn-secondary">
+                      取消
+                    </button>
+                  </div>
+                </div>
+              ) : selectedReaderNote ? (
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    {selectedReaderNote.selectedText}
+                  </p>
+                  {selectedReaderNote.styleType === 'note' ? (
+                    <p className="whitespace-pre-wrap rounded-2xl bg-white/60 p-3 text-sm leading-6 text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+                      {selectedReaderNote.note || '暂无笔记内容'}
+                    </p>
+                  ) : (
+                    <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+                      这是一个重点标记。
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenNoteDraft(selectedReaderNote)}
+                      className="btn-secondary"
+                    >
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReaderNote(selectedReaderNote.id)}
+                      className="btn-danger"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
 
           {panelState.type === 'sentence' && (
-            <div className="space-y-4">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                Close Reading
+              </p>
               {panelState.translation && (
-                <div className="tool-section-muted">
-                  <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    翻译
-                  </h3>
+                <TranslationCard title="翻译">
                   <p className="text-sm leading-6 text-slate-800 dark:text-slate-200">
                     {panelState.translation}
                   </p>
-                </div>
+                </TranslationCard>
               )}
               {panelState.localTranslationHint && (
-                <div className="tool-section-muted">
-                  <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    本地词义辅助
-                  </h3>
+                <TranslationCard title="本地词义辅助">
                   <MarkdownContent content={panelState.localTranslationHint} />
-                </div>
+                </TranslationCard>
               )}
               {panelState.analysis && (
-                <div className="tool-section space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                    精读卡片
-                  </h3>
-                  <MarkdownContent content={panelState.analysis} />
-                  {panelState.saved ? (
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      已保存到句子库
-                    </p>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleSaveSentenceNote}
-                      className="btn-success w-full"
-                    >
-                      保存到句子库
-                    </button>
-                  )}
-                </div>
+                <AnalysisWorkspace
+                  analysis={panelState.analysis}
+                  footer={
+                    panelState.saved ? (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        已保存到句子库
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSaveSentenceNote}
+                        className="btn-success w-full"
+                      >
+                        保存到句子库
+                      </button>
+                    )
+                  }
+                />
               )}
               {!panelState.translation && !panelState.analysis && (
                 <div className="text-sm text-slate-500 dark:text-slate-400">
@@ -950,19 +1342,19 @@ export function Reader() {
           )}
 
           {panelState.type === 'term' && (
-            <div className="tool-section space-y-3">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
-                {panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：{panelState.term}
-              </h3>
-              <MarkdownContent content={panelState.explanation} />
-              <button
-                type="button"
-                onClick={() => handleAddTerm(panelState.term)}
-                className="btn-success w-full"
-              >
-                加入生词
-              </button>
-            </div>
+            <TermToolCard
+              title={`${panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：${panelState.term}`}
+              content={panelState.explanation}
+              footer={
+                <button
+                  type="button"
+                  onClick={() => handleAddTerm(panelState.term)}
+                  className="btn-success w-full"
+                >
+                  加入生词
+                </button>
+              }
+            />
           )}
 
           {panelState.type === 'loading' && (
@@ -1014,6 +1406,20 @@ export function Reader() {
             top: `${Math.max(termSelection.y - 52, 10)}px`,
           }}
         >
+          <button
+            type="button"
+            onClick={handleMarkImportant}
+            className="btn-secondary px-3 py-1 text-xs"
+          >
+            标记重点
+          </button>
+          <button
+            type="button"
+            onClick={() => handleOpenNoteDraft()}
+            className="btn-secondary px-3 py-1 text-xs"
+          >
+            添加笔记
+          </button>
           <button
             type="button"
             onClick={handleLocalLookupTerm}
