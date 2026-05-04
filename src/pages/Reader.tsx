@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { mockDocuments, mockVocabulary } from '../mocks/data';
 import { analyzeSentence } from '../lib/ai';
 import { storage } from '../lib/storage';
@@ -176,7 +176,7 @@ export function Reader() {
   };
 
   const handleAnalyze = async () => {
-    if (!selectionToolbar) {
+    if (!selectionToolbar || isAnalyzing) {
       return;
     }
 
@@ -236,6 +236,15 @@ export function Reader() {
       return;
     }
 
+    const alreadySaved = storage.getSentenceNotes().some((note) => {
+      return note.sourceArticleId === selectedDoc.id && note.sentence === sentence && note.analysis === analysis;
+    });
+
+    if (alreadySaved) {
+      setSentenceSaveMessage('这条句子已经保存过了');
+      return;
+    }
+
     const note: SentenceNote = {
       id: `sentence_${Date.now()}`,
       sentence,
@@ -287,8 +296,9 @@ export function Reader() {
           <h3 className="font-semibold text-gray-900 dark:text-white mb-4">
             📚 Articles
           </h3>
-          <div className="space-y-2">
-            {articles.map((article) => (
+          {articles.length > 0 ? (
+            <div className="space-y-2">
+              {articles.map((article) => (
               <div
                 key={article.id}
                 className={`rounded transition-colors ${
@@ -330,8 +340,16 @@ export function Reader() {
                   </div>
                 )}
               </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-sm text-gray-500 dark:text-gray-400 space-y-3">
+              <p>No articles yet.</p>
+              <Link to="/import" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                Import an article
+              </Link>
+            </div>
+          )}
         </div>
       </div>
 
@@ -339,7 +357,7 @@ export function Reader() {
         className="flex-1 overflow-y-auto bg-white dark:bg-gray-800 p-8 border-r border-gray-200 dark:border-gray-700"
         onMouseUp={handleTextSelection}
       >
-        {selectedDoc && (
+        {selectedDoc ? (
           <div className="max-w-3xl mx-auto">
             <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
               {selectedDoc.title}
@@ -358,6 +376,21 @@ export function Reader() {
                 ))}
               </div>
             </div>
+          </div>
+        ) : (
+          <div className="max-w-xl mx-auto text-center py-20">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+              No article selected
+            </h2>
+            <p className="text-gray-600 dark:text-gray-400 mb-6">
+              Import an English article to start reading, translating, and saving vocabulary.
+            </p>
+            <Link
+              to="/import"
+              className="inline-flex px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium"
+            >
+              Import Article
+            </Link>
           </div>
         )}
       </div>
@@ -526,7 +559,9 @@ export function Reader() {
           {!rightPanelContent && !selectedWordEntry && (
             <div className="text-center py-8">
               <p className="text-gray-500 dark:text-gray-400">
-                👈 Select text for translation, AI analysis, or vocabulary saving
+                {selectedDoc
+                  ? '👈 Select text for translation, AI analysis, or vocabulary saving'
+                  : 'Import an article to use reading tools'}
               </p>
             </div>
           )}

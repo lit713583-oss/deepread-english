@@ -27,6 +27,10 @@ export function Settings() {
   };
 
   const handleClearAiSettings = () => {
+    if (!window.confirm('确定清除 AI Provider 设置和本地 API Key 吗？')) {
+      return;
+    }
+
     storage.clearAiSettings();
     setAiSettings(storage.getDefaultAiSettings('openai'));
     showSavedMessage();

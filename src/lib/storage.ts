@@ -49,16 +49,62 @@ function writeJson<T>(key: string, value: T): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-function normalizeWordEntry(entry: WordEntry): WordEntry {
+function readArray<T>(key: string): T[] {
+  const value = readJson<unknown>(key, []);
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function isAiProvider(value: unknown): value is AiProvider {
+  return value === 'openai' || value === 'deepseek' || value === 'glm' || value === 'custom';
+}
+
+function normalizeDocument(article: Partial<Document>): Document {
+  const content = article.content ?? '';
+
+  return {
+    id: article.id ?? `article_${Date.now()}`,
+    title: article.title ?? 'Untitled article',
+    author: article.author,
+    source: article.source,
+    preview: article.preview ?? content.replace(/\s+/g, ' ').trim().slice(0, 160),
+    content,
+    category: article.category,
+    paragraphs: Array.isArray(article.paragraphs) ? article.paragraphs.filter(Boolean) : undefined,
+    wordCount: article.wordCount,
+    createdAt: article.createdAt,
+    updatedAt: article.updatedAt,
+  };
+}
+
+function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
   return {
     ...entry,
-    addedAt: new Date(entry.addedAt),
+    id: entry.id ?? `word_${Date.now()}`,
+    word: entry.word ?? '',
+    definition: entry.definition ?? '',
+    examples: Array.isArray(entry.examples) ? entry.examples : [],
+    difficulty: entry.difficulty ?? 'intermediate',
+    addedAt: new Date(entry.addedAt ?? new Date().toISOString()),
     status: entry.status ?? 'new',
   };
 }
 
+function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
+  return {
+    ...note,
+    id: note.id ?? `sentence_${Date.now()}`,
+    sentence: note.sentence ?? '',
+    analysis: note.analysis ?? '',
+    sourceArticleId: note.sourceArticleId ?? '',
+    sourceArticleTitle: note.sourceArticleTitle ?? 'Unknown article',
+    createdAt: note.createdAt ?? new Date().toISOString(),
+    tags: Array.isArray(note.tags) ? note.tags : [],
+    status: note.status ?? 'new',
+  };
+}
+
 function normalizeAiSettings(settings: Partial<AiSettings> | null): AiSettings {
-  const provider = settings?.provider ?? 'openai';
+  const provider = isAiProvider(settings?.provider) ? settings.provider : 'openai';
   const defaults = DEFAULT_AI_SETTINGS[provider];
 
   return {
@@ -71,7 +117,9 @@ function normalizeAiSettings(settings: Partial<AiSettings> | null): AiSettings {
 
 export const storage = {
   getArticles(): Document[] {
-    return readJson<Document[]>(STORAGE_KEYS.articles, []);
+    return readArray<Partial<Document>>(STORAGE_KEYS.articles)
+      .map(normalizeDocument)
+      .filter((article) => article.content.trim().length > 0 || article.title !== 'Untitled article');
   },
 
   saveArticles(articles: Document[]): void {
@@ -89,8 +137,10 @@ export const storage = {
   },
 
   initializeArticles(mockArticles: Document[]): Document[] {
+    const hasStoredArticles = localStorage.getItem(STORAGE_KEYS.articles) !== null;
     const existingArticles = storage.getArticles();
-    if (existingArticles.length > 0) {
+
+    if (hasStoredArticles) {
       return existingArticles;
     }
 
@@ -99,7 +149,9 @@ export const storage = {
   },
 
   getVocabulary(): WordEntry[] {
-    return readJson<WordEntry[]>(STORAGE_KEYS.vocabulary, []).map(normalizeWordEntry);
+    return readArray<Partial<WordEntry>>(STORAGE_KEYS.vocabulary)
+      .map(normalizeWordEntry)
+      .filter((word) => word.word.trim().length > 0);
   },
 
   saveVocabulary(vocabulary: WordEntry[]): void {
@@ -139,7 +191,9 @@ export const storage = {
   },
 
   getSentenceNotes(): SentenceNote[] {
-    return readJson<SentenceNote[]>(STORAGE_KEYS.sentenceNotes, []);
+    return readArray<Partial<SentenceNote>>(STORAGE_KEYS.sentenceNotes)
+      .map(normalizeSentenceNote)
+      .filter((note) => note.sentence.trim().length > 0 || note.analysis.trim().length > 0);
   },
 
   saveSentenceNote(note: SentenceNote): void {

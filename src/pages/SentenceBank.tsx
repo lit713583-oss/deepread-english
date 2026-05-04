@@ -3,17 +3,24 @@ import { storage } from '../lib/storage';
 import type { SentenceNote } from '../types';
 
 function formatDate(date: string): string {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '未知时间';
+  }
+
   return new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(date));
+  }).format(parsedDate);
 }
 
 export function SentenceBank() {
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
+  const [message, setMessage] = useState('');
 
   const sortedNotes = useMemo(() => {
     return [...sentenceNotes].sort(
@@ -22,8 +29,13 @@ export function SentenceBank() {
   }, [sentenceNotes]);
 
   const handleDelete = (id: string) => {
+    if (!window.confirm('确定删除这条句子笔记吗？')) {
+      return;
+    }
+
     storage.deleteSentenceNote(id);
     setSentenceNotes(storage.getSentenceNotes());
+    setMessage('句子笔记已删除');
   };
 
   return (
@@ -41,6 +53,12 @@ export function SentenceBank() {
         <div className="text-sm text-gray-600 dark:text-gray-400">
           Saved {sortedNotes.length} sentence{sortedNotes.length !== 1 ? 's' : ''}
         </div>
+
+        {message && (
+          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
+            {message}
+          </div>
+        )}
 
         {sortedNotes.length > 0 ? (
           <div className="grid grid-cols-1 gap-4">

@@ -9,13 +9,19 @@ type DifficultyFilter = 'all' | 'basic' | 'intermediate' | 'advanced';
 const difficultyOrder = { basic: 0, intermediate: 1, advanced: 2 };
 
 function formatDate(date: WordEntry['addedAt']): string {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return '未知时间';
+  }
+
   return new Intl.DateTimeFormat('zh-CN', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-  }).format(new Date(date));
+  }).format(parsedDate);
 }
 
 export function Vocabulary() {
@@ -23,6 +29,7 @@ export function Vocabulary() {
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>('all');
+  const [message, setMessage] = useState('');
 
   const articleTitleById = useMemo(() => {
     const articles = storage.initializeArticles(mockDocuments);
@@ -57,13 +64,23 @@ export function Vocabulary() {
   }, [difficultyFilter, searchTerm, sortBy, vocabulary]);
 
   const handleDelete = (id: string) => {
+    if (!window.confirm('确定删除这个生词吗？')) {
+      return;
+    }
+
     storage.removeWordEntry(id);
     setVocabulary(storage.getVocabulary());
+    setMessage('生词已删除');
   };
 
   const handleClearAll = () => {
+    if (!window.confirm('确定清空全部生词吗？')) {
+      return;
+    }
+
     storage.clearVocabulary();
     setVocabulary([]);
+    setMessage('全部生词已清空');
   };
 
   return (
@@ -77,6 +94,12 @@ export function Vocabulary() {
             Manage and review your saved words
           </p>
         </div>
+
+        {message && (
+          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
+            {message}
+          </div>
+        )}
 
         <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -204,7 +227,7 @@ export function Vocabulary() {
         ) : (
           <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-12 text-center">
             <p className="text-gray-500 dark:text-gray-400 text-lg">
-              No words found. Start reading to add vocabulary!
+              No words found. Start reading in Reader, select useful text, and add it to vocabulary.
             </p>
           </div>
         )}

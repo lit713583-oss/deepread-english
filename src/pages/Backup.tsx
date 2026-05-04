@@ -35,6 +35,11 @@ function escapeCsvValue(value: unknown): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+function toIsoString(value: string | Date): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -67,7 +72,7 @@ function sanitizeImportedAiSettings(value: unknown, currentSettings: AiSettings)
 
 export function Backup() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const articles = storage.getArticles();
   const vocabulary = storage.getVocabulary();
@@ -78,9 +83,9 @@ export function Backup() {
     return new Map(initializedArticles.map((article) => [article.id, article.title]));
   }, []);
 
-  const showMessage = (nextMessage: string) => {
-    setMessage(nextMessage);
-    window.setTimeout(() => setMessage(''), 3500);
+  const showMessage = (text: string, type: 'success' | 'error' = 'success') => {
+    setMessage({ type, text });
+    window.setTimeout(() => setMessage(null), 3500);
   };
 
   const getBackupData = (): BackupData => {
@@ -125,7 +130,7 @@ export function Backup() {
       const parsed = JSON.parse(text) as unknown;
 
       if (!isBackupData(parsed)) {
-        showMessage('导入失败：JSON 结构不符合 DeepRead 备份格式。');
+        showMessage('导入失败：JSON 结构不符合 DeepRead 备份格式。', 'error');
         return;
       }
 
@@ -146,7 +151,7 @@ export function Backup() {
       storage.saveAiSettings(sanitizeImportedAiSettings(parsed.aiSettings, storage.getAiSettings()));
       showMessage('导入成功。建议刷新页面以加载最新数据。API Key 未被导入。');
     } catch {
-      showMessage('导入失败：无法读取或解析 JSON 文件。');
+      showMessage('导入失败：无法读取或解析 JSON 文件。', 'error');
     } finally {
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -162,7 +167,7 @@ export function Backup() {
         word.status ?? 'new',
         word.articleId ? articleTitleById.get(word.articleId) ?? word.articleId : '',
         word.sourceText ?? word.examples[0] ?? '',
-        new Date(word.addedAt).toISOString(),
+        toIsoString(word.addedAt),
       ]),
     ];
 
@@ -221,8 +226,14 @@ ${note.analysis}
         </div>
 
         {message && (
-          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
-            {message}
+          <div
+            className={`px-4 py-3 rounded-lg border ${
+              message.type === 'success'
+                ? 'bg-green-100 dark:bg-green-900 border-green-400 dark:border-green-700 text-green-800 dark:text-green-200'
+                : 'bg-red-100 dark:bg-red-900 border-red-300 dark:border-red-700 text-red-800 dark:text-red-200'
+            }`}
+          >
+            {message.text}
           </div>
         )}
 

@@ -38,16 +38,35 @@ export function ImportArticle() {
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<ArticleCategory>('article');
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const handleSaveAndRead = () => {
+    if (isSaving) {
+      return;
+    }
+
     const trimmedTitle = title.trim();
     const trimmedContent = content.trim();
     const trimmedSource = source.trim();
 
-    if (!trimmedTitle || !trimmedContent) {
-      setError('Title and content cannot be empty.');
+    if (!trimmedTitle) {
+      setError('Title cannot be empty.');
       return;
     }
+
+    if (!trimmedContent) {
+      setError('Content cannot be empty.');
+      return;
+    }
+
+    const wordCount = countEnglishWords(trimmedContent);
+
+    if (wordCount < 20) {
+      setError('Content is too short. Please paste a fuller English passage before saving.');
+      return;
+    }
+
+    setIsSaving(true);
 
     const now = new Date().toISOString();
     const article: Document = {
@@ -59,7 +78,7 @@ export function ImportArticle() {
       content: trimmedContent,
       category,
       paragraphs: splitParagraphs(trimmedContent),
-      wordCount: countEnglishWords(trimmedContent),
+      wordCount,
       createdAt: now,
       updatedAt: now,
     };
@@ -155,9 +174,10 @@ export function ImportArticle() {
               <button
                 type="button"
                 onClick={handleSaveAndRead}
-                className="flex-1 px-6 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-semibold"
+                disabled={isSaving}
+                className="flex-1 px-6 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Save and Read
+                {isSaving ? 'Saving...' : 'Save and Read'}
               </button>
               <button
                 type="button"
