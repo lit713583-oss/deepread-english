@@ -37,6 +37,16 @@ export const storage = {
     writeJson(STORAGE_KEYS.articles, articles);
   },
 
+  addArticle(article: Document): void {
+    storage.saveArticles([article, ...storage.getArticles()]);
+  },
+
+  removeArticle(id: string): Document[] {
+    const remainingArticles = storage.getArticles().filter((article) => article.id !== id);
+    storage.saveArticles(remainingArticles);
+    return remainingArticles;
+  },
+
   initializeArticles(mockArticles: Document[]): Document[] {
     const existingArticles = storage.getArticles();
     if (existingArticles.length > 0) {

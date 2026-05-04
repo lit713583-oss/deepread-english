@@ -71,7 +71,7 @@ function getKeywords(text: string): string[] {
 
 export function Reader() {
   const [searchParams] = useSearchParams();
-  const [articles] = useState<Document[]>(() => storage.initializeArticles(mockDocuments));
+  const [articles, setArticles] = useState<Document[]>(() => storage.initializeArticles(mockDocuments));
   const [selectedDocId, setSelectedDocId] = useState(() => {
     return searchParams.get('doc') ?? storage.getCurrentArticleId() ?? articles[0]?.id ?? '';
   });
@@ -82,6 +82,21 @@ export function Reader() {
   const selectedDoc = useMemo(() => {
     return articles.find((article) => article.id === selectedDocId) ?? articles[0] ?? null;
   }, [articles, selectedDocId]);
+
+  const selectedParagraphs = useMemo(() => {
+    if (!selectedDoc) {
+      return [];
+    }
+
+    if (selectedDoc.paragraphs && selectedDoc.paragraphs.length > 0) {
+      return selectedDoc.paragraphs;
+    }
+
+    return selectedDoc.content
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean);
+  }, [selectedDoc]);
 
   useEffect(() => {
     if (selectedDoc?.id) {
@@ -103,6 +118,26 @@ export function Reader() {
     setSelectedWord(null);
     setSelectionToolbar(null);
     setRightPanelContent(null);
+  };
+
+  const handleDeleteCurrentArticle = () => {
+    if (!selectedDoc || !window.confirm(`确定删除文章「${selectedDoc.title}」吗？`)) {
+      return;
+    }
+
+    const remainingArticles = storage.removeArticle(selectedDoc.id);
+    const nextArticles = remainingArticles.length > 0 ? remainingArticles : storage.initializeArticles(mockDocuments);
+    const nextArticleId = nextArticles[0]?.id ?? '';
+
+    setArticles(nextArticles);
+    setSelectedDocId(nextArticleId);
+    setSelectedWord(null);
+    setSelectionToolbar(null);
+    setRightPanelContent(null);
+
+    if (nextArticleId) {
+      storage.saveCurrentArticleId(nextArticleId);
+    }
   };
 
   const handleTextSelection = () => {
@@ -210,23 +245,47 @@ export function Reader() {
           </h3>
           <div className="space-y-2">
             {articles.map((article) => (
-              <button
-                type="button"
+              <div
                 key={article.id}
-                onClick={() => handleArticleChange(article.id)}
-                className={`w-full text-left p-3 rounded transition-colors ${
+                className={`rounded transition-colors ${
                   selectedDoc?.id === article.id
-                    ? 'bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100 ring-2 ring-blue-300 dark:ring-blue-700'
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
+                    ? 'bg-blue-100 dark:bg-blue-900 ring-2 ring-blue-300 dark:ring-blue-700'
+                    : 'hover:bg-gray-100 dark:hover:bg-gray-600'
                 }`}
               >
-                <div className="font-medium text-sm truncate">{article.title}</div>
-                {article.author && (
-                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                    {article.author}
+                <button
+                  type="button"
+                  onClick={() => handleArticleChange(article.id)}
+                  className={`w-full text-left p-3 ${
+                    selectedDoc?.id === article.id
+                      ? 'text-blue-900 dark:text-blue-100'
+                      : 'text-gray-700 dark:text-gray-300'
+                  }`}
+                >
+                  <div className="font-medium text-sm truncate">{article.title}</div>
+                  {(article.author || article.source) && (
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {article.author ?? article.source}
+                    </div>
+                  )}
+                  {article.wordCount && (
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      {article.wordCount} words
+                    </div>
+                  )}
+                </button>
+                {selectedDoc?.id === article.id && (
+                  <div className="px-3 pb-3">
+                    <button
+                      type="button"
+                      onClick={handleDeleteCurrentArticle}
+                      className="w-full px-3 py-1.5 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded hover:bg-red-200 dark:hover:bg-red-800 transition-colors text-xs font-medium"
+                    >
+                      🗑️ Delete
+                    </button>
                   </div>
                 )}
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -247,9 +306,13 @@ export function Reader() {
               </p>
             )}
             <div className="prose dark:prose-invert max-w-none">
-              <p className="text-lg leading-relaxed text-gray-700 dark:text-gray-300 whitespace-pre-wrap select-text">
-                {highlightWords(selectedDoc.content)}
-              </p>
+              <div className="space-y-5 text-lg leading-relaxed text-gray-700 dark:text-gray-300 select-text">
+                {selectedParagraphs.map((paragraph, index) => (
+                  <p key={`${selectedDoc.id}-${index}`} className="whitespace-pre-wrap">
+                    {highlightWords(paragraph)}
+                  </p>
+                ))}
+              </div>
             </div>
           </div>
         )}

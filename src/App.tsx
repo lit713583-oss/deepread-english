@@ -4,6 +4,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Reader } from './pages/Reader';
 import { Vocabulary } from './pages/Vocabulary';
 import { Settings } from './pages/Settings';
+import { ImportArticle } from './pages/ImportArticle';
 
 function App() {
   return (
@@ -12,6 +13,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/reader" element={<Reader />} />
+          <Route path="/import" element={<ImportArticle />} />
           <Route path="/vocabulary" element={<Vocabulary />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -9,12 +9,22 @@ export function Dashboard() {
       <div className="space-y-8">
         {/* Welcome Section */}
         <section>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-            Welcome to DeepRead English
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400">
-            Improve your English reading skills with curated articles and interactive learning tools
-          </p>
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div>
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                Welcome to DeepRead English
+              </h2>
+              <p className="text-gray-600 dark:text-gray-400">
+                Improve your English reading skills with curated articles and interactive learning tools
+              </p>
+            </div>
+            <Link
+              to="/import"
+              className="inline-flex items-center justify-center px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium whitespace-nowrap"
+            >
+              📥 导入文章
+            </Link>
+          </div>
         </section>
 
         {/* Stats */}
