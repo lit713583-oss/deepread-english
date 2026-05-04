@@ -22,6 +22,14 @@ export type LocalDictionaryLookupResult = {
   entry: LocalDictionaryEntry | null;
 };
 
+export type LocalDictionaryTextHit = {
+  word: string;
+  lemma: string;
+  partOfSpeech: string;
+  meaningCn: string;
+  meaningEn: string;
+};
+
 const LOCAL_DICTIONARY: Record<string, LocalDictionaryEntry> = {
   'artificial intelligence': {
     word: 'artificial intelligence',
@@ -628,6 +636,34 @@ export function lookupLocalTerm(term: string): LocalDictionaryEntry | null {
   return lookupLocalTermDetailed(term).entry;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function findLocalDictionaryHits(text: string): LocalDictionaryTextHit[] {
+  const normalizedText = normalizeTerm(text);
+
+  if (!normalizedText) {
+    return [];
+  }
+
+  const hits = Object.values(LOCAL_DICTIONARY).filter((entry) => {
+    const pattern = new RegExp(`(^|\\W)${escapeRegExp(entry.word)}($|\\W)`, 'i');
+    return pattern.test(normalizedText);
+  });
+
+  return hits
+    .sort((a, b) => b.word.length - a.word.length)
+    .slice(0, 12)
+    .map((entry) => ({
+      word: entry.word,
+      lemma: entry.lemma,
+      partOfSpeech: entry.partOfSpeech,
+      meaningCn: entry.meaningCn,
+      meaningEn: entry.meaningEn,
+    }));
+}
+
 export function getVocabularyPatchFromLocalDictionary(term: string): Partial<WordEntry> {
   const lookup = lookupLocalTermDetailed(term);
 
@@ -690,8 +726,7 @@ export function formatLocalDictionaryEntry(resultOrEntry: LocalDictionaryLookupR
 }
 
 export function createLocalTranslationHint(sentence: string): string {
-  const normalizedSentence = sentence.toLowerCase();
-  const hits = Object.values(LOCAL_DICTIONARY).filter((entry) => normalizedSentence.includes(entry.word.toLowerCase()));
+  const hits = findLocalDictionaryHits(sentence);
 
   if (hits.length === 0) {
     return '本地模式仅提供词义辅助，不调用 AI。本地词典暂未命中该句中的关键词。';

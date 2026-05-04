@@ -33,7 +33,7 @@ export function MarkdownContent({ content }: { content: string }) {
           ),
           table: ({ children }) => (
             <div className="my-4 overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10">
-              <table className="w-full border-collapse text-xs">{children}</table>
+              <table className="min-w-[640px] w-full border-collapse text-xs">{children}</table>
             </div>
           ),
           th: ({ children }) => (

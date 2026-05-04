@@ -18,6 +18,7 @@ const DEFAULT_READER_SETTINGS: Settings = {
   lineHeight: 'comfortable',
   theme: 'auto',
   translationMode: 'ai',
+  closeReadingDetailLevel: 'detailed',
   wordsPerPage: 20,
 };
 
@@ -181,12 +182,19 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
   const lineHeight = settings?.lineHeight === 'spacious' ? 'spacious' : DEFAULT_READER_SETTINGS.lineHeight;
   const theme = settings?.theme === 'light' || settings?.theme === 'dark' || settings?.theme === 'auto' ? settings.theme : DEFAULT_READER_SETTINGS.theme;
   const translationMode = settings?.translationMode === 'local' ? 'local' : DEFAULT_READER_SETTINGS.translationMode;
+  const closeReadingDetailLevel =
+    settings?.closeReadingDetailLevel === 'concise' ||
+    settings?.closeReadingDetailLevel === 'standard' ||
+    settings?.closeReadingDetailLevel === 'exam'
+      ? settings.closeReadingDetailLevel
+      : DEFAULT_READER_SETTINGS.closeReadingDetailLevel;
 
   return {
     fontSize,
     lineHeight,
     theme,
     translationMode,
+    closeReadingDetailLevel,
     wordsPerPage: typeof settings?.wordsPerPage === 'number' ? settings.wordsPerPage : DEFAULT_READER_SETTINGS.wordsPerPage,
   };
 }

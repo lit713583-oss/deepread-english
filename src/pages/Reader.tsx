@@ -15,6 +15,9 @@ import type { Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings
 type SentenceItem = {
   id: string;
   text: string;
+  paragraphText: string;
+  paragraphIndex: number;
+  sentenceIndex: number;
   savedNote?: SentenceNote;
 };
 
@@ -306,6 +309,9 @@ export function Reader() {
         return {
           id,
           text: sentence,
+          paragraphText: paragraph,
+          paragraphIndex,
+          sentenceIndex,
           savedNote: noteBySentenceKey.get(id) ?? noteBySentenceKey.get(`${selectedDoc.id}::${sentence}`),
         };
       });
@@ -315,6 +321,23 @@ export function Reader() {
   const activeSentence = useMemo(() => {
     return paragraphSentences.flat().find((sentence) => sentence.id === activeSentenceId) ?? null;
   }, [activeSentenceId, paragraphSentences]);
+
+  const activeSentenceContext = useMemo(() => {
+    if (!activeSentence) {
+      return {
+        previousSentence: '',
+        nextSentence: '',
+      };
+    }
+
+    const flatSentences = paragraphSentences.flat();
+    const activeIndex = flatSentences.findIndex((sentence) => sentence.id === activeSentence.id);
+
+    return {
+      previousSentence: activeIndex > 0 ? flatSentences[activeIndex - 1]?.text ?? '' : '',
+      nextSentence: activeIndex >= 0 ? flatSentences[activeIndex + 1]?.text ?? '' : '',
+    };
+  }, [activeSentence, paragraphSentences]);
 
   const readerNotesBySentenceId = useMemo(() => {
     const notes = new Map<string, ReaderNote[]>();
@@ -588,12 +611,12 @@ export function Reader() {
     }
   }, [activeSentence, isTranslating, readerSettings.translationMode, selectedDoc, upsertSentenceNote]);
 
-  const handleAnalyze = useCallback(async () => {
+  const handleAnalyze = useCallback(async (options: { force?: boolean } = {}) => {
     if (!activeSentence || isAnalyzing) {
       return;
     }
 
-    if (activeSentence.savedNote?.analysis) {
+    if (activeSentence.savedNote?.analysis && !options.force) {
       setPanelState({
         type: 'sentence',
         text: activeSentence.text,
@@ -605,24 +628,52 @@ export function Reader() {
       return;
     }
 
+    if (activeSentence.savedNote?.analysis && options.force) {
+      const shouldOverwrite = window.confirm('这句已经保存过精读分析。确定重新生成并覆盖旧分析吗？');
+
+      if (!shouldOverwrite) {
+        return;
+      }
+    }
+
     setIsAnalyzing(true);
     setNotice('');
     setPanelState({
       type: 'loading',
       text: activeSentence.text,
-      message: '正在生成 AI 精读分析...',
+      message: '正在生成详细精读，可能需要更长时间...',
     });
 
     try {
-      const analysis = await analyzeSentence(activeSentence.text, selectedDoc?.content);
+      const analysis = await analyzeSentence({
+        text: activeSentence.text,
+        previousSentence: activeSentenceContext.previousSentence,
+        nextSentence: activeSentenceContext.nextSentence,
+        paragraphText: activeSentence.paragraphText,
+        articleTitle: selectedDoc?.title,
+        detailLevel: readerSettings.closeReadingDetailLevel,
+      });
+      const updatedNote = activeSentence.savedNote?.analysis && options.force
+        ? upsertSentenceNote({
+            sentence: activeSentence,
+            translation: activeSentence.savedNote.translation,
+            localTranslationHint: activeSentence.savedNote.localTranslationHint,
+            analysis,
+          })
+        : null;
+
       setPanelState({
         type: 'sentence',
         text: activeSentence.text,
-        translation: activeSentence.savedNote?.translation,
-        localTranslationHint: activeSentence.savedNote?.localTranslationHint,
+        translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
+        localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
         analysis,
-        saved: false,
+        saved: Boolean(updatedNote),
       });
+
+      if (updatedNote) {
+        showNotice('已重新生成并覆盖旧精读。');
+      }
     } catch (error) {
       setPanelState({
         type: 'error',
@@ -632,7 +683,7 @@ export function Reader() {
     } finally {
       setIsAnalyzing(false);
     }
-  }, [activeSentence, isAnalyzing, selectedDoc]);
+  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, isAnalyzing, readerSettings.closeReadingDetailLevel, selectedDoc?.title, upsertSentenceNote]);
 
   const handleSaveSentenceNote = useCallback(() => {
     if (!activeSentence || panelState.type !== 'sentence' || !panelState.analysis) {
@@ -1241,7 +1292,21 @@ export function Reader() {
                   >
                     <Sparkles className="mr-2 h-4 w-4 opacity-70" />
                     {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
+                    <span className="ml-2 text-xs opacity-70">
+                      {readerSettings.closeReadingDetailLevel}
+                    </span>
                   </button>
+                  {activeSentence.savedNote?.analysis && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAnalyze({ force: true })}
+                      disabled={isAnalyzing || isTranslating}
+                      className="btn-accent w-full py-1.5"
+                    >
+                      <Sparkles className="mr-2 h-4 w-4 opacity-70" />
+                      重新精读
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleAddTerm(activeSentence.text)}
@@ -1391,9 +1456,19 @@ export function Reader() {
                   analysis={panelState.analysis}
                   footer={
                     panelState.saved ? (
-                      <p className="text-sm text-slate-500 dark:text-slate-400">
-                        已保存到句子库
-                      </p>
+                      <div className="space-y-2">
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                          已保存到句子库
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void handleAnalyze({ force: true })}
+                          disabled={isAnalyzing}
+                          className="btn-secondary w-full"
+                        >
+                          重新精读
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"

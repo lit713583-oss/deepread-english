@@ -41,6 +41,7 @@ export type Settings = {
   lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
   translationMode: 'ai' | 'local';
+  closeReadingDetailLevel: 'concise' | 'standard' | 'detailed' | 'exam';
   wordsPerPage: number;
 };
 

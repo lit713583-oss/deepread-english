@@ -280,6 +280,25 @@ export function Settings() {
             </div>
 
             <label className="form-label">
+              Close Reading Detail Level
+            </label>
+            <select
+              value={readerSettings.closeReadingDetailLevel}
+              onChange={(event) =>
+                setReaderSettings((currentSettings) => ({
+                  ...currentSettings,
+                  closeReadingDetailLevel: event.target.value as ReaderSettings['closeReadingDetailLevel'],
+                }))
+              }
+              className="form-control mb-6"
+            >
+              <option value="concise">Concise 简洁</option>
+              <option value="standard">Standard 标准</option>
+              <option value="detailed">Detailed 详细</option>
+              <option value="exam">Exam 考试/雅思导向</option>
+            </select>
+
+            <label className="form-label">
               Words per Vocabulary Page: {readerSettings.wordsPerPage}
             </label>
             <input
