@@ -22,6 +22,7 @@ export function Settings() {
   const handleSave = () => {
     storage.saveAiSettings(aiSettings);
     storage.saveReaderSettings(readerSettings);
+    window.dispatchEvent(new Event('deepread:settings-saved'));
     showSavedMessage();
   };
 

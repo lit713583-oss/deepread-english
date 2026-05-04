@@ -1,9 +1,31 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { storage } from '../lib/storage';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
+  const [theme, setTheme] = useState(() => storage.getReaderSettings().theme);
 
   const isActive = (path: string) => location.pathname === path;
+
+  useEffect(() => {
+    const syncTheme = () => setTheme(storage.getReaderSettings().theme);
+    window.addEventListener('deepread:settings-saved', syncTheme);
+    return () => window.removeEventListener('deepread:settings-saved', syncTheme);
+  }, []);
+
+  useEffect(() => {
+    const applyTheme = () => {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const shouldUseDark = theme === 'dark' || (theme === 'auto' && prefersDark);
+      document.documentElement.classList.toggle('dark', shouldUseDark);
+    };
+
+    applyTheme();
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    mediaQuery.addEventListener('change', applyTheme);
+    return () => mediaQuery.removeEventListener('change', applyTheme);
+  }, [theme]);
 
   return (
     <div className="flex flex-col h-screen bg-white dark:bg-gray-900">

@@ -198,6 +198,8 @@ export const storage = {
     definition: string;
     articleId: string;
     sourceText: string;
+    sourceArticleTitle?: string;
+    contextualMeaning?: string;
   }): WordEntry {
     const entry: WordEntry = {
       id: `word_${Date.now()}`,
@@ -208,7 +210,9 @@ export const storage = {
       difficulty: 'intermediate',
       addedAt: new Date(),
       articleId: params.articleId,
+      sourceArticleTitle: params.sourceArticleTitle,
       sourceText: params.sourceText,
+      contextualMeaning: params.contextualMeaning,
       status: 'new',
     };
 
@@ -228,7 +232,7 @@ export const storage = {
   getSentenceNotes(): SentenceNote[] {
     return readArray<Partial<SentenceNote>>(STORAGE_KEYS.sentenceNotes)
       .map(normalizeSentenceNote)
-      .filter((note) => note.sentence.trim().length > 0 || note.analysis.trim().length > 0);
+      .filter((note) => note.sentence.trim().length > 0 || (note.analysis ?? '').trim().length > 0);
   },
 
   saveSentenceNote(note: SentenceNote): void {

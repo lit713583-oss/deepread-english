@@ -15,14 +15,42 @@ type ChatCompletionResponse = {
 };
 
 function createPrompt(selectedText: string, context?: string): string {
-  return `请用中文解释下面这段英文，面向中国英语学习者。请严格按以下结构输出：
+  return `你是英语精读工具中的结构化分析引擎，不是聊天助手。
+请用中文面向中国英语学习者分析下面英文句子。
 
-1. 句子大意
-2. 句子主干
-3. 意群划分
-4. 关键词与短语
-5. 简化英文
-6. 学习建议
+输出要求：
+- 必须使用结构化 Markdown。
+- 不要输出“好的”“当然”“下面我来”等聊天语言。
+- 不要输出过长废话。
+- 每部分尽量短，适合右侧面板阅读。
+- 输出结构必须严格如下：
+
+## 句子大意
+用 1 句话自然中文说明意思。
+
+## 句子主干
+- 主语：
+- 谓语：
+- 宾语/表语/补足语：
+
+## 意群划分
+用英文原句分块：
+- 意群 1：
+- 意群 2：
+- 意群 3：
+
+## 关键词与短语
+| 表达 | 语境含义 | 作用 |
+|---|---|---|
+
+## 结构难点
+只讲影响理解的语法点，不要泛泛讲语法。
+
+## 简化英文
+给出一句更简单的英文改写。
+
+## 阅读方法提示
+告诉用户下次遇到类似句子应该如何读。
 
 选中文本：
 ${selectedText}
@@ -36,6 +64,35 @@ function createTranslationPrompt(text: string, context?: string): string {
 
 英文：
 ${text}
+
+上下文：
+${context?.trim() || '无'}`;
+}
+
+function createTermPrompt(term: string, sentence: string, context?: string): string {
+  return `你是英语精读工具中的词义解释引擎，不是聊天助手。
+请解释词/短语在当前句子里的意思，面向中国英语学习者。
+
+输出要求：
+- 必须简短、结构化。
+- 不要输出“好的”“当然”“下面是”等聊天语言。
+- 严格按以下 Markdown 结构输出：
+
+## 当前语境意思
+
+## 中文释义
+
+## 英文释义
+
+## 搭配/用法
+
+## 这个句子里为什么这样理解
+
+词/短语：
+${term}
+
+当前句子：
+${sentence}
 
 上下文：
 ${context?.trim() || '无'}`;
@@ -69,6 +126,10 @@ export async function analyzeSentence(selectedText: string, context?: string): P
 
 export async function translateText(text: string, context?: string): Promise<string> {
   return callChatCompletion(createTranslationPrompt(text, context));
+}
+
+export async function explainTermInSentence(term: string, sentence: string, context?: string): Promise<string> {
+  return callChatCompletion(createTermPrompt(term, sentence, context));
 }
 
 async function callChatCompletion(prompt: string): Promise<string> {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MarkdownContent } from '../components/MarkdownContent';
-import { analyzeSentence, translateText } from '../lib/ai';
+import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
@@ -9,16 +9,20 @@ import type { Document, ReaderLayoutSettings, SentenceNote, Settings } from '../
 
 type SentenceItem = {
   id: string;
-  paragraphIndex: number;
-  sentenceIndex: number;
   text: string;
   savedNote?: SentenceNote;
 };
 
+type TermSelection = {
+  text: string;
+  x: number;
+  y: number;
+} | null;
+
 type PanelState =
   | { type: 'idle' }
-  | { type: 'translation'; text: string; translation: string }
-  | { type: 'analysis'; text: string; content: string; saved: boolean }
+  | { type: 'sentence'; text: string; translation?: string; analysis?: string; saved: boolean }
+  | { type: 'term'; term: string; explanation: string }
   | { type: 'loading'; text: string; message: string }
   | { type: 'error'; text: string; message: string }
   | { type: 'added'; text: string; message: string };
@@ -50,32 +54,25 @@ function getParagraphs(article: Document): string[] {
     .filter(Boolean);
 }
 
-function getFontClass(fontSize: Settings['fontSize']): string {
-  if (fontSize === 'small') {
-    return 'text-base';
-  }
-
-  if (fontSize === 'large') {
-    return 'text-xl';
-  }
-
-  return 'text-lg';
-}
-
-function getLineHeightClass(lineHeight: Settings['lineHeight']): string {
-  return lineHeight === 'spacious' ? 'leading-loose' : 'leading-relaxed';
-}
-
-function getReaderThemeClass(theme: Settings['theme']): string {
-  if (theme === 'light') {
-    return 'bg-white text-gray-800';
-  }
-
-  if (theme === 'dark') {
-    return 'bg-gray-900 text-gray-100';
-  }
-
-  return 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300';
+function createSentenceNote(params: {
+  sentenceId: string;
+  sentence: string;
+  sourceArticle: Document;
+  translation?: string;
+  analysis?: string;
+}): SentenceNote {
+  return {
+    id: `sentence_${Date.now()}`,
+    sentenceId: params.sentenceId,
+    sentence: params.sentence,
+    translation: params.translation,
+    analysis: params.analysis,
+    sourceArticleId: params.sourceArticle.id,
+    sourceArticleTitle: params.sourceArticle.title,
+    createdAt: new Date().toISOString(),
+    tags: [],
+    status: 'new',
+  };
 }
 
 export function Reader() {
@@ -88,9 +85,12 @@ export function Reader() {
   const [activeSentenceId, setActiveSentenceId] = useState<string | null>(null);
   const [hoveredSentenceId, setHoveredSentenceId] = useState<string | null>(null);
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
+  const [termSelection, setTermSelection] = useState<TermSelection>(null);
+  const [termExplanation, setTermExplanation] = useState('');
+  const [notice, setNotice] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
-  const [sentenceSaveMessage, setSentenceSaveMessage] = useState('');
+  const [isExplainingTerm, setIsExplainingTerm] = useState(false);
   const [readerSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
@@ -122,8 +122,6 @@ export function Reader() {
         const id = `${selectedDoc.id}-${paragraphIndex}-${sentenceIndex}`;
         return {
           id,
-          paragraphIndex,
-          sentenceIndex,
           text: sentence,
           savedNote: noteBySentenceKey.get(id) ?? noteBySentenceKey.get(`${selectedDoc.id}::${sentence}`),
         };
@@ -134,6 +132,48 @@ export function Reader() {
   const activeSentence = useMemo(() => {
     return paragraphSentences.flat().find((sentence) => sentence.id === activeSentenceId) ?? null;
   }, [activeSentenceId, paragraphSentences]);
+
+  const upsertSentenceNote = useCallback((params: {
+    sentence: SentenceItem;
+    translation?: string;
+    analysis?: string;
+  }) => {
+    if (!selectedDoc) {
+      return null;
+    }
+
+    const existingNotes = storage.getSentenceNotes();
+    const existingNote = existingNotes.find((note) => {
+      return (
+        note.sentenceId === params.sentence.id ||
+        (note.sourceArticleId === selectedDoc.id && note.sentence === params.sentence.text)
+      );
+    });
+
+    const nextNote: SentenceNote = existingNote
+      ? {
+          ...existingNote,
+          sentenceId: params.sentence.id,
+          translation: params.translation ?? existingNote.translation,
+          analysis: params.analysis ?? existingNote.analysis,
+          sourceArticleTitle: selectedDoc.title,
+        }
+      : createSentenceNote({
+          sentenceId: params.sentence.id,
+          sentence: params.sentence.text,
+          sourceArticle: selectedDoc,
+          translation: params.translation,
+          analysis: params.analysis,
+        });
+
+    const nextNotes = existingNote
+      ? existingNotes.map((note) => (note.id === existingNote.id ? nextNote : note))
+      : [nextNote, ...existingNotes];
+
+    storage.saveSentenceNotes(nextNotes);
+    setSentenceNotes(nextNotes);
+    return nextNote;
+  }, [selectedDoc]);
 
   useEffect(() => {
     if (selectedDoc?.id) {
@@ -151,7 +191,7 @@ export function Reader() {
         const nextLayout =
           dragTarget === 'left'
             ? { ...currentLayout, leftWidth: Math.min(Math.max(event.clientX, 200), 420) }
-            : { ...currentLayout, rightWidth: Math.min(Math.max(window.innerWidth - event.clientX, 280), 520) };
+            : { ...currentLayout, rightWidth: Math.min(Math.max(window.innerWidth - event.clientX, 280), 560) };
 
         storage.saveReaderLayout(nextLayout);
         return nextLayout;
@@ -169,12 +209,19 @@ export function Reader() {
     };
   }, [dragTarget]);
 
+  const showNotice = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(''), 2500);
+  };
+
   const handleArticleChange = (articleId: string) => {
     setSelectedDocId(articleId);
     storage.saveCurrentArticleId(articleId);
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    setSentenceSaveMessage('');
+    setTermSelection(null);
+    setTermExplanation('');
+    setNotice('');
   };
 
   const handleDeleteCurrentArticle = () => {
@@ -189,7 +236,7 @@ export function Reader() {
     setSelectedDocId(nextArticleId);
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    setSentenceSaveMessage('');
+    setTermSelection(null);
 
     if (nextArticleId) {
       storage.saveCurrentArticleId(nextArticleId);
@@ -197,20 +244,50 @@ export function Reader() {
   };
 
   const handleSentenceClick = (sentence: SentenceItem) => {
+    const selectedText = window.getSelection()?.toString().trim();
+
+    if (selectedText) {
+      return;
+    }
+
     setActiveSentenceId(sentence.id);
-    setSentenceSaveMessage('');
+    setTermSelection(null);
+    setTermExplanation('');
+    setNotice('');
 
     if (sentence.savedNote) {
       setPanelState({
-        type: 'analysis',
+        type: 'sentence',
         text: sentence.text,
-        content: sentence.savedNote.analysis,
-        saved: true,
+        translation: sentence.savedNote.translation,
+        analysis: sentence.savedNote.analysis,
+        saved: Boolean(sentence.savedNote.analysis),
       });
       return;
     }
 
-    setPanelState({ type: 'idle' });
+    setPanelState({ type: 'sentence', text: sentence.text, saved: false });
+  };
+
+  const handleSentenceMouseUp = (sentence: SentenceItem) => {
+    if (activeSentenceId !== sentence.id) {
+      return;
+    }
+
+    const selection = window.getSelection();
+    const selectedText = selection?.toString().trim() ?? '';
+
+    if (!selection || !selectedText || selection.rangeCount === 0) {
+      setTermSelection(null);
+      return;
+    }
+
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    setTermSelection({
+      text: selectedText,
+      x: rect.left + rect.width / 2,
+      y: rect.top,
+    });
   };
 
   const handleTranslate = useCallback(async () => {
@@ -218,8 +295,19 @@ export function Reader() {
       return;
     }
 
+    if (activeSentence.savedNote?.translation) {
+      setPanelState({
+        type: 'sentence',
+        text: activeSentence.text,
+        translation: activeSentence.savedNote.translation,
+        analysis: activeSentence.savedNote.analysis,
+        saved: Boolean(activeSentence.savedNote.analysis),
+      });
+      return;
+    }
+
     setIsTranslating(true);
-    setSentenceSaveMessage('');
+    setNotice('');
     setPanelState({
       type: 'loading',
       text: activeSentence.text,
@@ -228,11 +316,15 @@ export function Reader() {
 
     try {
       const translation = await translateText(activeSentence.text, selectedDoc?.content);
+      const note = upsertSentenceNote({ sentence: activeSentence, translation });
       setPanelState({
-        type: 'translation',
+        type: 'sentence',
         text: activeSentence.text,
         translation,
+        analysis: note?.analysis,
+        saved: Boolean(note?.analysis),
       });
+      showNotice('翻译已保存，下次点击该句会直接复用。');
     } catch (error) {
       setPanelState({
         type: 'error',
@@ -242,25 +334,26 @@ export function Reader() {
     } finally {
       setIsTranslating(false);
     }
-  }, [activeSentence, isTranslating, selectedDoc]);
+  }, [activeSentence, isTranslating, selectedDoc, upsertSentenceNote]);
 
   const handleAnalyze = useCallback(async () => {
     if (!activeSentence || isAnalyzing) {
       return;
     }
 
-    if (activeSentence.savedNote) {
+    if (activeSentence.savedNote?.analysis) {
       setPanelState({
-        type: 'analysis',
+        type: 'sentence',
         text: activeSentence.text,
-        content: activeSentence.savedNote.analysis,
+        translation: activeSentence.savedNote.translation,
+        analysis: activeSentence.savedNote.analysis,
         saved: true,
       });
       return;
     }
 
     setIsAnalyzing(true);
-    setSentenceSaveMessage('');
+    setNotice('');
     setPanelState({
       type: 'loading',
       text: activeSentence.text,
@@ -268,11 +361,12 @@ export function Reader() {
     });
 
     try {
-      const content = await analyzeSentence(activeSentence.text, selectedDoc?.content);
+      const analysis = await analyzeSentence(activeSentence.text, selectedDoc?.content);
       setPanelState({
-        type: 'analysis',
+        type: 'sentence',
         text: activeSentence.text,
-        content,
+        translation: activeSentence.savedNote?.translation,
+        analysis,
         saved: false,
       });
     } catch (error) {
@@ -286,71 +380,100 @@ export function Reader() {
     }
   }, [activeSentence, isAnalyzing, selectedDoc]);
 
-  const handleAddPhrase = useCallback(() => {
+  const handleSaveSentenceNote = useCallback(() => {
+    if (!activeSentence || panelState.type !== 'sentence' || !panelState.analysis) {
+      return;
+    }
+
+    const note = upsertSentenceNote({
+      sentence: activeSentence,
+      translation: panelState.translation,
+      analysis: panelState.analysis,
+    });
+
+    setPanelState({
+      type: 'sentence',
+      text: activeSentence.text,
+      translation: note?.translation,
+      analysis: note?.analysis,
+      saved: true,
+    });
+    showNotice('已保存到句子库');
+  }, [activeSentence, panelState, upsertSentenceNote]);
+
+  const handleAddTerm = useCallback((term?: string) => {
     if (!activeSentence || !selectedDoc) {
       return;
     }
 
-    const newWord = storage.addWordEntry({
-      word: activeSentence.text,
-      definition: getMockTranslation(activeSentence.text),
+    const targetTerm = term?.trim() || termSelection?.text.trim();
+
+    if (!targetTerm) {
+      showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    storage.addWordEntry({
+      word: targetTerm,
+      definition: termExplanation || getMockTranslation(targetTerm),
       articleId: selectedDoc.id,
+      sourceArticleTitle: selectedDoc.title,
       sourceText: activeSentence.text,
+      contextualMeaning: termExplanation || undefined,
     });
 
     setPanelState({
       type: 'added',
-      text: newWord.word,
+      text: targetTerm,
       message: '已加入生词本，可在 Vocabulary 页面查看。',
     });
-  }, [activeSentence, selectedDoc]);
+    showNotice('已加入生词本');
+  }, [activeSentence, selectedDoc, termExplanation, termSelection]);
 
-  const handleSaveSentenceNote = useCallback(() => {
-    if (!activeSentence || !selectedDoc || panelState.type !== 'analysis') {
+  const handleExplainTerm = useCallback(async () => {
+    if (!activeSentence || isExplainingTerm) {
       return;
     }
 
-    const alreadySaved = storage.getSentenceNotes().some((note) => {
-      return (
-        note.sentenceId === activeSentence.id ||
-        (note.sourceArticleId === selectedDoc.id && note.sentence === activeSentence.text)
-      );
-    });
+    const term = termSelection?.text.trim();
 
-    if (alreadySaved) {
-      setSentenceSaveMessage('这条句子已经保存过了');
+    if (!term) {
+      showNotice('请先在当前句子中选择一个单词或词组');
       return;
     }
 
-    const note: SentenceNote = {
-      id: `sentence_${Date.now()}`,
-      sentenceId: activeSentence.id,
-      sentence: activeSentence.text,
-      analysis: panelState.content,
-      translation: panelState.type === 'analysis' ? undefined : getMockTranslation(activeSentence.text),
-      sourceArticleId: selectedDoc.id,
-      sourceArticleTitle: selectedDoc.title,
-      createdAt: new Date().toISOString(),
-      tags: [],
-      status: 'new',
-    };
-
-    storage.saveSentenceNote(note);
-    const nextNotes = storage.getSentenceNotes();
-    setSentenceNotes(nextNotes);
-    setSentenceSaveMessage('已保存到句子库');
+    setIsExplainingTerm(true);
     setPanelState({
-      type: 'analysis',
-      text: activeSentence.text,
-      content: panelState.content,
-      saved: true,
+      type: 'loading',
+      text: term,
+      message: '正在解释词义...',
     });
-  }, [activeSentence, panelState, selectedDoc]);
+
+    try {
+      const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
+      setTermExplanation(explanation);
+      setPanelState({
+        type: 'term',
+        term,
+        explanation,
+      });
+    } catch (error) {
+      setPanelState({
+        type: 'error',
+        text: term,
+        message: error instanceof Error ? error.message : '词义解释失败，请稍后重试。',
+      });
+    } finally {
+      setIsExplainingTerm(false);
+    }
+  }, [activeSentence, isExplainingTerm, selectedDoc, termSelection]);
 
   const handleCancelActiveSentence = useCallback(() => {
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    setSentenceSaveMessage('');
+    setTermSelection(null);
+    setTermExplanation('');
+    setNotice('');
   }, []);
 
   useEffect(() => {
@@ -385,19 +508,39 @@ export function Reader() {
         event.preventDefault();
         handleSaveSentenceNote();
       }
+
+      if (event.key.toLowerCase() === 'w') {
+        event.preventDefault();
+        void handleExplainTerm();
+      }
+
+      if (event.key.toLowerCase() === 'v') {
+        event.preventDefault();
+        handleAddTerm();
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeSentence, handleAnalyze, handleCancelActiveSentence, handleSaveSentenceNote, handleTranslate]);
+  }, [
+    activeSentence,
+    handleAddTerm,
+    handleAnalyze,
+    handleCancelActiveSentence,
+    handleExplainTerm,
+    handleSaveSentenceNote,
+    handleTranslate,
+  ]);
 
-  const sentenceTextClass = `${getFontClass(readerSettings.fontSize)} ${getLineHeightClass(readerSettings.lineHeight)}`;
-  const readerThemeClass = getReaderThemeClass(readerSettings.theme);
+  const sentenceTextClass = `${readerSettings.fontSize === 'small' ? 'text-base' : readerSettings.fontSize === 'large' ? 'text-xl' : 'text-lg'} ${
+    readerSettings.lineHeight === 'spacious' ? 'leading-loose' : 'leading-relaxed'
+  }`;
+  const analysisTextClass = readerSettings.fontSize === 'large' ? 'text-base' : 'text-sm';
 
   return (
     <div className="flex h-[calc(100vh-140px)] relative">
       <div
-        className="border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-700 overflow-y-auto shrink-0"
+        className="border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto shrink-0"
         style={{ width: layout.leftWidth }}
       >
         <div className="p-4">
@@ -411,18 +554,14 @@ export function Reader() {
                   key={article.id}
                   className={`rounded transition-colors ${
                     selectedDoc?.id === article.id
-                      ? 'bg-blue-100 dark:bg-blue-900 ring-2 ring-blue-300 dark:ring-blue-700'
-                      : 'hover:bg-gray-100 dark:hover:bg-gray-600'
+                      ? 'bg-gray-100 dark:bg-gray-700 ring-1 ring-blue-400 dark:ring-blue-500'
+                      : 'hover:bg-gray-50 dark:hover:bg-gray-700'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleArticleChange(article.id)}
-                    className={`w-full text-left p-3 ${
-                      selectedDoc?.id === article.id
-                        ? 'text-blue-900 dark:text-blue-100'
-                        : 'text-gray-700 dark:text-gray-300'
-                    }`}
+                    className="w-full text-left p-3 text-gray-700 dark:text-gray-200"
                   >
                     <div className="font-medium text-sm truncate">{article.title}</div>
                     {(article.author || article.source) && (
@@ -471,7 +610,7 @@ export function Reader() {
         }}
       />
 
-      <div className={`flex-1 overflow-y-auto p-8 border-r border-gray-200 dark:border-gray-700 ${readerThemeClass}`}>
+      <div className="flex-1 overflow-y-auto p-8 border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
         {selectedDoc ? (
           <div className="max-w-3xl mx-auto">
             <h1 className="text-4xl font-bold mb-2">
@@ -488,27 +627,34 @@ export function Reader() {
                   {sentences.map((sentence) => {
                     const isActive = activeSentenceId === sentence.id;
                     const isHovered = hoveredSentenceId === sentence.id;
-                    const hasSavedNote = Boolean(sentence.savedNote);
+                    const hasAnalysis = Boolean(sentence.savedNote?.analysis);
+                    const hasTranslation = Boolean(sentence.savedNote?.translation);
 
                     return (
                       <span
                         key={sentence.id}
                         onMouseEnter={() => setHoveredSentenceId(sentence.id)}
                         onMouseLeave={() => setHoveredSentenceId(null)}
+                        onMouseUp={() => handleSentenceMouseUp(sentence)}
                         onClick={() => handleSentenceClick(sentence)}
-                        className={`relative rounded px-1 py-0.5 cursor-pointer transition-colors ${
+                        className={`relative rounded px-1 py-0.5 cursor-pointer transition-colors text-gray-800 dark:text-gray-100 ${
                           isActive
-                            ? 'bg-blue-100 dark:bg-blue-900/60 ring-1 ring-blue-300 dark:ring-blue-700'
+                            ? 'bg-transparent ring-1 ring-blue-400 dark:ring-blue-500 border-l-2 border-blue-500'
                             : isHovered
-                              ? 'bg-yellow-100 dark:bg-yellow-900/40'
-                              : hasSavedNote
+                              ? 'bg-gray-100 dark:bg-gray-800'
+                              : hasAnalysis
                                 ? 'underline decoration-blue-400 decoration-2 underline-offset-4'
-                                : ''
+                                : hasTranslation
+                                  ? 'underline decoration-dotted decoration-gray-400 underline-offset-4'
+                                  : ''
                         }`}
                       >
                         {sentence.text}
-                        {hasSavedNote && (
+                        {hasAnalysis && (
                           <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-blue-500 align-middle" />
+                        )}
+                        {!hasAnalysis && hasTranslation && (
+                          <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-gray-400 align-middle" />
                         )}{' '}
                       </span>
                     );
@@ -546,32 +692,41 @@ export function Reader() {
       />
 
       <div
-        className="border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-700 overflow-y-auto shrink-0"
+        className="border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 overflow-y-auto shrink-0"
         style={{ width: layout.rightWidth }}
       >
-        <div className="p-6 space-y-6">
+        <div className={`p-6 space-y-6 ${analysisTextClass}`}>
           <div>
             <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
               Sentence Tools
             </h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              T translate · A analyze · S save · Esc clear
+              T 翻译 · A 精读 · S 保存 · W 解释词 · V 加生词 · Esc 取消
             </p>
           </div>
 
+          {notice && (
+            <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 text-blue-800 dark:text-blue-200 px-3 py-2 rounded">
+              {notice}
+            </div>
+          )}
+
           {activeSentence ? (
-            <div className="bg-white dark:bg-gray-600 rounded-lg p-4 border border-gray-200 dark:border-gray-500">
+            <div className="bg-white dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
               <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">
                 当前句子
               </p>
               <p className="text-sm text-gray-900 dark:text-white leading-relaxed">
                 {activeSentence.text}
               </p>
-              {activeSentence.savedNote && (
-                <p className="text-xs text-blue-700 dark:text-blue-300 mt-3">
-                  已保存到句子库
-                </p>
-              )}
+              <div className="flex flex-wrap gap-2 mt-3 text-xs">
+                {activeSentence.savedNote?.translation && (
+                  <span className="px-2 py-1 rounded bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200">已翻译</span>
+                )}
+                {activeSentence.savedNote?.analysis && (
+                  <span className="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200">已保存到句子库</span>
+                )}
+              </div>
             </div>
           ) : (
             <div className="text-center py-8">
@@ -581,7 +736,7 @@ export function Reader() {
             </div>
           )}
 
-          {activeSentence && !activeSentence.savedNote && (
+          {activeSentence && (
             <div className="grid grid-cols-1 gap-2">
               <button
                 type="button"
@@ -589,7 +744,7 @@ export function Reader() {
                 disabled={isTranslating || isAnalyzing}
                 className="px-3 py-2 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isTranslating ? '翻译中...' : '翻译'}
+                {isTranslating ? '翻译中...' : activeSentence.savedNote?.translation ? '显示已保存翻译' : '翻译'}
               </button>
               <button
                 type="button"
@@ -597,11 +752,11 @@ export function Reader() {
                 disabled={isAnalyzing || isTranslating}
                 className="px-3 py-2 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded hover:bg-purple-200 dark:hover:bg-purple-800 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {isAnalyzing ? '分析中...' : 'AI 精读'}
+                {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
               </button>
               <button
                 type="button"
-                onClick={handleAddPhrase}
+                onClick={() => handleAddTerm(activeSentence.text)}
                 className="px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
               >
                 加入生词/短语
@@ -609,44 +764,60 @@ export function Reader() {
             </div>
           )}
 
-          {panelState.type === 'translation' && (
-            <div className="bg-blue-50 dark:bg-blue-900/30 p-3 rounded border border-blue-200 dark:border-blue-700">
-              <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-2">
-                📝 翻译
-              </h3>
-              <p className="text-sm text-gray-900 dark:text-white font-medium mb-2">
-                {panelState.text}
-              </p>
-              <p className="text-sm text-blue-700 dark:text-blue-300">
-                {panelState.translation}
-              </p>
+          {panelState.type === 'sentence' && (
+            <div className="space-y-4">
+              {panelState.translation && (
+                <div className="bg-blue-50 dark:bg-blue-900/30 p-3 rounded border border-blue-200 dark:border-blue-700">
+                  <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                    翻译
+                  </h3>
+                  <p className="text-sm text-blue-800 dark:text-blue-200 leading-relaxed">
+                    {panelState.translation}
+                  </p>
+                </div>
+              )}
+              {panelState.analysis && (
+                <div className="bg-white dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600 space-y-3">
+                  <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                    精读卡片
+                  </h3>
+                  <MarkdownContent content={panelState.analysis} />
+                  {panelState.saved ? (
+                    <p className="text-sm text-blue-700 dark:text-blue-300">
+                      已保存到句子库
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSaveSentenceNote}
+                      className="w-full px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
+                    >
+                      保存到句子库
+                    </button>
+                  )}
+                </div>
+              )}
+              {!panelState.translation && !panelState.analysis && (
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  Choose an action above, or select a word inside the active sentence.
+                </div>
+              )}
             </div>
           )}
 
-          {panelState.type === 'analysis' && (
-            <div className="bg-purple-50 dark:bg-purple-900/30 p-3 rounded border border-purple-200 dark:border-purple-700 space-y-3">
-              <h3 className="text-sm font-semibold text-gray-600 dark:text-gray-300">
-                🧠 AI 精读分析
+          {panelState.type === 'term' && (
+            <div className="bg-white dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600 space-y-3">
+              <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                词义解释：{panelState.term}
               </h3>
-              <MarkdownContent content={panelState.content} />
-              {panelState.saved ? (
-                <p className="text-sm text-blue-700 dark:text-blue-300">
-                  已保存到句子库
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSaveSentenceNote}
-                  className="w-full px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
-                >
-                  保存到句子库
-                </button>
-              )}
-              {sentenceSaveMessage && (
-                <p className="text-sm text-green-700 dark:text-green-300">
-                  {sentenceSaveMessage}
-                </p>
-              )}
+              <MarkdownContent content={panelState.explanation} />
+              <button
+                type="button"
+                onClick={() => handleAddTerm(panelState.term)}
+                className="w-full px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
+              >
+                加入生词
+              </button>
             </div>
           )}
 
@@ -690,6 +861,40 @@ export function Reader() {
           )}
         </div>
       </div>
+
+      {termSelection && (
+        <div
+          className="fixed z-50 flex gap-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-2 shadow-lg"
+          style={{
+            left: `${Math.max(termSelection.x - 130, 10)}px`,
+            top: `${Math.max(termSelection.y - 52, 10)}px`,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => void handleExplainTerm()}
+            disabled={isExplainingTerm}
+            className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-sm disabled:opacity-60"
+          >
+            {isExplainingTerm ? '解释中...' : '查词/解释'}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAddTerm()}
+            className="px-3 py-1 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded text-sm"
+          >
+            加入生词
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExplainTerm()}
+            disabled={isExplainingTerm}
+            className="px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded text-sm disabled:opacity-60"
+          >
+            AI 解释
+          </button>
+        </div>
+      )}
     </div>
   );
 }

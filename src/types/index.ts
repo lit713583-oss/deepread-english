@@ -21,7 +21,9 @@ export type WordEntry = {
   difficulty: 'basic' | 'intermediate' | 'advanced';
   addedAt: Date | string;
   articleId?: string;
+  sourceArticleTitle?: string;
   sourceText?: string;
+  contextualMeaning?: string;
   status?: 'new' | 'learning' | 'mastered';
 };
 
@@ -45,7 +47,7 @@ export type SentenceNote = {
   id: string;
   sentenceId?: string;
   sentence: string;
-  analysis: string;
+  analysis?: string;
   translation?: string;
   sourceArticleId: string;
   sourceArticleTitle: string;

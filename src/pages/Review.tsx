@@ -251,7 +251,7 @@ export function Review() {
 
                 {showSentenceAnalysis ? (
                   <div className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-600 rounded-lg p-4">
-                    <MarkdownContent content={currentSentence.analysis} />
+                    <MarkdownContent content={currentSentence.analysis ?? '暂无 AI 精读分析'} />
                   </div>
                 ) : (
                   <button

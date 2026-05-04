@@ -184,7 +184,7 @@ export function Backup() {
 
 **AI 分析**
 
-${note.analysis}
+${note.analysis ?? '暂无 AI 精读分析'}
 
 **来源文章**：${note.sourceArticleTitle}
 
