@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { AnalysisWorkspace } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { FilterBar, PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
-import { lookupLocalTerm } from '../lib/localDictionary';
+import { lookupLocalTermDetailed } from '../lib/localDictionary';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import type { SentenceNote, WordEntry } from '../types';
@@ -102,6 +102,23 @@ function getWordAiContent(word: WordEntry): string {
   return word.contextualMeaning ?? word.aiExplanation ?? '';
 }
 
+function getWordLocalData(word: WordEntry) {
+  const lookup = lookupLocalTermDetailed(word.word);
+  const entry = lookup.entry;
+
+  return {
+    lookup,
+    lemma: word.lemma ?? entry?.lemma,
+    phonetic: word.phonetic ?? word.pronunciation ?? entry?.phonetic,
+    partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
+    meaningCn: word.meaningCn ?? entry?.meaningCn ?? word.definition,
+    meaningEn: word.meaningEn ?? entry?.meaningEn,
+    collocations: word.collocations ?? entry?.collocations ?? [],
+    examples: word.examples.length ? word.examples : entry?.examples ?? [],
+    synonyms: word.synonyms ?? entry?.synonyms ?? [],
+  };
+}
+
 export function Review() {
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -143,6 +160,7 @@ export function Review() {
   const safeSentenceIndex = filteredSentences.length > 0 ? Math.min(sentenceIndex, filteredSentences.length - 1) : 0;
   const currentWord = filteredVocabulary[safeWordIndex] ?? null;
   const currentSentence = filteredSentences[safeSentenceIndex] ?? null;
+  const currentWordLocalData = currentWord ? getWordLocalData(currentWord) : null;
   const learningCount =
     vocabulary.filter((word) => normalizeStatus(word.status) === 'learning' || normalizeStatus(word.status) === 'needs_review').length +
     sentenceNotes.filter((note) => normalizeStatus(note.status) === 'learning' || normalizeStatus(note.status) === 'needs_review').length;
@@ -258,6 +276,9 @@ export function Review() {
                 <div>
                   <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Vocabulary</p>
                   <h3 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">{currentWord.word}</h3>
+                  {currentWordLocalData?.lemma && currentWordLocalData.lemma !== currentWord.word.toLowerCase() ? (
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">lemma: {currentWordLocalData.lemma}</p>
+                  ) : null}
                 </div>
                 <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(normalizeStatus(currentWord.status))}`}>
                   {normalizeStatus(currentWord.status)}
@@ -266,25 +287,75 @@ export function Review() {
 
               {showWordAnswer ? (
                 <div className="space-y-4">
-                  {lookupLocalTerm(currentWord.word) && (
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <div className="tool-section-muted">
-                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">本地释义</p>
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">中文释义</p>
                       <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
-                        {lookupLocalTerm(currentWord.word)?.chinese} / {lookupLocalTerm(currentWord.word)?.english}
+                        {currentWordLocalData?.meaningCn || currentWord.definition || '未记录'}
                       </p>
                     </div>
-                  )}
-                  <div className="tool-section-muted">
-                    <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
-                    {getWordAiContent(currentWord) ? (
-                      <MarkdownContent content={getWordAiContent(currentWord)} />
-                    ) : (
-                      <p className="text-sm text-slate-500 dark:text-slate-400">{currentWord.definition}</p>
-                    )}
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">英文释义</p>
+                      <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
+                        {currentWordLocalData?.meaningEn || '未记录'}
+                      </p>
+                    </div>
                   </div>
+
+                  <div className="tool-section-muted">
+                    <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">来源句子</p>
+                    <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">
+                      {currentWord.sourceText ?? currentWord.examples[0] ?? '未记录'}
+                    </p>
+                  </div>
+
+                  {getWordAiContent(currentWord) && (
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
+                      <MarkdownContent content={getWordAiContent(currentWord)} />
+                    </div>
+                  )}
+
+                  {(currentWordLocalData?.collocations.length || currentWordLocalData?.examples.length) ? (
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                      {currentWordLocalData?.collocations.length ? (
+                        <div className="tool-section-muted">
+                          <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">搭配</p>
+                          <div className="flex flex-wrap gap-2">
+                            {currentWordLocalData.collocations.map((collocation) => <span key={collocation} className="status-chip">{collocation}</span>)}
+                          </div>
+                        </div>
+                      ) : null}
+                      {currentWordLocalData?.examples.length ? (
+                        <div className="tool-section-muted">
+                          <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">例句</p>
+                          <ul className="space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-300">
+                            {currentWordLocalData.examples.map((example) => <li key={example}>{example}</li>)}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {!getWordAiContent(currentWord) && (
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">暂无 AI 语境解释。</p>
+                    </div>
+                  )}
+
+                  {currentWordLocalData?.synonyms.length ? (
+                    <div className="tool-section-muted">
+                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">同义词</p>
+                      <div className="flex flex-wrap gap-2">
+                        {currentWordLocalData.synonyms.map((synonym) => <span key={synonym} className="status-chip">{synonym}</span>)}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                     <p><span className="font-medium">来源文章：</span>{currentWord.sourceArticleTitle ?? (currentWord.articleId ? articleTitleById.get(currentWord.articleId) ?? currentWord.articleId : '未记录')}</p>
-                    <p><span className="font-medium">来源句子：</span>{currentWord.sourceText ?? currentWord.examples[0] ?? '未记录'}</p>
+                    <p><span className="font-medium">词性：</span>{currentWordLocalData?.partOfSpeech ?? '未记录'}</p>
                     <p><span className="font-medium">当前状态：</span>{normalizeStatus(currentWord.status)}</p>
                   </div>
                 </div>

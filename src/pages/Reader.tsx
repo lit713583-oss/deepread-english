@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Languages, Sparkles, Trash2 } from 'lucide-react';
-import { AnalysisWorkspace, SentencePreviewCard, TermToolCard, TranslationCard } from '../components/AnalysisCards';
+import { AnalysisWorkspace, SentencePreviewCard, TranslationCard } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
-import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTerm } from '../lib/localDictionary';
+import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
+import type { LocalDictionaryLookupResult } from '../lib/localDictionary';
 import type { Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings } from '../types';
 
 type SentenceItem = {
@@ -37,6 +38,113 @@ type NoteDraft = {
   note: string;
   editingId?: string;
 } | null;
+
+function LocalDictionaryResultCard({ lookup }: { lookup: LocalDictionaryLookupResult }) {
+  if (!lookup.entry) {
+    return (
+      <div className="tool-section-muted">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-medium text-slate-900 dark:text-slate-50">Local Dictionary</p>
+          <span className="status-chip">未命中</span>
+        </div>
+        <div className="mt-3 space-y-1 text-sm text-slate-500 dark:text-slate-400">
+          <p>查询词：{lookup.query}</p>
+          <p>原形：{lookup.lemma || '未识别'}</p>
+          <p>本地词典暂无该词，可点击 AI Context Explanation 获取语境解释。</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tool-section-muted">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-medium text-slate-900 dark:text-slate-50">Local Dictionary</p>
+        <span className="status-chip">{lookup.matchedByLemma ? '词形还原命中' : '原词命中'}</span>
+      </div>
+      <div className="mt-3 space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-300">
+        <p><span className="font-medium">查询词：</span>{lookup.query}</p>
+        <p><span className="font-medium">原形：</span>{lookup.lemma}</p>
+        <p><span className="font-medium">音标：</span>{lookup.entry.phonetic}</p>
+        <p><span className="font-medium">词性：</span>{lookup.entry.partOfSpeech}</p>
+        <p><span className="font-medium">中文释义：</span>{lookup.entry.meaningCn}</p>
+        <p><span className="font-medium">英文释义：</span>{lookup.entry.meaningEn}</p>
+        {lookup.entry.collocations.length ? <p><span className="font-medium">常见搭配：</span>{lookup.entry.collocations.join('；')}</p> : null}
+        {lookup.entry.examples.length ? <p><span className="font-medium">例句：</span>{lookup.entry.examples.join(' / ')}</p> : null}
+        {lookup.entry.synonyms.length ? <p><span className="font-medium">同义词：</span>{lookup.entry.synonyms.join('；')}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+function TermToolsPanel({
+  term,
+  explanation,
+  source,
+  isExplainingTerm,
+  onLocalLookup,
+  onExplainTerm,
+  onSaveTerm,
+}: {
+  term: string;
+  explanation: string;
+  source: 'local' | 'ai';
+  isExplainingTerm: boolean;
+  onLocalLookup: () => void;
+  onExplainTerm: () => void;
+  onSaveTerm: () => void;
+}) {
+  const lookup = lookupLocalTermDetailed(term);
+  const aiContent = source === 'ai' ? explanation : '';
+
+  return (
+    <section className="analysis-workspace">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+          Term Tools
+        </p>
+        <h3 className="mt-1 text-lg font-semibold text-slate-950 dark:text-slate-50">
+          {term}
+        </h3>
+      </div>
+
+      <LocalDictionaryResultCard lookup={lookup} />
+
+      <div className="tool-section-muted">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="font-medium text-slate-900 dark:text-slate-50">AI Context Explanation</p>
+          <button
+            type="button"
+            onClick={onExplainTerm}
+            disabled={isExplainingTerm}
+            className="btn-secondary px-3 py-1 text-xs"
+          >
+            {isExplainingTerm ? '解释中...' : '生成解释'}
+          </button>
+        </div>
+        {aiContent ? (
+          <MarkdownContent content={aiContent} />
+        ) : (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            AI 不会自动调用。需要结合当前句子解释时，请手动生成。
+          </p>
+        )}
+      </div>
+
+      <div className="tool-section-muted">
+        <p className="mb-3 font-medium text-slate-900 dark:text-slate-50">Save to Vocabulary</p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button type="button" onClick={onLocalLookup} className="btn-secondary">
+            刷新本地查词
+          </button>
+          <button type="button" onClick={onSaveTerm} className="btn-success">
+            加入生词
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function getMockTranslation(text: string): string {
   const dictionary: Record<string, string> = {
@@ -413,6 +521,7 @@ export function Reader() {
       x: rect.left + rect.width / 2,
       y: rect.top,
     });
+    setTermExplanation('');
   };
 
   const handleTranslate = useCallback(async () => {
@@ -719,42 +828,6 @@ export function Reader() {
     return existingEntry?.contextualMeaning ?? existingEntry?.aiExplanation ?? '';
   }, [activeSentence, selectedDoc]);
 
-  const saveTermExplanationToVocabulary = useCallback((term: string, explanation: string) => {
-    if (!activeSentence || !selectedDoc) {
-      return;
-    }
-
-    const vocabulary = storage.getVocabulary();
-    const normalizedTerm = term.trim().toLowerCase();
-    const existingEntry = vocabulary.find((word) => {
-      return (
-        word.word.trim().toLowerCase() === normalizedTerm &&
-        word.articleId === selectedDoc.id &&
-        word.sourceText === activeSentence.text
-      );
-    });
-
-    if (existingEntry) {
-      storage.saveVocabulary(
-        vocabulary.map((word) =>
-          word.id === existingEntry.id
-            ? { ...word, contextualMeaning: explanation, aiExplanation: explanation }
-            : word,
-        ),
-      );
-      return;
-    }
-
-    storage.addWordEntry({
-      word: term,
-      definition: explanation,
-      articleId: selectedDoc.id,
-      sourceArticleTitle: selectedDoc.title,
-      sourceText: activeSentence.text,
-      contextualMeaning: explanation,
-    });
-  }, [activeSentence, selectedDoc]);
-
   const handleLocalLookupTerm = useCallback(() => {
     const term = termSelection?.text.trim();
 
@@ -763,11 +836,12 @@ export function Reader() {
       return;
     }
 
-    const entry = lookupLocalTerm(term);
+    const lookup = lookupLocalTermDetailed(term);
+    setTermExplanation('');
     setPanelState({
       type: 'term',
       term,
-      explanation: entry ? formatLocalDictionaryEntry(entry) : '本地词典暂无该词，可使用 AI 语境解释。',
+      explanation: formatLocalDictionaryEntry(lookup),
       source: 'local',
     });
   }, [termSelection]);
@@ -807,7 +881,6 @@ export function Reader() {
     try {
       const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
       setTermExplanation(explanation);
-      saveTermExplanationToVocabulary(term, explanation);
       setPanelState({
         type: 'term',
         term,
@@ -823,7 +896,7 @@ export function Reader() {
     } finally {
       setIsExplainingTerm(false);
     }
-  }, [activeSentence, findExistingTermExplanation, isExplainingTerm, saveTermExplanationToVocabulary, selectedDoc, termSelection]);
+  }, [activeSentence, findExistingTermExplanation, isExplainingTerm, selectedDoc, termSelection]);
 
   const handleOpenTermTools = useCallback(() => {
     if (!termSelection?.text.trim()) {
@@ -1342,18 +1415,14 @@ export function Reader() {
           )}
 
           {panelState.type === 'term' && (
-            <TermToolCard
-              title={`${panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：${panelState.term}`}
-              content={panelState.explanation}
-              footer={
-                <button
-                  type="button"
-                  onClick={() => handleAddTerm(panelState.term)}
-                  className="btn-success w-full"
-                >
-                  加入生词
-                </button>
-              }
+            <TermToolsPanel
+              term={panelState.term}
+              explanation={panelState.explanation}
+              source={panelState.source}
+              isExplainingTerm={isExplainingTerm}
+              onLocalLookup={handleLocalLookupTerm}
+              onExplainTerm={() => void handleExplainTerm()}
+              onSaveTerm={() => handleAddTerm(panelState.term)}
             />
           )}
 

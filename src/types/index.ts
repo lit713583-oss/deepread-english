@@ -16,8 +16,16 @@ export type WordEntry = {
   id: string;
   word: string;
   pronunciation?: string;
+  lemma?: string;
+  phonetic?: string;
+  partOfSpeech?: string;
+  meaningCn?: string;
+  meaningEn?: string;
   definition: string;
   examples: string[];
+  collocations?: string[];
+  synonyms?: string[];
+  tags?: string[];
   difficulty: 'basic' | 'intermediate' | 'advanced';
   addedAt: Date | string;
   articleId?: string;

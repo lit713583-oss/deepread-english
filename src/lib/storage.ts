@@ -1,4 +1,5 @@
 import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, WordEntry } from '../types';
+import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 
 const STORAGE_KEYS = {
   articles: 'deepread.articles',
@@ -102,13 +103,25 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
       ? entry.status
       : 'learning';
 
+  const dictionaryPatch = getVocabularyPatchFromLocalDictionary(entry.word ?? '');
+
   return {
+    ...dictionaryPatch,
     ...entry,
     id: entry.id ?? `word_${Date.now()}`,
     word: entry.word ?? '',
-    definition: entry.definition ?? '',
-    examples: Array.isArray(entry.examples) ? entry.examples : [],
-    difficulty: entry.difficulty ?? 'intermediate',
+    lemma: entry.lemma ?? dictionaryPatch.lemma,
+    pronunciation: entry.pronunciation ?? dictionaryPatch.pronunciation ?? entry.phonetic,
+    phonetic: entry.phonetic ?? dictionaryPatch.phonetic ?? entry.pronunciation,
+    partOfSpeech: entry.partOfSpeech ?? dictionaryPatch.partOfSpeech,
+    meaningCn: entry.meaningCn ?? dictionaryPatch.meaningCn,
+    meaningEn: entry.meaningEn ?? dictionaryPatch.meaningEn,
+    definition: entry.definition ?? dictionaryPatch.definition ?? '',
+    examples: Array.isArray(entry.examples) && entry.examples.length > 0 ? entry.examples : dictionaryPatch.examples ?? [],
+    collocations: Array.isArray(entry.collocations) ? entry.collocations : dictionaryPatch.collocations,
+    synonyms: Array.isArray(entry.synonyms) ? entry.synonyms : dictionaryPatch.synonyms,
+    tags: Array.isArray(entry.tags) ? entry.tags : dictionaryPatch.tags,
+    difficulty: entry.difficulty ?? dictionaryPatch.difficulty ?? 'intermediate',
     addedAt: new Date(entry.addedAt ?? new Date().toISOString()),
     status,
   };
@@ -248,13 +261,15 @@ export const storage = {
     sourceArticleTitle?: string;
     contextualMeaning?: string;
   }): WordEntry {
+    const dictionaryPatch = getVocabularyPatchFromLocalDictionary(params.word);
     const entry: WordEntry = {
+      ...dictionaryPatch,
       id: `word_${Date.now()}`,
       word: params.word,
-      definition: params.definition,
-      pronunciation: '',
-      examples: [params.sourceText],
-      difficulty: 'intermediate',
+      definition: dictionaryPatch.definition ?? params.definition,
+      pronunciation: dictionaryPatch.pronunciation ?? '',
+      examples: dictionaryPatch.examples?.length ? dictionaryPatch.examples : [params.sourceText],
+      difficulty: dictionaryPatch.difficulty ?? 'intermediate',
       addedAt: new Date(),
       articleId: params.articleId,
       sourceArticleTitle: params.sourceArticleTitle,
