@@ -214,23 +214,24 @@ ${note.analysis ?? '暂无 AI 精读分析'}
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-8">
+    <div className="page-shell max-w-4xl">
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-            💾 Backup & Export
+          <p className="page-kicker">Local data</p>
+          <h2 className="page-title mt-2">
+            Backup & Export
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
+          <p className="page-description">
             Back up local learning data and export study materials
           </p>
         </div>
 
         {message && (
           <div
-            className={`px-4 py-3 rounded-lg border ${
+            className={`${
               message.type === 'success'
-                ? 'bg-green-100 dark:bg-green-900 border-green-400 dark:border-green-700 text-green-800 dark:text-green-200'
-                : 'bg-red-100 dark:bg-red-900 border-red-300 dark:border-red-700 text-red-800 dark:text-red-200'
+                ? 'message-success'
+                : 'message-error'
             }`}
           >
             {message.text}
@@ -238,42 +239,42 @@ ${note.analysis ?? '暂无 AI 精读分析'}
         )}
 
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {articles.length}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">Articles</div>
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Articles</div>
           </div>
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-green-600 dark:text-green-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {vocabulary.length}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">Vocabulary</div>
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Vocabulary</div>
           </div>
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {sentenceNotes.length}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">Sentences</div>
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">Sentences</div>
           </div>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+        <section className="surface-card">
+          <h3 className="section-title mb-4">
             全量备份
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={handleExportAll}
-              className="px-4 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium"
+              className="btn-primary py-3"
             >
               导出全部数据
             </button>
             <button
               type="button"
               onClick={handleImportClick}
-              className="px-4 py-3 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors font-medium"
+              className="btn-secondary py-3"
             >
               导入全部数据
             </button>
@@ -287,45 +288,45 @@ ${note.analysis ?? '暂无 AI 精读分析'}
             }}
             className="hidden"
           />
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-3">
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
             Backup JSON will not include your real API Key. Import also ignores API Keys.
           </p>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+        <section className="surface-card">
+          <h3 className="section-title mb-4">
             学习资料导出
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={handleExportVocabularyCsv}
-              className="px-4 py-3 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-800 transition-colors font-medium"
+              className="btn-success py-3"
             >
               导出 Vocabulary CSV
             </button>
             <button
               type="button"
               onClick={handleExportSentenceMarkdown}
-              className="px-4 py-3 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded-lg hover:bg-purple-200 dark:hover:bg-purple-800 transition-colors font-medium"
+              className="btn-secondary py-3"
             >
               导出 Sentence Bank Markdown
             </button>
           </div>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-red-200 dark:border-red-800 p-6">
-          <h3 className="text-xl font-semibold text-red-700 dark:text-red-300 mb-4">
+        <section className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-6 dark:border-rose-900/50 dark:bg-rose-950/10">
+          <h3 className="mb-4 text-lg font-semibold text-rose-800 dark:text-rose-300">
             危险操作
           </h3>
           <button
             type="button"
             onClick={handleClearLearningData}
-            className="w-full px-4 py-3 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors font-medium"
+            className="btn-danger w-full py-3"
           >
             清空本地学习数据
           </button>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-3">
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
             This clears articles, vocabulary, sentence notes, and current article ID. AI settings are kept.
           </p>
         </section>

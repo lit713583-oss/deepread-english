@@ -96,27 +96,28 @@ export function Vocabulary() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8">
+    <div className="page-shell">
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-            📖 Vocabulary
+          <p className="page-kicker">Word collection</p>
+          <h2 className="page-title mt-2">
+            Vocabulary
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
+          <p className="page-description">
             Manage and review your saved words
           </p>
         </div>
 
         {message && (
-          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
+          <div className="message-success">
             {message}
           </div>
         )}
 
-        <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+        <div className="surface-card">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Search
               </label>
               <input
@@ -124,18 +125,18 @@ export function Vocabulary() {
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
                 placeholder="Search words, definitions, or source..."
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Sort by
               </label>
               <select
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as SortOption)}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               >
                 <option value="newest">Newest First</option>
                 <option value="oldest">Oldest First</option>
@@ -145,13 +146,13 @@ export function Vocabulary() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Difficulty
               </label>
               <select
                 value={difficultyFilter}
                 onChange={(event) => setDifficultyFilter(event.target.value as DifficultyFilter)}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               >
                 <option value="all">All Levels</option>
                 <option value="basic">Basic</option>
@@ -162,7 +163,7 @@ export function Vocabulary() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex items-center justify-between gap-4 text-sm text-slate-500 dark:text-slate-400">
           <span>
             Found {filteredAndSortedWords.length} word{filteredAndSortedWords.length !== 1 ? 's' : ''}
           </span>
@@ -170,9 +171,9 @@ export function Vocabulary() {
             type="button"
             onClick={handleClearAll}
             disabled={vocabulary.length === 0}
-            className="px-3 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded hover:bg-red-200 dark:hover:bg-red-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn-danger"
           >
-            🗑️ Clear All
+            Clear All
           </button>
         </div>
 
@@ -182,51 +183,51 @@ export function Vocabulary() {
               <div
                 key={word.id}
                 onClick={() => setSelectedWordId(word.id)}
-                className={`text-left bg-white dark:bg-gray-700 rounded-lg border p-6 hover:shadow-lg transition-shadow ${
+                className={`surface-card cursor-pointer text-left transition-colors hover:bg-white dark:hover:bg-white/[0.07] ${
                   selectedWordId === word.id
-                    ? 'border-blue-400 dark:border-blue-500 ring-1 ring-blue-300 dark:ring-blue-700'
-                    : 'border-gray-200 dark:border-gray-600'
+                    ? 'ring-1 ring-slate-400 dark:ring-slate-500'
+                    : ''
                 }`}
               >
                 <div className="flex justify-between items-start gap-4 mb-3">
                   <div>
-                    <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                    <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-50">
                       {word.word}
                     </h3>
                     {word.pronunciation && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                         {word.pronunciation}
                       </p>
                     )}
                   </div>
                   <span
-                    className={`px-3 py-1 rounded text-xs font-medium whitespace-nowrap ${
+                    className={`subtle-badge whitespace-nowrap ${
                       word.difficulty === 'basic'
-                        ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200'
+                        ? 'text-emerald-700 dark:text-emerald-300'
                         : word.difficulty === 'intermediate'
-                          ? 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200'
-                          : 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-rose-700 dark:text-rose-300'
                     }`}
                   >
                     {word.status ?? 'new'}
                   </span>
                 </div>
 
-                <p className="text-gray-700 dark:text-gray-300 mb-4">
+                <p className="text-slate-700 dark:text-slate-300 mb-4">
                   {word.definition}
                 </p>
 
-                <div className="space-y-2 mb-4 text-sm text-gray-600 dark:text-gray-300">
+                <div className="space-y-2 mb-4 text-sm text-slate-600 dark:text-slate-300">
                   <p>
-                    <span className="font-medium text-gray-700 dark:text-gray-200">来源文章：</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">来源文章：</span>
                     {word.articleId ? articleTitleById.get(word.articleId) ?? word.articleId : '未记录'}
                   </p>
                   <p>
-                    <span className="font-medium text-gray-700 dark:text-gray-200">来源句子：</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">来源句子：</span>
                     {word.sourceText ?? word.examples[0] ?? '未记录'}
                   </p>
                   <p>
-                    <span className="font-medium text-gray-700 dark:text-gray-200">创建时间：</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100">创建时间：</span>
                     {formatDate(word.addedAt)}
                   </p>
                 </div>
@@ -237,58 +238,58 @@ export function Vocabulary() {
                     event.stopPropagation();
                     handleDelete(word.id);
                   }}
-                  className="w-full px-3 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded hover:bg-red-200 dark:hover:bg-red-800 transition-colors text-sm font-medium"
+                  className="btn-ghost w-full text-rose-600 dark:text-rose-300"
                 >
-                  🗑️ Delete
+                  Delete
                 </button>
               </div>
             ))}
           </div>
         ) : (
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-12 text-center">
-            <p className="text-gray-500 dark:text-gray-400 text-lg">
+          <div className="surface-card p-12 text-center">
+            <p className="text-slate-500 dark:text-slate-400 text-lg">
               No words found. Start reading in Reader, select useful text, and add it to vocabulary.
             </p>
           </div>
         )}
 
         {selectedWord && (
-          <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <section className="surface-card">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                <h3 className="text-2xl font-semibold text-slate-900 dark:text-slate-50">
                   {selectedWord.word}
                 </h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                   Status: {selectedWord.status ?? 'new'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedWordId(null)}
-                className="px-3 py-2 bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200 rounded hover:bg-gray-200 dark:hover:bg-gray-500 transition-colors text-sm"
+                className="btn-ghost"
               >
                 Close
               </button>
             </div>
 
-            <div className="space-y-4 text-sm text-gray-700 dark:text-gray-300">
+            <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300">
               <p>
-                <span className="font-medium text-gray-800 dark:text-gray-100">来源文章：</span>
+                <span className="font-medium text-slate-900 dark:text-slate-50">来源文章：</span>
                 {selectedWord.sourceArticleTitle ??
                   (selectedWord.articleId ? articleTitleById.get(selectedWord.articleId) ?? selectedWord.articleId : '未记录')}
               </p>
               <p>
-                <span className="font-medium text-gray-800 dark:text-gray-100">来源句子：</span>
+                <span className="font-medium text-slate-900 dark:text-slate-50">来源句子：</span>
                 {selectedWord.sourceText ?? selectedWord.examples[0] ?? '未记录'}
               </p>
               <p>
-                <span className="font-medium text-gray-800 dark:text-gray-100">创建时间：</span>
+                <span className="font-medium text-slate-900 dark:text-slate-50">创建时间：</span>
                 {formatDate(selectedWord.addedAt)}
               </p>
 
-              <div className="bg-gray-50 dark:bg-gray-600 rounded p-4">
-                <p className="font-medium text-gray-800 dark:text-gray-100 mb-2">本地释义</p>
+              <div className="soft-panel">
+                <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">本地释义</p>
                 {selectedLocalEntry ? (
                   <MarkdownContent content={formatLocalDictionaryEntry(selectedLocalEntry)} />
                 ) : (
@@ -296,8 +297,8 @@ export function Vocabulary() {
                 )}
               </div>
 
-              <div className="bg-gray-50 dark:bg-gray-600 rounded p-4">
-                <p className="font-medium text-gray-800 dark:text-gray-100 mb-2">AI 语境解释</p>
+              <div className="soft-panel">
+                <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
                 {selectedWord.contextualMeaning || selectedWord.aiExplanation ? (
                   <MarkdownContent content={selectedWord.contextualMeaning ?? selectedWord.aiExplanation ?? ''} />
                 ) : (
@@ -308,9 +309,9 @@ export function Vocabulary() {
               <button
                 type="button"
                 onClick={() => handleDelete(selectedWord.id)}
-                className="w-full px-3 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded hover:bg-red-200 dark:hover:bg-red-800 transition-colors text-sm font-medium"
+                className="btn-danger w-full"
               >
-                🗑️ Delete
+                Delete
               </button>
             </div>
           </section>

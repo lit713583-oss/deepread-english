@@ -46,36 +46,37 @@ export function Settings() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-8">
+    <div className="page-shell-narrow">
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-            ⚙️ Settings
+          <p className="page-kicker">Preferences</p>
+          <h2 className="page-title mt-2">
+            Settings
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
+          <p className="page-description">
             Customize your learning experience
           </p>
         </div>
 
         {savedSuccess && (
-          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
+          <div className="message-success">
             设置已保存
           </div>
         )}
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+        <section className="surface-card">
+          <h3 className="section-title mb-4">
             🔑 AI Provider
           </h3>
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Provider
               </label>
               <select
                 value={aiSettings.provider}
                 onChange={(event) => handleProviderChange(event.target.value as AiProvider)}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               >
                 {providerOptions.map((providerOption) => (
                   <option key={providerOption.value} value={providerOption.value}>
@@ -86,7 +87,7 @@ export function Settings() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 API Key
               </label>
               <input
@@ -99,12 +100,12 @@ export function Settings() {
                   }))
                 }
                 placeholder="Enter your provider API key"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Base URL
               </label>
               <input
@@ -117,12 +118,12 @@ export function Settings() {
                   }))
                 }
                 placeholder="https://api.example.com/v1"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Model
               </label>
               <input
@@ -135,7 +136,7 @@ export function Settings() {
                   }))
                 }
                 placeholder="Model name"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
@@ -148,31 +149,31 @@ export function Settings() {
               <button
                 type="button"
                 onClick={handleSave}
-                className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium"
+                className="btn-primary flex-1"
               >
                 💾 Save Settings
               </button>
               <button
                 type="button"
                 onClick={handleClearAiSettings}
-                className="flex-1 px-4 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors font-medium"
+                className="btn-danger flex-1"
               >
                 🗑️ Clear
               </button>
             </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               BYOK local MVP: your provider settings are stored only in this browser and used with OpenAI-compatible chat completions.
             </p>
           </div>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+        <section className="surface-card">
+          <h3 className="section-title mb-6">
             Display Settings
           </h3>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label className="form-label">
               Font Size
             </label>
             <div className="flex gap-4">
@@ -191,7 +192,7 @@ export function Settings() {
                     }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
                     {size}
                   </span>
                 </label>
@@ -200,7 +201,7 @@ export function Settings() {
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label className="form-label">
               Line Height
             </label>
             <div className="flex gap-4">
@@ -219,7 +220,7 @@ export function Settings() {
                     }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
                     {lineHeightOption}
                   </span>
                 </label>
@@ -228,7 +229,7 @@ export function Settings() {
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label className="form-label">
               Theme
             </label>
             <div className="flex gap-4">
@@ -247,7 +248,7 @@ export function Settings() {
                     }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
                     {themeOption === 'auto' ? 'System' : themeOption}
                   </span>
                 </label>
@@ -256,7 +257,7 @@ export function Settings() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label className="form-label">
               Translation Mode
             </label>
             <div className="flex gap-4 mb-6">
@@ -275,14 +276,14 @@ export function Settings() {
                     }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
-                  <span className="ml-2 text-gray-700 dark:text-gray-300 uppercase">
+                  <span className="ml-2 text-slate-700 dark:text-slate-300 uppercase">
                     {mode}
                   </span>
                 </label>
               ))}
             </div>
 
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+            <label className="form-label">
               Words per Vocabulary Page: {readerSettings.wordsPerPage}
             </label>
             <input
@@ -306,8 +307,8 @@ export function Settings() {
           </div>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+        <section className="surface-card">
+          <h3 className="section-title mb-6">
             Learning Preferences
           </h3>
 
@@ -319,10 +320,10 @@ export function Settings() {
                 className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
               />
               <div>
-                <p className="text-gray-900 dark:text-white font-medium">
+                <p className="text-slate-900 dark:text-slate-50 font-medium">
                   Show Pronunciation
                 </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   Display phonetic pronunciation for vocabulary words
                 </p>
               </div>
@@ -335,10 +336,10 @@ export function Settings() {
                 className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
               />
               <div>
-                <p className="text-gray-900 dark:text-white font-medium">
+                <p className="text-slate-900 dark:text-slate-50 font-medium">
                   Highlight New Words
                 </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   Automatically highlight vocabulary words in articles
                 </p>
               </div>
@@ -351,10 +352,10 @@ export function Settings() {
                 className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
               />
               <div>
-                <p className="text-gray-900 dark:text-white font-medium">
+                <p className="text-slate-900 dark:text-slate-50 font-medium">
                   Daily Reminders
                 </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
                   Send notifications for daily practice
                 </p>
               </div>
@@ -362,12 +363,12 @@ export function Settings() {
           </div>
         </section>
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+        <section className="surface-card">
+          <h3 className="section-title mb-4">
             About
           </h3>
 
-          <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+          <div className="space-y-2 text-sm text-slate-500 dark:text-slate-400">
             <div className="flex justify-between">
               <span>Version</span>
               <span>1.0.0 Beta</span>
@@ -382,3 +383,4 @@ export function Settings() {
     </div>
   );
 }
+

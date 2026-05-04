@@ -89,27 +89,28 @@ export function ImportArticle() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-8">
+    <div className="page-shell-narrow">
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-            📥 导入文章
+          <p className="page-kicker">Import</p>
+          <h2 className="page-title mt-2">
+            导入文章
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
+          <p className="page-description">
             Paste an English article and save it to your local library.
           </p>
         </div>
 
         {error && (
-          <div className="bg-red-100 dark:bg-red-900 border border-red-300 dark:border-red-700 text-red-800 dark:text-red-200 px-4 py-3 rounded-lg">
+          <div className="message-error">
             {error}
           </div>
         )}
 
-        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+        <section className="surface-card">
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Title
               </label>
               <input
@@ -120,12 +121,12 @@ export function ImportArticle() {
                   setError('');
                 }}
                 placeholder="Article title"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Author / Source
               </label>
               <input
@@ -133,18 +134,18 @@ export function ImportArticle() {
                 value={source}
                 onChange={(event) => setSource(event.target.value)}
                 placeholder="Optional source"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(event) => setCategory(event.target.value as ArticleCategory)}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="form-control"
               >
                 {categories.map((categoryOption) => (
                   <option key={categoryOption} value={categoryOption}>
@@ -155,7 +156,7 @@ export function ImportArticle() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="form-label">
                 Content
               </label>
               <textarea
@@ -166,7 +167,7 @@ export function ImportArticle() {
                 }}
                 placeholder="Paste your English article here..."
                 rows={14}
-                className="w-full px-4 py-3 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
+                className="form-control resize-y py-3"
               />
             </div>
 
@@ -175,14 +176,14 @@ export function ImportArticle() {
                 type="button"
                 onClick={handleSaveAndRead}
                 disabled={isSaving}
-                className="flex-1 px-6 py-3 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+                className="btn-primary flex-1 py-3"
               >
                 {isSaving ? 'Saving...' : 'Save and Read'}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/')}
-                className="flex-1 px-6 py-3 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded-lg hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors font-semibold"
+                className="btn-secondary flex-1 py-3"
               >
                 Cancel
               </button>

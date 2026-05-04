@@ -7,6 +7,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState(() => storage.getReaderSettings().theme);
 
   const isActive = (path: string) => location.pathname === path;
+  const navItems = [
+    { to: '/', label: 'Dashboard' },
+    { to: '/reader', label: 'Reader' },
+    { to: '/vocabulary', label: 'Vocabulary' },
+    { to: '/sentences', label: 'Sentences' },
+    { to: '/review', label: 'Review' },
+    { to: '/backup', label: 'Backup' },
+    { to: '/settings', label: 'Settings' },
+  ];
 
   useEffect(() => {
     const syncTheme = () => setTheme(storage.getReaderSettings().theme);
@@ -28,96 +37,41 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [theme]);
 
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-gray-900">
-      {/* Header */}
-      <header className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-6 py-4">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            🔖 DeepRead English
-          </h1>
+    <div className="flex h-screen flex-col bg-stone-100 text-slate-900 dark:bg-[#151718] dark:text-slate-100">
+      <header className="border-b border-slate-200/80 bg-stone-50/85 backdrop-blur dark:border-white/10 dark:bg-[#191c1f]/90">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
+              DeepRead English
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Quiet close reading workspace
+            </p>
+          </div>
         </div>
       </header>
 
-      {/* Navigation */}
-      <nav className="border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex gap-8">
-            <Link
-              to="/"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/') 
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400' 
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Dashboard
-            </Link>
-            <Link
-              to="/reader"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/reader')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Reader
-            </Link>
-            <Link
-              to="/vocabulary"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/vocabulary')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Vocabulary
-            </Link>
-            <Link
-              to="/sentences"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/sentences')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Sentence Bank
-            </Link>
-            <Link
-              to="/review"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/review')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Review
-            </Link>
-            <Link
-              to="/backup"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/backup')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Backup
-            </Link>
-            <Link
-              to="/settings"
-              className={`py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
-                isActive('/settings')
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              Settings
-            </Link>
+      <nav className="border-b border-slate-200/80 bg-stone-50/75 backdrop-blur dark:border-white/10 dark:bg-[#191c1f]/80">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="flex gap-1 overflow-x-auto py-2">
+            {navItems.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive(item.to)
+                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
+                    : 'text-slate-600 hover:bg-slate-200/70 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+              </Link>
+            ))}
           </div>
         </div>
       </nav>
 
-      {/* Main Content */}
-      <main className="flex-1 overflow-auto bg-gray-50 dark:bg-gray-800">
+      <main className="flex-1 overflow-auto bg-stone-100 dark:bg-[#151718]">
         {children}
       </main>
     </div>

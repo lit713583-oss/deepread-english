@@ -17,14 +17,14 @@ function getNextIndex(currentIndex: number, total: number): number {
 
 function getStatusClass(status: WordEntry['status'] | SentenceNote['status']): string {
   if (status === 'mastered') {
-    return 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200';
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300';
   }
 
   if (status === 'learning') {
-    return 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200';
+    return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300';
   }
 
-  return 'bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200';
+  return 'border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-300';
 }
 
 export function Review() {
@@ -88,52 +88,53 @@ export function Review() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-8">
+    <div className="page-shell">
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
-            🎯 Review Center
+          <p className="page-kicker">Focused practice</p>
+          <h2 className="page-title mt-2">
+            Review Center
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">
+          <p className="page-description">
             Review saved vocabulary and sentences in one focused place
           </p>
         </div>
 
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-blue-600 dark:text-blue-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {vocabulary.length}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
               生词数量
             </div>
           </div>
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-purple-600 dark:text-purple-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {sentenceNotes.length}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
               句子数量
             </div>
           </div>
-          <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
-            <div className="text-3xl font-bold text-green-600 dark:text-green-400">
+          <div className="surface-card">
+            <div className="text-3xl font-semibold text-slate-900 dark:text-slate-50">
               {totalReviewCount}
             </div>
-            <div className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+            <div className="text-slate-500 dark:text-slate-400 text-sm mt-1">
               今日可复习数量
             </div>
           </div>
         </section>
 
-        <div className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-2 flex gap-2">
+        <div className="surface-card-compact flex gap-2 p-2">
           <button
             type="button"
             onClick={() => handleModeChange('vocabulary')}
             className={`flex-1 px-4 py-2 rounded font-medium transition-colors ${
               mode === 'vocabulary'
-                ? 'bg-blue-600 dark:bg-blue-500 text-white'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]'
             }`}
           >
             生词复习
@@ -143,8 +144,8 @@ export function Review() {
             onClick={() => handleModeChange('sentences')}
             className={`flex-1 px-4 py-2 rounded font-medium transition-colors ${
               mode === 'sentences'
-                ? 'bg-blue-600 dark:bg-blue-500 text-white'
-                : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.07]'
             }`}
           >
             句子复习
@@ -152,34 +153,34 @@ export function Review() {
         </div>
 
         {mode === 'vocabulary' && (
-          <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <section className="surface-card">
             {currentWord ? (
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase mb-2">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                       Word / Phrase
                     </p>
-                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
+                    <h3 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
                       {currentWord.word}
                     </h3>
                   </div>
-                  <span className={`px-3 py-1 rounded text-xs font-medium ${getStatusClass(currentWord.status ?? 'new')}`}>
+                  <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(currentWord.status ?? 'new')}`}>
                     {currentWord.status ?? 'new'}
                   </span>
                 </div>
 
                 {showWordAnswer ? (
-                  <div className="space-y-3 bg-gray-50 dark:bg-gray-600 rounded-lg p-4">
-                    <p className="text-gray-700 dark:text-gray-200">
+                  <div className="soft-panel space-y-3">
+                    <p className="text-slate-700 dark:text-slate-200">
                       <span className="font-medium">释义/状态：</span>
                       {currentWord.definition} / {currentWord.status ?? 'new'}
                     </p>
-                    <p className="text-gray-700 dark:text-gray-200">
+                    <p className="text-slate-700 dark:text-slate-200">
                       <span className="font-medium">来源文章：</span>
                       {currentWord.articleId ? articleTitleById.get(currentWord.articleId) ?? currentWord.articleId : '未记录'}
                     </p>
-                    <p className="text-gray-700 dark:text-gray-200">
+                    <p className="text-slate-700 dark:text-slate-200">
                       <span className="font-medium">来源句子：</span>
                       {currentWord.sourceText ?? currentWord.examples[0] ?? '未记录'}
                     </p>
@@ -188,7 +189,7 @@ export function Review() {
                   <button
                     type="button"
                     onClick={() => setShowWordAnswer(true)}
-                    className="w-full px-4 py-3 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors font-medium"
+                    className="btn-accent w-full py-3"
                   >
                     显示答案
                   </button>
@@ -198,21 +199,21 @@ export function Review() {
                   <button
                     type="button"
                     onClick={() => updateWordStatus('mastered')}
-                    className="px-4 py-3 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors font-medium"
+                    className="btn-success py-3"
                   >
                     认识
                   </button>
                   <button
                     type="button"
                     onClick={() => updateWordStatus('learning')}
-                    className="px-4 py-3 bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 rounded hover:bg-yellow-200 dark:hover:bg-yellow-800 transition-colors font-medium"
+                    className="btn-secondary py-3"
                   >
                     不认识
                   </button>
                   <button
                     type="button"
                     onClick={handleNextWord}
-                    className="px-4 py-3 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors font-medium"
+                    className="btn-primary py-3"
                   >
                     下一个
                   </button>
@@ -220,10 +221,10 @@ export function Review() {
               </div>
             ) : (
               <div className="text-center py-12">
-                <p className="text-gray-500 dark:text-gray-400 text-lg mb-4">
+                <p className="text-slate-500 dark:text-slate-400 text-lg mb-4">
                   还没有可复习的生词。
                 </p>
-                <Link to="/reader" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
                   去 Reader 添加生词
                 </Link>
               </div>
@@ -232,32 +233,32 @@ export function Review() {
         )}
 
         {mode === 'sentences' && (
-          <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <section className="surface-card">
             {currentSentence ? (
               <div className="space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase mb-2">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                       Sentence
                     </p>
-                    <p className="text-2xl leading-relaxed font-semibold text-gray-900 dark:text-white">
+                    <p className="text-2xl leading-9 font-semibold text-slate-900 dark:text-slate-50">
                       {currentSentence.sentence}
                     </p>
                   </div>
-                  <span className={`px-3 py-1 rounded text-xs font-medium ${getStatusClass(currentSentence.status)}`}>
+                  <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(currentSentence.status)}`}>
                     {currentSentence.status}
                   </span>
                 </div>
 
                 {showSentenceAnalysis ? (
-                  <div className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-600 rounded-lg p-4">
+                  <div className="soft-panel">
                     <MarkdownContent content={currentSentence.analysis ?? '暂无 AI 精读分析'} />
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowSentenceAnalysis(true)}
-                    className="w-full px-4 py-3 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors font-medium"
+                    className="btn-accent w-full py-3"
                   >
                     显示分析
                   </button>
@@ -267,21 +268,21 @@ export function Review() {
                   <button
                     type="button"
                     onClick={() => updateSentenceStatus('mastered')}
-                    className="px-4 py-3 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors font-medium"
+                    className="btn-success py-3"
                   >
                     已掌握
                   </button>
                   <button
                     type="button"
                     onClick={() => updateSentenceStatus('learning')}
-                    className="px-4 py-3 bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 rounded hover:bg-yellow-200 dark:hover:bg-yellow-800 transition-colors font-medium"
+                    className="btn-secondary py-3"
                   >
                     继续学习
                   </button>
                   <button
                     type="button"
                     onClick={handleNextSentence}
-                    className="px-4 py-3 bg-gray-200 dark:bg-gray-600 text-gray-900 dark:text-white rounded hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors font-medium"
+                    className="btn-primary py-3"
                   >
                     下一个
                   </button>
@@ -289,10 +290,10 @@ export function Review() {
               </div>
             ) : (
               <div className="text-center py-12">
-                <p className="text-gray-500 dark:text-gray-400 text-lg mb-4">
+                <p className="text-slate-500 dark:text-slate-400 text-lg mb-4">
                   还没有可复习的句子。
                 </p>
-                <Link to="/reader" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+                <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
                   去 Reader 保存句子
                 </Link>
               </div>

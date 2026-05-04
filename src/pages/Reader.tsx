@@ -668,39 +668,42 @@ export function Reader() {
   const analysisTextClass = readerSettings.fontSize === 'large' ? 'text-base' : 'text-sm';
 
   return (
-    <div className="flex h-[calc(100vh-140px)] relative">
+    <div className="relative flex h-[calc(100vh-140px)] bg-stone-100 dark:bg-[#151718]">
       <div
-        className="border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto shrink-0"
+        className="shrink-0 overflow-y-auto border-r border-slate-200/80 bg-stone-50/80 dark:border-white/10 dark:bg-[#1b1e21]"
         style={{ width: layout.leftWidth }}
       >
         <div className="p-4">
-          <h3 className="font-semibold text-gray-900 dark:text-white mb-4">
-            📚 Articles
+          <h3 className="mb-1 font-semibold text-slate-900 dark:text-slate-50">
+            Articles
           </h3>
+          <p className="mb-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Local reading library
+          </p>
           {articles.length > 0 ? (
             <div className="space-y-2">
               {articles.map((article) => (
                 <div
                   key={article.id}
-                  className={`rounded transition-colors ${
+                  className={`rounded-xl transition-colors ${
                     selectedDoc?.id === article.id
-                      ? 'bg-gray-100 dark:bg-gray-700 ring-1 ring-blue-400 dark:ring-blue-500'
-                      : 'hover:bg-gray-50 dark:hover:bg-gray-700'
+                      ? 'bg-white shadow-sm ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
+                      : 'hover:bg-white/70 dark:hover:bg-white/[0.04]'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleArticleChange(article.id)}
-                    className="w-full text-left p-3 text-gray-700 dark:text-gray-200"
+                    className="w-full p-3 text-left text-slate-700 dark:text-slate-200"
                   >
                     <div className="font-medium text-sm truncate">{article.title}</div>
                     {(article.author || article.source) && (
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {article.author ?? article.source}
                       </div>
                     )}
                     {article.wordCount && (
-                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {article.wordCount} words
                       </div>
                     )}
@@ -710,9 +713,9 @@ export function Reader() {
                       <button
                         type="button"
                         onClick={handleDeleteCurrentArticle}
-                        className="w-full px-3 py-1.5 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded hover:bg-red-200 dark:hover:bg-red-800 transition-colors text-xs font-medium"
+                        className="btn-ghost w-full py-1.5 text-xs text-rose-600 dark:text-rose-300"
                       >
-                        🗑️ Delete
+                        Delete
                       </button>
                     </div>
                   )}
@@ -720,9 +723,9 @@ export function Reader() {
               ))}
             </div>
           ) : (
-            <div className="text-sm text-gray-500 dark:text-gray-400 space-y-3">
+            <div className="soft-panel text-sm text-slate-500 dark:text-slate-400 space-y-3">
               <p>No articles yet.</p>
-              <Link to="/import" className="text-blue-600 dark:text-blue-400 hover:underline font-medium">
+              <Link to="/import" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
                 Import an article
               </Link>
             </div>
@@ -733,25 +736,25 @@ export function Reader() {
       <div
         role="separator"
         aria-label="Resize article list"
-        className="w-1 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 cursor-col-resize shrink-0"
+        className="w-1 shrink-0 cursor-col-resize bg-slate-200/80 hover:bg-slate-400 dark:bg-white/10 dark:hover:bg-slate-500"
         onPointerDown={(event) => {
           event.preventDefault();
           setDragTarget('left');
         }}
       />
 
-      <div className="flex-1 overflow-y-auto p-8 border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+      <div className="flex-1 overflow-y-auto border-r border-slate-200/80 bg-stone-50 px-8 py-10 text-slate-800 dark:border-white/10 dark:bg-[#181b1e] dark:text-slate-100">
         {selectedDoc ? (
-          <div className="max-w-3xl mx-auto">
-            <h1 className="text-4xl font-bold mb-2">
+          <div className="mx-auto max-w-3xl">
+            <h1 className="mb-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
               {selectedDoc.title}
             </h1>
             {selectedDoc.author && (
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
+              <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
                 by {selectedDoc.author}
               </p>
             )}
-            <div className={`space-y-5 select-text ${sentenceTextClass}`}>
+            <div className={`select-text space-y-6 ${sentenceTextClass}`}>
               {paragraphSentences.map((sentences, paragraphIndex) => (
                 <p key={`${selectedDoc.id}-${paragraphIndex}`} className="whitespace-pre-wrap">
                   {sentences.map((sentence) => {
@@ -767,24 +770,24 @@ export function Reader() {
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseUp={() => handleSentenceMouseUp(sentence)}
                         onClick={() => handleSentenceClick(sentence)}
-                        className={`relative rounded px-1 py-0.5 cursor-pointer transition-colors text-gray-800 dark:text-gray-100 ${
+                        className={`relative cursor-pointer rounded-md px-1.5 py-0.5 text-slate-800 transition-colors dark:text-slate-100 ${
                           isActive
-                            ? 'bg-blue-50 dark:bg-blue-950/30 ring-1 ring-blue-300 dark:ring-blue-600 border-l-2 border-blue-500 shadow-sm'
+                            ? 'border-l-2 border-slate-500 bg-slate-100/90 shadow-[inset_0_0_0_1px_rgba(100,116,139,0.22)] dark:border-slate-400 dark:bg-white/[0.08] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
                             : isHovered
-                              ? 'bg-blue-50/80 dark:bg-gray-800 ring-1 ring-blue-100 dark:ring-gray-700'
+                              ? 'bg-amber-100/60 shadow-[inset_0_0_0_1px_rgba(180,83,9,0.16)] dark:bg-amber-300/[0.09] dark:shadow-[inset_0_0_0_1px_rgba(252,211,77,0.14)]'
                               : hasAnalysis
-                                ? 'underline decoration-blue-400 decoration-2 underline-offset-4'
+                                ? 'underline decoration-slate-500 decoration-2 underline-offset-4 dark:decoration-slate-400'
                                 : hasTranslation
-                                  ? 'underline decoration-dotted decoration-gray-400 underline-offset-4'
+                                  ? 'underline decoration-dotted decoration-slate-400 underline-offset-4 dark:decoration-slate-500'
                                   : ''
                         }`}
                       >
                         {sentence.text}
                         {hasAnalysis && (
-                          <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-blue-500 align-middle" />
+                          <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-500 align-middle dark:bg-slate-300" />
                         )}
                         {!hasAnalysis && hasTranslation && (
-                          <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-gray-400 align-middle" />
+                          <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-300 align-middle dark:bg-slate-500" />
                         )}{' '}
                       </span>
                     );
@@ -794,16 +797,16 @@ export function Reader() {
             </div>
           </div>
         ) : (
-          <div className="max-w-xl mx-auto text-center py-20">
-            <h2 className="text-2xl font-bold mb-3">
+          <div className="mx-auto max-w-xl py-20 text-center">
+            <h2 className="mb-3 text-2xl font-semibold text-slate-950 dark:text-slate-50">
               No article selected
             </h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">
+            <p className="mb-6 text-slate-600 dark:text-slate-400">
               Import an English article to start reading, translating, and saving vocabulary.
             </p>
             <Link
               to="/import"
-              className="inline-flex px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium"
+              className="btn-primary"
             >
               Import Article
             </Link>
@@ -814,7 +817,7 @@ export function Reader() {
       <div
         role="separator"
         aria-label="Resize analysis panel"
-        className="w-1 bg-gray-200 dark:bg-gray-700 hover:bg-blue-400 cursor-col-resize shrink-0"
+        className="w-1 shrink-0 cursor-col-resize bg-slate-200/80 hover:bg-slate-400 dark:bg-white/10 dark:hover:bg-slate-500"
         onPointerDown={(event) => {
           event.preventDefault();
           setDragTarget('right');
@@ -822,45 +825,45 @@ export function Reader() {
       />
 
       <div
-        className="border-l border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 overflow-y-auto shrink-0"
+        className="shrink-0 overflow-y-auto border-l border-slate-200/80 bg-stone-100/90 dark:border-white/10 dark:bg-[#1b1e21]"
         style={{ width: layout.rightWidth }}
       >
         <div className={`p-6 space-y-6 ${analysisTextClass}`}>
           <div>
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+            <h3 className="mb-2 font-semibold text-slate-900 dark:text-slate-50">
               Sentence Tools
             </h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
               T 翻译 · A 精读 · S 保存 · W 解释词 · V 加生词 · Esc 取消
             </p>
           </div>
 
           {notice && (
-            <div className="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 text-blue-800 dark:text-blue-200 px-3 py-2 rounded">
+            <div className="message-info px-3 py-2">
               {notice}
             </div>
           )}
 
           {activeSentence ? (
-            <div className="bg-white dark:bg-gray-700 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
-              <p className="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-2">
+            <div className="surface-card-compact">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                 当前句子
               </p>
-              <p className="text-sm text-gray-900 dark:text-white leading-relaxed">
+              <p className="text-sm leading-6 text-slate-900 dark:text-slate-50">
                 {activeSentence.text}
               </p>
               <div className="flex flex-wrap gap-2 mt-3 text-xs">
                 {activeSentence.savedNote?.translation && (
-                  <span className="px-2 py-1 rounded bg-gray-100 dark:bg-gray-600 text-gray-700 dark:text-gray-200">已翻译</span>
+                  <span className="subtle-badge">已翻译</span>
                 )}
                 {activeSentence.savedNote?.analysis && (
-                  <span className="px-2 py-1 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200">已保存到句子库</span>
+                  <span className="subtle-badge">已保存到句子库</span>
                 )}
               </div>
             </div>
           ) : (
             <div className="text-center py-8">
-              <p className="text-gray-500 dark:text-gray-400">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 Click a sentence to translate, analyze, or save it.
               </p>
             </div>
@@ -872,7 +875,7 @@ export function Reader() {
                 type="button"
                 onClick={() => void handleTranslate()}
                 disabled={isTranslating || isAnalyzing}
-                className="px-3 py-2 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                className="btn-accent w-full"
               >
                 {isTranslating ? '翻译中...' : activeSentence.savedNote?.translation ? '显示已保存翻译' : '翻译'}
                 <span className="ml-2 text-xs opacity-70">
@@ -883,14 +886,14 @@ export function Reader() {
                 type="button"
                 onClick={() => void handleAnalyze()}
                 disabled={isAnalyzing || isTranslating}
-                className="px-3 py-2 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded hover:bg-purple-200 dark:hover:bg-purple-800 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
+                className="btn-secondary w-full"
               >
                 {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
               </button>
               <button
                 type="button"
                 onClick={() => handleAddTerm(activeSentence.text)}
-                className="px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
+                className="btn-success w-full"
               >
                 加入生词/短语
               </button>
@@ -900,38 +903,38 @@ export function Reader() {
           {panelState.type === 'sentence' && (
             <div className="space-y-4">
               {panelState.translation && (
-                <div className="bg-blue-50 dark:bg-blue-900/30 p-3 rounded border border-blue-200 dark:border-blue-700">
-                  <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                <div className="soft-panel">
+                  <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
                     翻译
                   </h3>
-                  <p className="text-sm text-blue-800 dark:text-blue-200 leading-relaxed">
+                  <p className="text-sm leading-6 text-slate-800 dark:text-slate-200">
                     {panelState.translation}
                   </p>
                 </div>
               )}
               {panelState.localTranslationHint && (
-                <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600">
-                  <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                <div className="soft-panel">
+                  <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
                     本地词义辅助
                   </h3>
                   <MarkdownContent content={panelState.localTranslationHint} />
                 </div>
               )}
               {panelState.analysis && (
-                <div className="bg-white dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600 space-y-3">
-                  <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                <div className="surface-card-compact space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                     精读卡片
                   </h3>
                   <MarkdownContent content={panelState.analysis} />
                   {panelState.saved ? (
-                    <p className="text-sm text-blue-700 dark:text-blue-300">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                       已保存到句子库
                     </p>
                   ) : (
                     <button
                       type="button"
                       onClick={handleSaveSentenceNote}
-                      className="w-full px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
+                      className="btn-success w-full"
                     >
                       保存到句子库
                     </button>
@@ -939,7 +942,7 @@ export function Reader() {
                 </div>
               )}
               {!panelState.translation && !panelState.analysis && (
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className="text-sm text-slate-500 dark:text-slate-400">
                   Choose an action above, or select a word inside the active sentence.
                 </div>
               )}
@@ -947,15 +950,15 @@ export function Reader() {
           )}
 
           {panelState.type === 'term' && (
-            <div className="bg-white dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600 space-y-3">
-              <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <div className="surface-card-compact space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                 {panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：{panelState.term}
               </h3>
               <MarkdownContent content={panelState.explanation} />
               <button
                 type="button"
                 onClick={() => handleAddTerm(panelState.term)}
-                className="w-full px-3 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded hover:bg-green-200 dark:hover:bg-green-800 transition-colors text-sm font-medium"
+                className="btn-success w-full"
               >
                 加入生词
               </button>
@@ -963,39 +966,39 @@ export function Reader() {
           )}
 
           {panelState.type === 'loading' && (
-            <div className="bg-purple-50 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700 p-3 rounded">
-              <p className="text-sm text-purple-800 dark:text-purple-200 font-medium">
+            <div className="surface-card-compact">
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-50">
                 {panelState.message}
               </p>
-              <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                 "{panelState.text}"
               </p>
             </div>
           )}
 
           {panelState.type === 'error' && (
-            <div className="bg-red-50 dark:bg-red-900/30 border border-red-300 dark:border-red-700 p-3 rounded">
-              <p className="text-sm text-red-800 dark:text-red-200 font-medium">
+            <div className="message-error p-3">
+              <p className="text-sm font-medium">
                 操作失败
               </p>
-              <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">
+              <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
                 "{panelState.text}"
               </p>
-              <p className="text-sm text-red-700 dark:text-red-300 mt-2">
+              <p className="mt-2 text-sm">
                 {panelState.message}
               </p>
             </div>
           )}
 
           {panelState.type === 'added' && (
-            <div className="bg-green-50 dark:bg-green-900/30 border border-green-300 dark:border-green-700 p-3 rounded">
-              <p className="text-sm text-green-800 dark:text-green-200 font-medium">
-                ✅ 保存成功
+            <div className="message-success p-3">
+              <p className="text-sm font-medium">
+                保存成功
               </p>
-              <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">
+              <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
                 "{panelState.text}"
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-2">
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
                 {panelState.message}
               </p>
             </div>
@@ -1005,7 +1008,7 @@ export function Reader() {
 
       {termSelection && (
         <div
-          className="fixed z-50 flex gap-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-2 shadow-lg"
+          className="fixed z-50 flex gap-2 rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg shadow-slate-300/30 backdrop-blur dark:border-white/10 dark:bg-[#202326]/95 dark:shadow-none"
           style={{
             left: `${Math.max(termSelection.x - 130, 10)}px`,
             top: `${Math.max(termSelection.y - 52, 10)}px`,
@@ -1014,14 +1017,14 @@ export function Reader() {
           <button
             type="button"
             onClick={handleLocalLookupTerm}
-            className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-sm disabled:opacity-60"
+            className="btn-accent px-3 py-1 text-xs"
           >
             本地查词
           </button>
           <button
             type="button"
             onClick={() => handleAddTerm()}
-            className="px-3 py-1 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 rounded text-sm"
+            className="btn-success px-3 py-1 text-xs"
           >
             加入生词
           </button>
@@ -1029,7 +1032,7 @@ export function Reader() {
             type="button"
             onClick={() => void handleExplainTerm()}
             disabled={isExplainingTerm}
-            className="px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 rounded text-sm disabled:opacity-60"
+            className="btn-secondary px-3 py-1 text-xs"
           >
             AI 解释
           </button>
