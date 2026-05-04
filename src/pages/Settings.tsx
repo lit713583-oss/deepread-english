@@ -257,6 +257,32 @@ export function Settings() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Translation Mode
+            </label>
+            <div className="flex gap-4 mb-6">
+              {(['ai', 'local'] as const).map((mode) => (
+                <label key={mode} className="flex items-center">
+                  <input
+                    type="radio"
+                    name="translationMode"
+                    value={mode}
+                    checked={readerSettings.translationMode === mode}
+                    onChange={(event) =>
+                      setReaderSettings((currentSettings) => ({
+                        ...currentSettings,
+                        translationMode: event.target.value as ReaderSettings['translationMode'],
+                      }))
+                    }
+                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                  />
+                  <span className="ml-2 text-gray-700 dark:text-gray-300 uppercase">
+                    {mode}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
               Words per Vocabulary Page: {readerSettings.wordsPerPage}
             </label>
             <input

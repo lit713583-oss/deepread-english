@@ -24,6 +24,7 @@ export type WordEntry = {
   sourceArticleTitle?: string;
   sourceText?: string;
   contextualMeaning?: string;
+  aiExplanation?: string;
   status?: 'new' | 'learning' | 'mastered';
 };
 
@@ -31,6 +32,7 @@ export type Settings = {
   fontSize: 'small' | 'medium' | 'large';
   lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
+  translationMode: 'ai' | 'local';
   wordsPerPage: number;
 };
 
@@ -49,6 +51,7 @@ export type SentenceNote = {
   sentence: string;
   analysis?: string;
   translation?: string;
+  localTranslationHint?: string;
   sourceArticleId: string;
   sourceArticleTitle: string;
   createdAt: string;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
+import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTerm } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
@@ -21,8 +22,8 @@ type TermSelection = {
 
 type PanelState =
   | { type: 'idle' }
-  | { type: 'sentence'; text: string; translation?: string; analysis?: string; saved: boolean }
-  | { type: 'term'; term: string; explanation: string }
+  | { type: 'sentence'; text: string; translation?: string; localTranslationHint?: string; analysis?: string; saved: boolean }
+  | { type: 'term'; term: string; explanation: string; source: 'local' | 'ai' }
   | { type: 'loading'; text: string; message: string }
   | { type: 'error'; text: string; message: string }
   | { type: 'added'; text: string; message: string };
@@ -59,6 +60,7 @@ function createSentenceNote(params: {
   sentence: string;
   sourceArticle: Document;
   translation?: string;
+  localTranslationHint?: string;
   analysis?: string;
 }): SentenceNote {
   return {
@@ -66,6 +68,7 @@ function createSentenceNote(params: {
     sentenceId: params.sentenceId,
     sentence: params.sentence,
     translation: params.translation,
+    localTranslationHint: params.localTranslationHint,
     analysis: params.analysis,
     sourceArticleId: params.sourceArticle.id,
     sourceArticleTitle: params.sourceArticle.title,
@@ -136,6 +139,7 @@ export function Reader() {
   const upsertSentenceNote = useCallback((params: {
     sentence: SentenceItem;
     translation?: string;
+    localTranslationHint?: string;
     analysis?: string;
   }) => {
     if (!selectedDoc) {
@@ -155,6 +159,7 @@ export function Reader() {
           ...existingNote,
           sentenceId: params.sentence.id,
           translation: params.translation ?? existingNote.translation,
+          localTranslationHint: params.localTranslationHint ?? existingNote.localTranslationHint,
           analysis: params.analysis ?? existingNote.analysis,
           sourceArticleTitle: selectedDoc.title,
         }
@@ -163,6 +168,7 @@ export function Reader() {
           sentence: params.sentence.text,
           sourceArticle: selectedDoc,
           translation: params.translation,
+          localTranslationHint: params.localTranslationHint,
           analysis: params.analysis,
         });
 
@@ -260,6 +266,7 @@ export function Reader() {
         type: 'sentence',
         text: sentence.text,
         translation: sentence.savedNote.translation,
+        localTranslationHint: sentence.savedNote.localTranslationHint,
         analysis: sentence.savedNote.analysis,
         saved: Boolean(sentence.savedNote.analysis),
       });
@@ -300,9 +307,26 @@ export function Reader() {
         type: 'sentence',
         text: activeSentence.text,
         translation: activeSentence.savedNote.translation,
+        localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
         saved: Boolean(activeSentence.savedNote.analysis),
       });
+      return;
+    }
+
+    if (readerSettings.translationMode === 'local') {
+      const localTranslationHint = activeSentence.savedNote?.localTranslationHint ?? createLocalTranslationHint(activeSentence.text);
+      const note = upsertSentenceNote({ sentence: activeSentence, localTranslationHint });
+
+      setPanelState({
+        type: 'sentence',
+        text: activeSentence.text,
+        translation: note?.translation,
+        localTranslationHint,
+        analysis: note?.analysis,
+        saved: Boolean(note?.analysis),
+      });
+      showNotice('已使用本地词义辅助，不调用 AI。');
       return;
     }
 
@@ -321,6 +345,7 @@ export function Reader() {
         type: 'sentence',
         text: activeSentence.text,
         translation,
+        localTranslationHint: note?.localTranslationHint,
         analysis: note?.analysis,
         saved: Boolean(note?.analysis),
       });
@@ -334,7 +359,7 @@ export function Reader() {
     } finally {
       setIsTranslating(false);
     }
-  }, [activeSentence, isTranslating, selectedDoc, upsertSentenceNote]);
+  }, [activeSentence, isTranslating, readerSettings.translationMode, selectedDoc, upsertSentenceNote]);
 
   const handleAnalyze = useCallback(async () => {
     if (!activeSentence || isAnalyzing) {
@@ -346,6 +371,7 @@ export function Reader() {
         type: 'sentence',
         text: activeSentence.text,
         translation: activeSentence.savedNote.translation,
+        localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
         saved: true,
       });
@@ -366,6 +392,7 @@ export function Reader() {
         type: 'sentence',
         text: activeSentence.text,
         translation: activeSentence.savedNote?.translation,
+        localTranslationHint: activeSentence.savedNote?.localTranslationHint,
         analysis,
         saved: false,
       });
@@ -388,6 +415,7 @@ export function Reader() {
     const note = upsertSentenceNote({
       sentence: activeSentence,
       translation: panelState.translation,
+      localTranslationHint: panelState.localTranslationHint,
       analysis: panelState.analysis,
     });
 
@@ -395,6 +423,7 @@ export function Reader() {
       type: 'sentence',
       text: activeSentence.text,
       translation: note?.translation,
+      localTranslationHint: note?.localTranslationHint,
       analysis: note?.analysis,
       saved: true,
     });
@@ -430,6 +459,77 @@ export function Reader() {
     showNotice('已加入生词本');
   }, [activeSentence, selectedDoc, termExplanation, termSelection]);
 
+  const findExistingTermExplanation = useCallback((term: string) => {
+    if (!activeSentence || !selectedDoc) {
+      return '';
+    }
+
+    const normalizedTerm = term.trim().toLowerCase();
+    const existingEntry = storage.getVocabulary().find((word) => {
+      return (
+        word.word.trim().toLowerCase() === normalizedTerm &&
+        word.articleId === selectedDoc.id &&
+        word.sourceText === activeSentence.text &&
+        (word.contextualMeaning || word.aiExplanation)
+      );
+    });
+
+    return existingEntry?.contextualMeaning ?? existingEntry?.aiExplanation ?? '';
+  }, [activeSentence, selectedDoc]);
+
+  const saveTermExplanationToVocabulary = useCallback((term: string, explanation: string) => {
+    if (!activeSentence || !selectedDoc) {
+      return;
+    }
+
+    const vocabulary = storage.getVocabulary();
+    const normalizedTerm = term.trim().toLowerCase();
+    const existingEntry = vocabulary.find((word) => {
+      return (
+        word.word.trim().toLowerCase() === normalizedTerm &&
+        word.articleId === selectedDoc.id &&
+        word.sourceText === activeSentence.text
+      );
+    });
+
+    if (existingEntry) {
+      storage.saveVocabulary(
+        vocabulary.map((word) =>
+          word.id === existingEntry.id
+            ? { ...word, contextualMeaning: explanation, aiExplanation: explanation }
+            : word,
+        ),
+      );
+      return;
+    }
+
+    storage.addWordEntry({
+      word: term,
+      definition: explanation,
+      articleId: selectedDoc.id,
+      sourceArticleTitle: selectedDoc.title,
+      sourceText: activeSentence.text,
+      contextualMeaning: explanation,
+    });
+  }, [activeSentence, selectedDoc]);
+
+  const handleLocalLookupTerm = useCallback(() => {
+    const term = termSelection?.text.trim();
+
+    if (!term) {
+      showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    const entry = lookupLocalTerm(term);
+    setPanelState({
+      type: 'term',
+      term,
+      explanation: entry ? formatLocalDictionaryEntry(entry) : '本地词典暂无该词，可使用 AI 语境解释。',
+      source: 'local',
+    });
+  }, [termSelection]);
+
   const handleExplainTerm = useCallback(async () => {
     if (!activeSentence || isExplainingTerm) {
       return;
@@ -439,6 +539,19 @@ export function Reader() {
 
     if (!term) {
       showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    const existingExplanation = findExistingTermExplanation(term);
+    if (existingExplanation) {
+      setTermExplanation(existingExplanation);
+      setPanelState({
+        type: 'term',
+        term,
+        explanation: existingExplanation,
+        source: 'ai',
+      });
+      showNotice('已复用之前保存的 AI 语境解释。');
       return;
     }
 
@@ -452,10 +565,12 @@ export function Reader() {
     try {
       const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
       setTermExplanation(explanation);
+      saveTermExplanationToVocabulary(term, explanation);
       setPanelState({
         type: 'term',
         term,
         explanation,
+        source: 'ai',
       });
     } catch (error) {
       setPanelState({
@@ -466,7 +581,21 @@ export function Reader() {
     } finally {
       setIsExplainingTerm(false);
     }
-  }, [activeSentence, isExplainingTerm, selectedDoc, termSelection]);
+  }, [activeSentence, findExistingTermExplanation, isExplainingTerm, saveTermExplanationToVocabulary, selectedDoc, termSelection]);
+
+  const handleOpenTermTools = useCallback(() => {
+    if (!termSelection?.text.trim()) {
+      showNotice('请先在当前句子中选择一个单词或词组');
+      return;
+    }
+
+    setPanelState({
+      type: 'term',
+      term: termSelection.text,
+      explanation: '请选择“本地查词”或“AI 语境解释”。本地查词不消耗 API token。',
+      source: 'local',
+    });
+  }, [termSelection]);
 
   const handleCancelActiveSentence = useCallback(() => {
     setActiveSentenceId(null);
@@ -481,7 +610,7 @@ export function Reader() {
       const target = event.target as HTMLElement | null;
       const tagName = target?.tagName.toLowerCase();
 
-      if (tagName === 'input' || tagName === 'textarea' || target?.isContentEditable) {
+      if (event.repeat || tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target?.isContentEditable) {
         return;
       }
 
@@ -511,7 +640,7 @@ export function Reader() {
 
       if (event.key.toLowerCase() === 'w') {
         event.preventDefault();
-        void handleExplainTerm();
+        handleOpenTermTools();
       }
 
       if (event.key.toLowerCase() === 'v') {
@@ -528,6 +657,7 @@ export function Reader() {
     handleAnalyze,
     handleCancelActiveSentence,
     handleExplainTerm,
+    handleOpenTermTools,
     handleSaveSentenceNote,
     handleTranslate,
   ]);
@@ -628,7 +758,7 @@ export function Reader() {
                     const isActive = activeSentenceId === sentence.id;
                     const isHovered = hoveredSentenceId === sentence.id;
                     const hasAnalysis = Boolean(sentence.savedNote?.analysis);
-                    const hasTranslation = Boolean(sentence.savedNote?.translation);
+                    const hasTranslation = Boolean(sentence.savedNote?.translation || sentence.savedNote?.localTranslationHint);
 
                     return (
                       <span
@@ -639,9 +769,9 @@ export function Reader() {
                         onClick={() => handleSentenceClick(sentence)}
                         className={`relative rounded px-1 py-0.5 cursor-pointer transition-colors text-gray-800 dark:text-gray-100 ${
                           isActive
-                            ? 'bg-transparent ring-1 ring-blue-400 dark:ring-blue-500 border-l-2 border-blue-500'
+                            ? 'bg-blue-50 dark:bg-blue-950/30 ring-1 ring-blue-300 dark:ring-blue-600 border-l-2 border-blue-500 shadow-sm'
                             : isHovered
-                              ? 'bg-gray-100 dark:bg-gray-800'
+                              ? 'bg-blue-50/80 dark:bg-gray-800 ring-1 ring-blue-100 dark:ring-gray-700'
                               : hasAnalysis
                                 ? 'underline decoration-blue-400 decoration-2 underline-offset-4'
                                 : hasTranslation
@@ -745,6 +875,9 @@ export function Reader() {
                 className="px-3 py-2 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isTranslating ? '翻译中...' : activeSentence.savedNote?.translation ? '显示已保存翻译' : '翻译'}
+                <span className="ml-2 text-xs opacity-70">
+                  {readerSettings.translationMode === 'ai' ? 'AI' : 'Local'}
+                </span>
               </button>
               <button
                 type="button"
@@ -774,6 +907,14 @@ export function Reader() {
                   <p className="text-sm text-blue-800 dark:text-blue-200 leading-relaxed">
                     {panelState.translation}
                   </p>
+                </div>
+              )}
+              {panelState.localTranslationHint && (
+                <div className="bg-gray-50 dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600">
+                  <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2">
+                    本地词义辅助
+                  </h3>
+                  <MarkdownContent content={panelState.localTranslationHint} />
                 </div>
               )}
               {panelState.analysis && (
@@ -808,7 +949,7 @@ export function Reader() {
           {panelState.type === 'term' && (
             <div className="bg-white dark:bg-gray-700 p-3 rounded border border-gray-200 dark:border-gray-600 space-y-3">
               <h3 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                词义解释：{panelState.term}
+                {panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：{panelState.term}
               </h3>
               <MarkdownContent content={panelState.explanation} />
               <button
@@ -872,11 +1013,10 @@ export function Reader() {
         >
           <button
             type="button"
-            onClick={() => void handleExplainTerm()}
-            disabled={isExplainingTerm}
+            onClick={handleLocalLookupTerm}
             className="px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded text-sm disabled:opacity-60"
           >
-            {isExplainingTerm ? '解释中...' : '查词/解释'}
+            本地查词
           </button>
           <button
             type="button"

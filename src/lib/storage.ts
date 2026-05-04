@@ -15,6 +15,7 @@ const DEFAULT_READER_SETTINGS: Settings = {
   fontSize: 'medium',
   lineHeight: 'comfortable',
   theme: 'auto',
+  translationMode: 'ai',
   wordsPerPage: 20,
 };
 
@@ -122,11 +123,13 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
   const fontSize = settings?.fontSize === 'small' || settings?.fontSize === 'large' ? settings.fontSize : DEFAULT_READER_SETTINGS.fontSize;
   const lineHeight = settings?.lineHeight === 'spacious' ? 'spacious' : DEFAULT_READER_SETTINGS.lineHeight;
   const theme = settings?.theme === 'light' || settings?.theme === 'dark' || settings?.theme === 'auto' ? settings.theme : DEFAULT_READER_SETTINGS.theme;
+  const translationMode = settings?.translationMode === 'local' ? 'local' : DEFAULT_READER_SETTINGS.translationMode;
 
   return {
     fontSize,
     lineHeight,
     theme,
+    translationMode,
     wordsPerPage: typeof settings?.wordsPerPage === 'number' ? settings.wordsPerPage : DEFAULT_READER_SETTINGS.wordsPerPage,
   };
 }
@@ -213,6 +216,7 @@ export const storage = {
       sourceArticleTitle: params.sourceArticleTitle,
       sourceText: params.sourceText,
       contextualMeaning: params.contextualMeaning,
+      aiExplanation: params.contextualMeaning,
       status: 'new',
     };
 
