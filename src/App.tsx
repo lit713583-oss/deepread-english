@@ -7,6 +7,7 @@ import { Settings } from './pages/Settings';
 import { ImportArticle } from './pages/ImportArticle';
 import { SentenceBank } from './pages/SentenceBank';
 import { Review } from './pages/Review';
+import { Backup } from './pages/Backup';
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
           <Route path="/vocabulary" element={<Vocabulary />} />
           <Route path="/sentences" element={<SentenceBank />} />
           <Route path="/review" element={<Review />} />
+          <Route path="/backup" element={<Backup />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
