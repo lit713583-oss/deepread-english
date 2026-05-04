@@ -31,6 +31,16 @@ ${selectedText}
 ${context?.trim() || '无'}`;
 }
 
+function createTranslationPrompt(text: string, context?: string): string {
+  return `请把下面英文自然翻译成中文，面向中国英语学习者。只输出中文翻译，不要解释。
+
+英文：
+${text}
+
+上下文：
+${context?.trim() || '无'}`;
+}
+
 function createChatCompletionsUrl(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
 }
@@ -54,6 +64,14 @@ function getApiErrorMessage(status: number, response: ChatCompletionResponse, se
 }
 
 export async function analyzeSentence(selectedText: string, context?: string): Promise<string> {
+  return callChatCompletion(createPrompt(selectedText, context));
+}
+
+export async function translateText(text: string, context?: string): Promise<string> {
+  return callChatCompletion(createTranslationPrompt(text, context));
+}
+
+async function callChatCompletion(prompt: string): Promise<string> {
   const settings = storage.getAiSettings();
   const apiKey = settings.apiKey.trim();
   const baseUrl = settings.baseUrl.trim();
@@ -86,7 +104,7 @@ export async function analyzeSentence(selectedText: string, context?: string): P
           },
           {
             role: 'user',
-            content: createPrompt(selectedText, context),
+            content: prompt,
           },
         ],
         temperature: 0.2,

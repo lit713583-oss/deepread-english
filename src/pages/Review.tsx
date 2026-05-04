@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
+import { MarkdownContent } from '../components/MarkdownContent';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import type { SentenceNote, WordEntry } from '../types';
@@ -249,9 +250,9 @@ export function Review() {
                 </div>
 
                 {showSentenceAnalysis ? (
-                  <pre className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap font-sans leading-relaxed bg-gray-50 dark:bg-gray-600 rounded-lg p-4">
-                    {currentSentence.analysis}
-                  </pre>
+                  <div className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-600 rounded-lg p-4">
+                    <MarkdownContent content={currentSentence.analysis} />
+                  </div>
                 ) : (
                   <button
                     type="button"

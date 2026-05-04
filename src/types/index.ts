@@ -26,7 +26,8 @@ export type WordEntry = {
 };
 
 export type Settings = {
-  fontSize: 'small' | 'normal' | 'large';
+  fontSize: 'small' | 'medium' | 'large';
+  lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
   wordsPerPage: number;
 };
@@ -42,6 +43,7 @@ export type AiSettings = {
 
 export type SentenceNote = {
   id: string;
+  sentenceId?: string;
   sentence: string;
   analysis: string;
   translation?: string;
@@ -50,4 +52,9 @@ export type SentenceNote = {
   createdAt: string;
   tags: string[];
   status: 'new' | 'learning' | 'mastered';
+};
+
+export type ReaderLayoutSettings = {
+  leftWidth: number;
+  rightWidth: number;
 };

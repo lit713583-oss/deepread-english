@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { storage } from '../lib/storage';
-import type { AiProvider, AiSettings } from '../types';
+import type { AiProvider, AiSettings, Settings as ReaderSettings } from '../types';
 
 const providerOptions: Array<{ value: AiProvider; label: string }> = [
   { value: 'openai', label: 'OpenAI' },
@@ -10,9 +10,7 @@ const providerOptions: Array<{ value: AiProvider; label: string }> = [
 ];
 
 export function Settings() {
-  const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
-  const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('auto');
-  const [wordsPerPage, setWordsPerPage] = useState(20);
+  const [readerSettings, setReaderSettings] = useState<ReaderSettings>(() => storage.getReaderSettings());
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => storage.getAiSettings());
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -23,6 +21,7 @@ export function Settings() {
 
   const handleSave = () => {
     storage.saveAiSettings(aiSettings);
+    storage.saveReaderSettings(readerSettings);
     showSavedMessage();
   };
 
@@ -176,18 +175,51 @@ export function Settings() {
               Font Size
             </label>
             <div className="flex gap-4">
-              {(['small', 'normal', 'large'] as const).map((size) => (
+              {(['small', 'medium', 'large'] as const).map((size) => (
                 <label key={size} className="flex items-center">
                   <input
                     type="radio"
                     name="fontSize"
                     value={size}
-                    checked={fontSize === size}
-                    onChange={(event) => setFontSize(event.target.value as typeof fontSize)}
+                    checked={readerSettings.fontSize === size}
+                    onChange={(event) =>
+                      setReaderSettings((currentSettings) => ({
+                        ...currentSettings,
+                        fontSize: event.target.value as ReaderSettings['fontSize'],
+                      }))
+                    }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
                   <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
                     {size}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Line Height
+            </label>
+            <div className="flex gap-4">
+              {(['comfortable', 'spacious'] as const).map((lineHeightOption) => (
+                <label key={lineHeightOption} className="flex items-center">
+                  <input
+                    type="radio"
+                    name="lineHeight"
+                    value={lineHeightOption}
+                    checked={readerSettings.lineHeight === lineHeightOption}
+                    onChange={(event) =>
+                      setReaderSettings((currentSettings) => ({
+                        ...currentSettings,
+                        lineHeight: event.target.value as ReaderSettings['lineHeight'],
+                      }))
+                    }
+                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                  />
+                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                    {lineHeightOption}
                   </span>
                 </label>
               ))}
@@ -205,8 +237,13 @@ export function Settings() {
                     type="radio"
                     name="theme"
                     value={themeOption}
-                    checked={theme === themeOption}
-                    onChange={(event) => setTheme(event.target.value as typeof theme)}
+                    checked={readerSettings.theme === themeOption}
+                    onChange={(event) =>
+                      setReaderSettings((currentSettings) => ({
+                        ...currentSettings,
+                        theme: event.target.value as ReaderSettings['theme'],
+                      }))
+                    }
                     className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
                   />
                   <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
@@ -219,15 +256,20 @@ export function Settings() {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
-              Words per Vocabulary Page: {wordsPerPage}
+              Words per Vocabulary Page: {readerSettings.wordsPerPage}
             </label>
             <input
               type="range"
               min="5"
               max="50"
               step="5"
-              value={wordsPerPage}
-              onChange={(event) => setWordsPerPage(Number.parseInt(event.target.value, 10))}
+              value={readerSettings.wordsPerPage}
+              onChange={(event) =>
+                setReaderSettings((currentSettings) => ({
+                  ...currentSettings,
+                  wordsPerPage: Number.parseInt(event.target.value, 10),
+                }))
+              }
               className="w-full h-2 bg-gray-200 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer accent-blue-600 dark:accent-blue-400"
             />
             <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-2">

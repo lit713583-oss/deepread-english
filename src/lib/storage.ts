@@ -1,4 +1,4 @@
-import type { AiProvider, AiSettings, Document, SentenceNote, WordEntry } from '../types';
+import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, SentenceNote, Settings, WordEntry } from '../types';
 
 const STORAGE_KEYS = {
   articles: 'deepread.articles',
@@ -7,7 +7,21 @@ const STORAGE_KEYS = {
   openaiApiKey: 'deepread.openaiApiKey',
   aiSettings: 'deepread.aiSettings',
   sentenceNotes: 'deepread.sentenceNotes',
+  readerSettings: 'deepread.readerSettings',
+  readerLayout: 'deepread.readerLayout',
 } as const;
+
+const DEFAULT_READER_SETTINGS: Settings = {
+  fontSize: 'medium',
+  lineHeight: 'comfortable',
+  theme: 'auto',
+  wordsPerPage: 20,
+};
+
+const DEFAULT_READER_LAYOUT: ReaderLayoutSettings = {
+  leftWidth: 256,
+  rightWidth: 320,
+};
 
 export const DEFAULT_AI_SETTINGS: Record<AiProvider, AiSettings> = {
   openai: {
@@ -93,6 +107,7 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
   return {
     ...note,
     id: note.id ?? `sentence_${Date.now()}`,
+    sentenceId: note.sentenceId,
     sentence: note.sentence ?? '',
     analysis: note.analysis ?? '',
     sourceArticleId: note.sourceArticleId ?? '',
@@ -100,6 +115,26 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
     createdAt: note.createdAt ?? new Date().toISOString(),
     tags: Array.isArray(note.tags) ? note.tags : [],
     status: note.status ?? 'new',
+  };
+}
+
+function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
+  const fontSize = settings?.fontSize === 'small' || settings?.fontSize === 'large' ? settings.fontSize : DEFAULT_READER_SETTINGS.fontSize;
+  const lineHeight = settings?.lineHeight === 'spacious' ? 'spacious' : DEFAULT_READER_SETTINGS.lineHeight;
+  const theme = settings?.theme === 'light' || settings?.theme === 'dark' || settings?.theme === 'auto' ? settings.theme : DEFAULT_READER_SETTINGS.theme;
+
+  return {
+    fontSize,
+    lineHeight,
+    theme,
+    wordsPerPage: typeof settings?.wordsPerPage === 'number' ? settings.wordsPerPage : DEFAULT_READER_SETTINGS.wordsPerPage,
+  };
+}
+
+function normalizeReaderLayout(layout: Partial<ReaderLayoutSettings> | null): ReaderLayoutSettings {
+  return {
+    leftWidth: typeof layout?.leftWidth === 'number' ? Math.min(Math.max(layout.leftWidth, 200), 420) : DEFAULT_READER_LAYOUT.leftWidth,
+    rightWidth: typeof layout?.rightWidth === 'number' ? Math.min(Math.max(layout.rightWidth, 280), 520) : DEFAULT_READER_LAYOUT.rightWidth,
   };
 }
 
@@ -210,6 +245,22 @@ export const storage = {
 
   clearSentenceNotes(): void {
     storage.saveSentenceNotes([]);
+  },
+
+  getReaderSettings(): Settings {
+    return normalizeReaderSettings(readJson<Partial<Settings> | null>(STORAGE_KEYS.readerSettings, null));
+  },
+
+  saveReaderSettings(settings: Settings): void {
+    writeJson(STORAGE_KEYS.readerSettings, normalizeReaderSettings(settings));
+  },
+
+  getReaderLayout(): ReaderLayoutSettings {
+    return normalizeReaderLayout(readJson<Partial<ReaderLayoutSettings> | null>(STORAGE_KEYS.readerLayout, null));
+  },
+
+  saveReaderLayout(layout: ReaderLayoutSettings): void {
+    writeJson(STORAGE_KEYS.readerLayout, normalizeReaderLayout(layout));
   },
 
   getCurrentArticleId(): string | null {

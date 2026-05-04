@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { MarkdownContent } from '../components/MarkdownContent';
 import { storage } from '../lib/storage';
 import type { SentenceNote } from '../types';
 
@@ -81,9 +82,9 @@ export function SentenceBank() {
                     <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase mb-2">
                       AI 精读分析
                     </p>
-                    <pre className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap font-sans leading-relaxed bg-gray-50 dark:bg-gray-600 rounded p-4">
-                      {note.analysis}
-                    </pre>
+                    <div className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-600 rounded p-4">
+                      <MarkdownContent content={note.analysis} />
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-2 text-sm text-gray-600 dark:text-gray-300 md:flex-row md:items-center md:justify-between">
