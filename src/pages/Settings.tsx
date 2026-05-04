@@ -1,0 +1,225 @@
+import { useState } from 'react';
+import { storage } from '../lib/storage';
+
+export function Settings() {
+  const [fontSize, setFontSize] = useState<'small' | 'normal' | 'large'>('normal');
+  const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('auto');
+  const [wordsPerPage, setWordsPerPage] = useState(20);
+  const [apiKey, setApiKey] = useState(() => storage.getApiKey());
+  const [savedSuccess, setSavedSuccess] = useState(false);
+
+  const showSavedMessage = () => {
+    setSavedSuccess(true);
+    window.setTimeout(() => setSavedSuccess(false), 2500);
+  };
+
+  const handleSave = () => {
+    storage.saveApiKey(apiKey);
+    showSavedMessage();
+  };
+
+  const handleClearApiKey = () => {
+    storage.clearApiKey();
+    setApiKey('');
+    showSavedMessage();
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto px-6 py-8">
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
+            ⚙️ Settings
+          </h2>
+          <p className="text-gray-600 dark:text-gray-400 mt-2">
+            Customize your learning experience
+          </p>
+        </div>
+
+        {savedSuccess && (
+          <div className="bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg">
+            设置已保存
+          </div>
+        )}
+
+        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+            🔑 OpenAI API Key
+          </h3>
+          <div className="space-y-3">
+            <input
+              type="password"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              placeholder="Enter your OpenAI API key (sk-...)"
+              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleSave}
+                className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium"
+              >
+                💾 Save Settings
+              </button>
+              <button
+                type="button"
+                onClick={handleClearApiKey}
+                className="flex-1 px-4 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors font-medium"
+              >
+                🗑️ Clear
+              </button>
+            </div>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Your API key is stored locally in your browser. This demo does not call the OpenAI API.
+            </p>
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+            Display Settings
+          </h3>
+
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Font Size
+            </label>
+            <div className="flex gap-4">
+              {(['small', 'normal', 'large'] as const).map((size) => (
+                <label key={size} className="flex items-center">
+                  <input
+                    type="radio"
+                    name="fontSize"
+                    value={size}
+                    checked={fontSize === size}
+                    onChange={(event) => setFontSize(event.target.value as typeof fontSize)}
+                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                  />
+                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                    {size}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Theme
+            </label>
+            <div className="flex gap-4">
+              {(['light', 'dark', 'auto'] as const).map((themeOption) => (
+                <label key={themeOption} className="flex items-center">
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={themeOption}
+                    checked={theme === themeOption}
+                    onChange={(event) => setTheme(event.target.value as typeof theme)}
+                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                  />
+                  <span className="ml-2 text-gray-700 dark:text-gray-300 capitalize">
+                    {themeOption === 'auto' ? 'System' : themeOption}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+              Words per Vocabulary Page: {wordsPerPage}
+            </label>
+            <input
+              type="range"
+              min="5"
+              max="50"
+              step="5"
+              value={wordsPerPage}
+              onChange={(event) => setWordsPerPage(Number.parseInt(event.target.value, 10))}
+              className="w-full h-2 bg-gray-200 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer accent-blue-600 dark:accent-blue-400"
+            />
+            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-2">
+              <span>5</span>
+              <span>50</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+            Learning Preferences
+          </h3>
+
+          <div className="space-y-4">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                defaultChecked
+                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
+              />
+              <div>
+                <p className="text-gray-900 dark:text-white font-medium">
+                  Show Pronunciation
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Display phonetic pronunciation for vocabulary words
+                </p>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                defaultChecked
+                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
+              />
+              <div>
+                <p className="text-gray-900 dark:text-white font-medium">
+                  Highlight New Words
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Automatically highlight vocabulary words in articles
+                </p>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                defaultChecked={false}
+                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
+              />
+              <div>
+                <p className="text-gray-900 dark:text-white font-medium">
+                  Daily Reminders
+                </p>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Send notifications for daily practice
+                </p>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <section className="bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600 p-6">
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
+            About
+          </h3>
+
+          <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
+            <div className="flex justify-between">
+              <span>Version</span>
+              <span>1.0.0 Beta</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Last Updated</span>
+              <span>May 4, 2026</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
