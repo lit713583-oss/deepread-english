@@ -171,7 +171,7 @@ export function Review() {
                 </div>
 
                 {showWordAnswer ? (
-                  <div className="soft-panel space-y-3">
+                  <div className="tool-section-muted space-y-3">
                     <p className="text-slate-700 dark:text-slate-200">
                       <span className="font-medium">释义/状态：</span>
                       {currentWord.definition} / {currentWord.status ?? 'new'}
@@ -251,7 +251,7 @@ export function Review() {
                 </div>
 
                 {showSentenceAnalysis ? (
-                  <div className="soft-panel">
+                  <div className="tool-section-muted">
                     <MarkdownContent content={currentSentence.analysis ?? '暂无 AI 精读分析'} />
                   </div>
                 ) : (
@@ -304,3 +304,4 @@ export function Review() {
     </div>
   );
 }
+

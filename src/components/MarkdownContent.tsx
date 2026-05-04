@@ -12,7 +12,13 @@ export function MarkdownContent({ content }: { content: string }) {
               {children}
             </h2>
           ),
+          h3: ({ children }) => (
+            <h3 className="mt-4 mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {children}
+            </h3>
+          ),
           p: ({ children }) => <p className="my-2.5">{children}</p>,
+          ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5 pl-5">{children}</ol>,
           ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5 pl-5">{children}</ul>,
           li: ({ children }) => <li className="pl-1">{children}</li>,
           blockquote: ({ children }) => (

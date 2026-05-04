@@ -201,7 +201,7 @@ export function Vocabulary() {
                     )}
                   </div>
                   <span
-                    className={`subtle-badge whitespace-nowrap ${
+                    className={`status-chip whitespace-nowrap ${
                       word.difficulty === 'basic'
                         ? 'text-emerald-700 dark:text-emerald-300'
                         : word.difficulty === 'intermediate'
@@ -246,7 +246,7 @@ export function Vocabulary() {
             ))}
           </div>
         ) : (
-          <div className="surface-card p-12 text-center">
+          <div className="empty-state">
             <p className="text-slate-500 dark:text-slate-400 text-lg">
               No words found. Start reading in Reader, select useful text, and add it to vocabulary.
             </p>
@@ -288,7 +288,7 @@ export function Vocabulary() {
                 {formatDate(selectedWord.addedAt)}
               </p>
 
-              <div className="soft-panel">
+              <div className="tool-section-muted">
                 <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">本地释义</p>
                 {selectedLocalEntry ? (
                   <MarkdownContent content={formatLocalDictionaryEntry(selectedLocalEntry)} />
@@ -297,7 +297,7 @@ export function Vocabulary() {
                 )}
               </div>
 
-              <div className="soft-panel">
+              <div className="tool-section-muted">
                 <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
                 {selectedWord.contextualMeaning || selectedWord.aiExplanation ? (
                   <MarkdownContent content={selectedWord.contextualMeaning ?? selectedWord.aiExplanation ?? ''} />
@@ -320,3 +320,4 @@ export function Vocabulary() {
     </div>
   );
 }
+

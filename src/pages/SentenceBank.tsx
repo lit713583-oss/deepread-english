@@ -83,7 +83,7 @@ export function SentenceBank() {
                     <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                       AI 精读分析
                     </p>
-                    <div className="soft-panel">
+                    <div className="tool-section-muted">
                       <MarkdownContent content={note.analysis ?? '暂无 AI 精读分析'} />
                     </div>
                   </div>
@@ -112,7 +112,7 @@ export function SentenceBank() {
             ))}
           </div>
         ) : (
-          <div className="surface-card p-12 text-center">
+          <div className="empty-state">
             <p className="text-slate-500 dark:text-slate-400 text-lg">
               No saved sentences yet. Run AI close reading in Reader and save useful sentences here.
             </p>
@@ -122,3 +122,4 @@ export function SentenceBank() {
     </div>
   );
 }
+

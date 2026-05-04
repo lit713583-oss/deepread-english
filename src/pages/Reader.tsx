@@ -670,7 +670,7 @@ export function Reader() {
   return (
     <div className="relative flex h-[calc(100vh-140px)] bg-stone-100 dark:bg-[#151718]">
       <div
-        className="shrink-0 overflow-y-auto border-r border-slate-200/80 bg-stone-50/80 dark:border-white/10 dark:bg-[#1b1e21]"
+        className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
         style={{ width: layout.leftWidth }}
       >
         <div className="p-4">
@@ -687,7 +687,7 @@ export function Reader() {
                   key={article.id}
                   className={`rounded-xl transition-colors ${
                     selectedDoc?.id === article.id
-                      ? 'bg-white shadow-sm ring-1 ring-slate-200 dark:bg-white/[0.06] dark:ring-white/10'
+                      ? 'bg-white shadow-sm ring-1 ring-slate-200 dark:bg-white/[0.065] dark:ring-white/10'
                       : 'hover:bg-white/70 dark:hover:bg-white/[0.04]'
                   }`}
                 >
@@ -723,7 +723,7 @@ export function Reader() {
               ))}
             </div>
           ) : (
-            <div className="soft-panel text-sm text-slate-500 dark:text-slate-400 space-y-3">
+            <div className="empty-state px-4 py-8 text-sm">
               <p>No articles yet.</p>
               <Link to="/import" className="font-medium text-slate-900 hover:underline dark:text-slate-100">
                 Import an article
@@ -736,14 +736,14 @@ export function Reader() {
       <div
         role="separator"
         aria-label="Resize article list"
-        className="w-1 shrink-0 cursor-col-resize bg-slate-200/80 hover:bg-slate-400 dark:bg-white/10 dark:hover:bg-slate-500"
+        className="splitter"
         onPointerDown={(event) => {
           event.preventDefault();
           setDragTarget('left');
         }}
       />
 
-      <div className="flex-1 overflow-y-auto border-r border-slate-200/80 bg-stone-50 px-8 py-10 text-slate-800 dark:border-white/10 dark:bg-[#181b1e] dark:text-slate-100">
+      <div className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 px-8 py-10 dark:border-white/10">
         {selectedDoc ? (
           <div className="mx-auto max-w-3xl">
             <h1 className="mb-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
@@ -754,7 +754,7 @@ export function Reader() {
                 by {selectedDoc.author}
               </p>
             )}
-            <div className={`select-text space-y-6 ${sentenceTextClass}`}>
+            <div className={`select-text space-y-7 ${sentenceTextClass}`}>
               {paragraphSentences.map((sentences, paragraphIndex) => (
                 <p key={`${selectedDoc.id}-${paragraphIndex}`} className="whitespace-pre-wrap">
                   {sentences.map((sentence) => {
@@ -770,15 +770,15 @@ export function Reader() {
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseUp={() => handleSentenceMouseUp(sentence)}
                         onClick={() => handleSentenceClick(sentence)}
-                        className={`relative cursor-pointer rounded-md px-1.5 py-0.5 text-slate-800 transition-colors dark:text-slate-100 ${
+                        className={`reader-sentence ${
                           isActive
-                            ? 'border-l-2 border-slate-500 bg-slate-100/90 shadow-[inset_0_0_0_1px_rgba(100,116,139,0.22)] dark:border-slate-400 dark:bg-white/[0.08] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]'
+                            ? 'reader-sentence-active'
                             : isHovered
-                              ? 'bg-amber-100/60 shadow-[inset_0_0_0_1px_rgba(180,83,9,0.16)] dark:bg-amber-300/[0.09] dark:shadow-[inset_0_0_0_1px_rgba(252,211,77,0.14)]'
+                              ? 'reader-sentence-hover'
                               : hasAnalysis
-                                ? 'underline decoration-slate-500 decoration-2 underline-offset-4 dark:decoration-slate-400'
+                                ? 'reader-sentence-saved'
                                 : hasTranslation
-                                  ? 'underline decoration-dotted decoration-slate-400 underline-offset-4 dark:decoration-slate-500'
+                                  ? 'reader-sentence-translated'
                                   : ''
                         }`}
                       >
@@ -797,7 +797,7 @@ export function Reader() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto max-w-xl py-20 text-center">
+          <div className="empty-state mx-auto mt-16 max-w-xl">
             <h2 className="mb-3 text-2xl font-semibold text-slate-950 dark:text-slate-50">
               No article selected
             </h2>
@@ -817,7 +817,7 @@ export function Reader() {
       <div
         role="separator"
         aria-label="Resize analysis panel"
-        className="w-1 shrink-0 cursor-col-resize bg-slate-200/80 hover:bg-slate-400 dark:bg-white/10 dark:hover:bg-slate-500"
+        className="splitter"
         onPointerDown={(event) => {
           event.preventDefault();
           setDragTarget('right');
@@ -825,7 +825,7 @@ export function Reader() {
       />
 
       <div
-        className="shrink-0 overflow-y-auto border-l border-slate-200/80 bg-stone-100/90 dark:border-white/10 dark:bg-[#1b1e21]"
+        className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
         style={{ width: layout.rightWidth }}
       >
         <div className={`p-6 space-y-6 ${analysisTextClass}`}>
@@ -845,7 +845,7 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="surface-card-compact">
+            <div className="tool-section">
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                 当前句子
               </p>
@@ -854,10 +854,10 @@ export function Reader() {
               </p>
               <div className="flex flex-wrap gap-2 mt-3 text-xs">
                 {activeSentence.savedNote?.translation && (
-                  <span className="subtle-badge">已翻译</span>
+                  <span className="status-chip">已翻译</span>
                 )}
                 {activeSentence.savedNote?.analysis && (
-                  <span className="subtle-badge">已保存到句子库</span>
+                  <span className="status-chip">已保存到句子库</span>
                 )}
               </div>
             </div>
@@ -903,7 +903,7 @@ export function Reader() {
           {panelState.type === 'sentence' && (
             <div className="space-y-4">
               {panelState.translation && (
-                <div className="soft-panel">
+                <div className="tool-section-muted">
                   <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
                     翻译
                   </h3>
@@ -913,7 +913,7 @@ export function Reader() {
                 </div>
               )}
               {panelState.localTranslationHint && (
-                <div className="soft-panel">
+                <div className="tool-section-muted">
                   <h3 className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
                     本地词义辅助
                   </h3>
@@ -921,7 +921,7 @@ export function Reader() {
                 </div>
               )}
               {panelState.analysis && (
-                <div className="surface-card-compact space-y-3">
+                <div className="tool-section space-y-3">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                     精读卡片
                   </h3>
@@ -950,7 +950,7 @@ export function Reader() {
           )}
 
           {panelState.type === 'term' && (
-            <div className="surface-card-compact space-y-3">
+            <div className="tool-section space-y-3">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
                 {panelState.source === 'ai' ? 'AI 语境解释' : '本地查词'}：{panelState.term}
               </h3>
@@ -966,7 +966,7 @@ export function Reader() {
           )}
 
           {panelState.type === 'loading' && (
-            <div className="surface-card-compact">
+            <div className="tool-section-muted">
               <p className="text-sm font-medium text-slate-900 dark:text-slate-50">
                 {panelState.message}
               </p>
