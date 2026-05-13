@@ -19,6 +19,7 @@ interface DeepReadSentenceToolbarProps {
   onClose?: () => void;
   className?: string;
   abortController?: AbortController;
+  showBackdrop?: boolean;
 }
 
 const colorClasses = {
@@ -37,6 +38,7 @@ export function DeepReadSentenceToolbar({
   onClose,
   className = '',
   abortController,
+  showBackdrop = true,
 }: DeepReadSentenceToolbarProps) {
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -89,11 +91,12 @@ export function DeepReadSentenceToolbar({
 
   return (
     <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-30 bg-black/10 opacity-100 transition-opacity duration-300"
-        onClick={onClose}
-      />
+      {showBackdrop && (
+        <div
+          className="fixed inset-0 z-30 bg-black/10 opacity-100 transition-opacity duration-300"
+          onClick={onClose}
+        />
+      )}
 
       {/* Toolbar */}
       <div

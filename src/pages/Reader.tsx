@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Languages, Sparkles, Trash2 } from 'lucide-react';
-import { AnalysisWorkspace, SentencePreviewCard, TranslationCard } from '../components/AnalysisCards';
+import { BookOpen, Check, Highlighter, Languages, MessageSquare, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { SentencePreviewCard } from '../components/AnalysisCards';
+import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
+import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed } from '../lib/localDictionary';
@@ -54,6 +56,8 @@ type NoteDraft = {
   editingId?: string;
 } | null;
 
+type AutoSaveStatus = 'idle' | 'created' | 'updated';
+
 type CloseReadingAnalyzeOptions = {
   force?: boolean;
   skipCostConfirm?: boolean;
@@ -80,30 +84,6 @@ function createAnalysisMetadata(level: CloseReadingDetailLevel) {
     analysisModel: aiSettings.model || undefined,
     analysisProvider: aiSettings.provider || undefined,
   };
-}
-
-function QualityChecklist() {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div className="tool-section-muted">
-      <button
-        type="button"
-        onClick={() => setIsOpen((current) => !current)}
-        className="flex w-full items-center justify-between gap-3 text-left text-sm font-medium text-slate-700 dark:text-slate-200"
-      >
-        <span>Quality checklist</span>
-        <span className="text-xs text-slate-500 dark:text-slate-400">{isOpen ? '收起' : '展开'}</span>
-      </button>
-      {isOpen && (
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
-          <li>是否选中了完整句子？</li>
-          <li>是否需要切换 detailed / exam？</li>
-          <li>是否需要带上下文重新生成？</li>
-        </ul>
-      )}
-    </div>
-  );
 }
 
 function LocalDictionaryResultCard({ lookup }: { lookup: LocalDictionaryLookupResult }) {
@@ -296,25 +276,29 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function renderSentenceWithNotes(sentence: string, notes: ReaderNote[]) {
-  const matchingNotes = notes
+function renderSentenceWithNotes(sentence: string, notes: ReaderNote[], selectedTerm?: string) {
+  const normalizedSelectedTerm = selectedTerm?.trim().toLowerCase() || '';
+  const matchingTerms = [
+    ...notes
     .map((note) => note.selectedText.trim())
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
+      .filter(Boolean),
+    ...(selectedTerm?.trim() ? [selectedTerm.trim()] : []),
+  ].sort((a, b) => b.length - a.length);
 
-  if (matchingNotes.length === 0) {
+  if (matchingTerms.length === 0) {
     return sentence;
   }
 
-  const pattern = new RegExp(`(${matchingNotes.map(escapeRegExp).join('|')})`, 'gi');
+  const pattern = new RegExp(`(${matchingTerms.map(escapeRegExp).join('|')})`, 'gi');
 
   return sentence.split(pattern).map((part, index) => {
     const matchingReaderNotes = notes.filter((note) => note.selectedText.trim().toLowerCase() === part.toLowerCase());
     const hasBold = matchingReaderNotes.some((note) => note.styleType === 'bold');
     const userNote = matchingReaderNotes.find((note) => note.styleType === 'note');
     const isMarked = hasBold || userNote;
+    const isSelectedTerm = Boolean(normalizedSelectedTerm && part.trim().toLowerCase() === normalizedSelectedTerm);
 
-    if (!isMarked) {
+    if (!isMarked && !isSelectedTerm) {
       return part;
     }
 
@@ -322,12 +306,67 @@ function renderSentenceWithNotes(sentence: string, notes: ReaderNote[]) {
       <mark
         key={`${part}-${index}`}
         data-reader-note-id={userNote?.id}
-        className={`${hasBold ? 'reader-inline-note' : ''} ${userNote ? 'reader-inline-user-note' : ''}`}
+        className={`${hasBold ? 'reader-inline-note' : ''} ${userNote ? 'reader-inline-user-note' : ''} ${isSelectedTerm ? 'reader-inline-selected-term' : ''}`}
       >
         {part}
       </mark>
     );
   });
+}
+
+function InlineSentenceToolbar({
+  actions,
+  onClose,
+}: {
+  actions: DeepReadToolbarAction[];
+  onClose: () => void;
+}) {
+  const [loadingAction, setLoadingAction] = useState<string | null>(null);
+
+  const handleActionClick = async (action: DeepReadToolbarAction) => {
+    if (action.disabled || action.loading || loadingAction) {
+      return;
+    }
+
+    setLoadingAction(action.id);
+    try {
+      await action.onClick();
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
+  return (
+    <span
+      className="reader-inline-toolbar"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          type="button"
+          onClick={() => void handleActionClick(action)}
+          disabled={action.disabled || Boolean(loadingAction)}
+          className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
+        >
+          <span className="reader-inline-toolbar-icon">
+            {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
+          </span>
+          <span>{action.label}</span>
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={onClose}
+        className="reader-inline-toolbar-close"
+        aria-label="取消"
+      >
+        <X className="h-3.5 w-3.5" />
+        <span>取消</span>
+      </button>
+    </span>
+  );
 }
 
 export function Reader() {
@@ -345,6 +384,7 @@ export function Reader() {
   const [termExplanation, setTermExplanation] = useState('');
   const [noteDraft, setNoteDraft] = useState<NoteDraft>(null);
   const [selectedReaderNoteId, setSelectedReaderNoteId] = useState<string | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('idle');
   const [notice, setNotice] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -573,6 +613,7 @@ export function Reader() {
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     setTermSelection(null);
+    setAutoSaveStatus('idle');
 
     if (nextArticleId) {
       storage.saveCurrentArticleId(nextArticleId);
@@ -603,6 +644,7 @@ export function Reader() {
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
+    setAutoSaveStatus('idle');
 
     if (sentence.savedNote) {
       setPanelState({
@@ -810,15 +852,14 @@ export function Reader() {
         signal: abortController.signal,
       });
       const analysisMetadata = createAnalysisMetadata(detailLevel);
-      const updatedNote = activeSentence.savedNote?.analysis && options.force
-        ? upsertSentenceNote({
-            sentence: activeSentence,
-            translation: activeSentence.savedNote.translation,
-            localTranslationHint: activeSentence.savedNote.localTranslationHint,
-            analysis,
-            ...analysisMetadata,
-          })
-        : null;
+      const hadSentenceNote = Boolean(activeSentence.savedNote);
+      const updatedNote = upsertSentenceNote({
+        sentence: activeSentence,
+        translation: activeSentence.savedNote?.translation,
+        localTranslationHint: activeSentence.savedNote?.localTranslationHint,
+        analysis,
+        ...analysisMetadata,
+      });
 
       setPanelState({
         type: 'sentence',
@@ -830,12 +871,11 @@ export function Reader() {
         analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
         analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
         analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
-        saved: Boolean(updatedNote),
+        saved: true,
       });
 
-      if (updatedNote) {
-        showNotice('已重新生成并覆盖旧精读。');
-      }
+      setAutoSaveStatus(hadSentenceNote ? 'updated' : 'created');
+      showNotice(hadSentenceNote ? '已更新句子库' : '已自动保存到句子库');
     } catch (error) {
       if (abortController.signal.aborted) {
         setPanelState({
@@ -865,7 +905,7 @@ export function Reader() {
   }, [handleAnalyze]);
 
   const handleSaveSentenceNote = useCallback(() => {
-    if (!activeSentence || panelState.type !== 'sentence' || !panelState.analysis) {
+    if (!activeSentence || panelState.type !== 'sentence') {
       return;
     }
 
@@ -892,7 +932,8 @@ export function Reader() {
       analysisProvider: note?.analysisProvider,
       saved: true,
     });
-    showNotice('已保存到句子库');
+    setAutoSaveStatus(panelState.analysis ? 'updated' : 'created');
+    showNotice(panelState.analysis ? '已更新句子库' : '已保存句子');
   }, [activeSentence, panelState, readerSettings.closeReadingDetailLevel, upsertSentenceNote]);
 
   const handleAddTerm = useCallback((term?: string) => {
@@ -1239,6 +1280,97 @@ export function Reader() {
         : 18;
   const readerLineHeight = readerSettings.lineHeight === 'spacious' ? 2 : 1.75;
   const sidePanelFontSizePx = Math.min(readerFontSizePx - 2, 18);
+  const hasCurrentAnalysis = Boolean(
+    activeSentence?.savedNote?.analysis || (panelState.type === 'sentence' && panelState.analysis),
+  );
+  const hasCurrentSentenceContent = Boolean(
+    activeSentence?.savedNote ||
+    (panelState.type === 'sentence' && (panelState.translation || panelState.localTranslationHint || panelState.analysis)),
+  );
+  const sentenceToolbarActions = useMemo<DeepReadToolbarAction[]>(() => [
+    {
+      id: 'translate',
+      label: '翻译',
+      icon: <Languages className="h-4 w-4" />,
+      onClick: () => void handleTranslate(),
+      disabled: isTranslating || isAnalyzing,
+      color: 'blue',
+    },
+    {
+      id: 'analysis',
+      label: isAnalyzing ? '取消精读' : 'AI 精读',
+      icon: <Sparkles className="h-4 w-4" />,
+      onClick: () => {
+        if (isAnalyzing) {
+          handleCancelAnalyze();
+          return;
+        }
+        void handleAnalyze();
+      },
+      disabled: isTranslating,
+      color: 'purple',
+    },
+    {
+      id: 'save-sentence',
+      label: hasCurrentAnalysis ? '已保存' : hasCurrentSentenceContent ? '保存句子' : '保存句子',
+      icon: hasCurrentAnalysis ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />,
+      onClick: handleSaveSentenceNote,
+      disabled: hasCurrentAnalysis || panelState.type !== 'sentence',
+      color: 'green',
+    },
+    {
+      id: 'mark',
+      label: '标重点',
+      icon: <Highlighter className="h-4 w-4" />,
+      onClick: handleMarkImportant,
+      color: 'amber',
+    },
+    {
+      id: 'note',
+      label: '添加笔记',
+      icon: <MessageSquare className="h-4 w-4" />,
+      onClick: () => handleOpenNoteDraft(),
+      color: 'rose',
+    },
+    {
+      id: 'local',
+      label: '本地查词',
+      icon: <Search className="h-4 w-4" />,
+      onClick: handleLocalLookupTerm,
+      color: 'blue',
+    },
+    {
+      id: 'term-ai',
+      label: 'AI 语境',
+      icon: <Sparkles className="h-4 w-4" />,
+      onClick: () => void handleExplainTerm(),
+      disabled: isExplainingTerm,
+      color: 'purple',
+    },
+    {
+      id: 'vocab',
+      label: '加生词',
+      icon: <BookOpen className="h-4 w-4" />,
+      onClick: () => handleAddTerm(),
+      color: 'green',
+    },
+  ], [
+    handleAddTerm,
+    handleAnalyze,
+    handleCancelAnalyze,
+    handleExplainTerm,
+    handleLocalLookupTerm,
+    handleMarkImportant,
+    handleOpenNoteDraft,
+    handleSaveSentenceNote,
+    handleTranslate,
+    hasCurrentAnalysis,
+    hasCurrentSentenceContent,
+    isAnalyzing,
+    isExplainingTerm,
+    isTranslating,
+    panelState,
+  ]);
 
   return (
     <div className="relative flex h-[calc(100vh-86px)] bg-stone-100 dark:bg-[#151718]">
@@ -1340,6 +1472,7 @@ export function Reader() {
                     const hasTranslation = Boolean(sentence.savedNote?.translation || sentence.savedNote?.localTranslationHint);
                     const sentenceReaderNotes = readerNotesBySentenceId.get(sentence.id) ?? [];
                     const hasReaderNotes = sentenceReaderNotes.length > 0;
+                    const selectedTerm = isActive ? termSelection?.text ?? noteDraft?.selectedText : undefined;
 
                     return (
                       <span
@@ -1360,7 +1493,7 @@ export function Reader() {
                                   : ''
                         }`}
                       >
-                        {renderSentenceWithNotes(sentence.text, sentenceReaderNotes)}
+                        {renderSentenceWithNotes(sentence.text, sentenceReaderNotes, selectedTerm)}
                         {hasAnalysis && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-500 align-middle dark:bg-slate-300" />
                         )}
@@ -1369,6 +1502,15 @@ export function Reader() {
                         )}
                         {!hasAnalysis && !hasTranslation && hasReaderNotes && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400/70 align-middle dark:bg-amber-300/70" />
+                        )}
+                        {isActive && (
+                          <>
+                            <br />
+                            <InlineSentenceToolbar
+                              actions={sentenceToolbarActions}
+                              onClose={handleCancelActiveSentence}
+                            />
+                          </>
                         )}{' '}
                       </span>
                     );
@@ -1483,7 +1625,7 @@ export function Reader() {
                   <button
                     type="button"
                     onClick={isAnalyzing ? handleCancelAnalyze : () => void handleAnalyze()}
-                    disabled={isAnalyzing || isTranslating}
+                    disabled={isTranslating}
                     className={`${isAnalyzing ? 'btn-danger' : 'btn-secondary'} w-full py-1.5`}
                   >
                     <Sparkles className="mr-2 h-4 w-4 opacity-70" />
@@ -1640,74 +1782,57 @@ export function Reader() {
           )}
 
           {panelState.type === 'sentence' && (
-            <div className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
-                Close Reading
-              </p>
-              {panelState.translation && (
-                <TranslationCard title="翻译">
-                  <p className="text-sm leading-6 text-slate-800 dark:text-slate-200">
-                    {panelState.translation}
-                  </p>
-                </TranslationCard>
-              )}
-              {panelState.localTranslationHint && (
-                <TranslationCard title="本地词义辅助">
-                  <MarkdownContent content={panelState.localTranslationHint} />
-                </TranslationCard>
-              )}
-              {panelState.analysis && (
-                <AnalysisWorkspace
-                  analysis={panelState.analysis}
-                  footer={
-                    <div className="space-y-3">
-                      {(panelState.analysisDetailLevel || panelState.analysisGeneratedAt || panelState.analysisModel || panelState.analysisProvider) && (
-                        <div className="rounded-xl bg-white/55 px-3 py-2 text-xs leading-5 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
-                          {panelState.analysisGeneratedAt && <span>Generated: {new Date(panelState.analysisGeneratedAt).toLocaleString('zh-CN')}</span>}
-                          {panelState.analysisDetailLevel && <span className="ml-2">Mode: {panelState.analysisDetailLevel}</span>}
-                          {(panelState.analysisModel || panelState.analysisProvider) && (
-                            <span className="ml-2">
-                              Model: {[panelState.analysisProvider, panelState.analysisModel].filter(Boolean).join(' / ')}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {panelState.saved ? (
-                        <>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                          已保存到句子库
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => void handleAnalyze({ force: true })}
-                          disabled={isAnalyzing}
-                          className="btn-secondary w-full"
-                        >
-                          重新精读
-                        </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={handleSaveSentenceNote}
-                          className="btn-success w-full"
-                        >
-                          保存到句子库
-                        </button>
-                      )}
-                    </div>
-                  }
-                />
-              )}
-              {!panelState.translation && !panelState.analysis && (
-                <>
-                  <div className="text-sm text-slate-500 dark:text-slate-400">
-                    Choose an action above, or select a word inside the active sentence.
-                  </div>
-                  <QualityChecklist />
-                </>
-              )}
-            </div>
+            <DeepReadAnalysisCard
+              sentence={panelState.text}
+              translation={panelState.translation ?? panelState.localTranslationHint}
+              analysis={panelState.analysis}
+              detailLevel={panelState.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel}
+              generatedAt={panelState.analysisGeneratedAt}
+              model={panelState.analysisModel}
+              provider={panelState.analysisProvider}
+              autoSaved={panelState.saved}
+              autoSaveLabel={
+                autoSaveStatus === 'created'
+                  ? '已自动保存'
+                  : autoSaveStatus === 'updated'
+                    ? '已更新句子库'
+                    : panelState.saved
+                      ? '已自动保存'
+                      : '保存到句子库'
+              }
+              onSave={panelState.saved ? undefined : handleSaveSentenceNote}
+              onRegenerate={panelState.analysis ? () => void handleAnalyze({ force: true }) : undefined}
+              onCopy={() => {
+                void navigator.clipboard?.writeText(
+                  [panelState.text, panelState.translation, panelState.analysis].filter(Boolean).join('\n\n'),
+                );
+                showNotice('已复制精读内容');
+              }}
+              onShare={() => {
+                void navigator.clipboard?.writeText(
+                  [panelState.text, panelState.translation, panelState.analysis].filter(Boolean).join('\n\n'),
+                );
+                showNotice('已复制分享内容');
+              }}
+            />
+          )}
+
+          {panelState.type === 'loading' && (
+            <DeepReadAnalysisCard
+              sentence={panelState.text}
+              detailLevel={readerSettings.closeReadingDetailLevel}
+              isLoading
+              onCancel={isAnalyzing ? handleCancelAnalyze : undefined}
+            />
+          )}
+
+          {panelState.type === 'error' && (
+            <DeepReadAnalysisCard
+              sentence={panelState.text}
+              detailLevel={readerSettings.closeReadingDetailLevel}
+              error={panelState.message}
+              onRetry={panelState.action === 'analysis' ? handleRetryAnalyze : undefined}
+            />
           )}
 
           {panelState.type === 'term' && (
@@ -1720,52 +1845,6 @@ export function Reader() {
               onExplainTerm={() => void handleExplainTerm()}
               onSaveTerm={() => handleAddTerm(panelState.term)}
             />
-          )}
-
-          {panelState.type === 'loading' && (
-            <div className="tool-section-muted">
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-50">
-                {panelState.message}
-              </p>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                "{panelState.text}"
-              </p>
-              {isAnalyzing && (
-                <button
-                  type="button"
-                  onClick={handleCancelAnalyze}
-                  className="btn-danger mt-3 w-full"
-                >
-                  取消生成
-                </button>
-              )}
-            </div>
-          )}
-
-          {panelState.type === 'error' && (
-            <div className="message-error p-3">
-              <p className="text-sm font-medium">
-                操作失败
-              </p>
-              <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
-                "{panelState.text}"
-              </p>
-              <p className="mt-2 text-sm">
-                {panelState.message}
-              </p>
-              {panelState.action === 'analysis' && (
-                <div className="mt-3 space-y-3">
-                  <button
-                    type="button"
-                    onClick={handleRetryAnalyze}
-                    className="btn-secondary w-full"
-                  >
-                    重试精读
-                  </button>
-                  <QualityChecklist />
-                </div>
-              )}
-            </div>
           )}
 
           {panelState.type === 'cancelled' && (
@@ -1801,53 +1880,6 @@ export function Reader() {
           )}
         </div>
       </div>
-
-      {termSelection && (
-        <div
-          className="fixed z-50 flex gap-2 rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg shadow-slate-300/30 backdrop-blur dark:border-white/10 dark:bg-[#202326]/95 dark:shadow-none"
-          style={{
-            left: `${Math.max(termSelection.x - 130, 10)}px`,
-            top: `${Math.max(termSelection.y - 52, 10)}px`,
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleMarkImportant}
-            className="btn-secondary px-3 py-1 text-xs"
-          >
-            标记重点
-          </button>
-          <button
-            type="button"
-            onClick={() => handleOpenNoteDraft()}
-            className="btn-secondary px-3 py-1 text-xs"
-          >
-            添加笔记
-          </button>
-          <button
-            type="button"
-            onClick={handleLocalLookupTerm}
-            className="btn-accent px-3 py-1 text-xs"
-          >
-            本地查词
-          </button>
-          <button
-            type="button"
-            onClick={() => handleAddTerm()}
-            className="btn-success px-3 py-1 text-xs"
-          >
-            加入生词
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleExplainTerm()}
-            disabled={isExplainingTerm}
-            className="btn-secondary px-3 py-1 text-xs"
-          >
-            AI 解释
-          </button>
-        </div>
-      )}
     </div>
   );
 }

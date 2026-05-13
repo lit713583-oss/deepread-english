@@ -169,6 +169,46 @@
     @apply rounded-md underline decoration-dotted decoration-stone-500 underline-offset-4 dark:decoration-stone-300;
   }
 
+  .reader-inline-selected-term {
+    @apply rounded-md bg-sky-100/85 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(125,211,252,0.5)] dark:bg-violet-400/20 dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.45)];
+  }
+
+  .reader-inline-toolbar {
+    @apply mx-2 my-1 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-2 py-1.5 align-middle text-sm shadow-lg shadow-slate-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/20;
+  }
+
+  .reader-inline-toolbar-button {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .reader-inline-toolbar-icon {
+    @apply inline-flex h-4 w-4 items-center justify-center;
+  }
+
+  .reader-inline-toolbar-button-blue {
+    @apply border-sky-200/70 bg-sky-50/70 text-sky-800 hover:bg-sky-100/80 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-200 dark:hover:bg-sky-900/40;
+  }
+
+  .reader-inline-toolbar-button-purple {
+    @apply border-violet-200/70 bg-violet-50/70 text-violet-800 hover:bg-violet-100/80 dark:border-violet-800/50 dark:bg-violet-950/30 dark:text-violet-200 dark:hover:bg-violet-900/40;
+  }
+
+  .reader-inline-toolbar-button-amber {
+    @apply border-amber-200/70 bg-amber-50/70 text-amber-800 hover:bg-amber-100/80 dark:border-amber-800/50 dark:bg-amber-950/25 dark:text-amber-200 dark:hover:bg-amber-900/35;
+  }
+
+  .reader-inline-toolbar-button-green {
+    @apply border-emerald-200/70 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/80 dark:border-emerald-800/50 dark:bg-emerald-950/25 dark:text-emerald-200 dark:hover:bg-emerald-900/35;
+  }
+
+  .reader-inline-toolbar-button-rose {
+    @apply border-rose-200/70 bg-rose-50/70 text-rose-800 hover:bg-rose-100/80 dark:border-rose-800/50 dark:bg-rose-950/25 dark:text-rose-200 dark:hover:bg-rose-900/35;
+  }
+
+  .reader-inline-toolbar-close {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300 dark:hover:bg-white/[0.1];
+  }
+
   .btn {
     @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium transition-colors active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 dark:focus:ring-slate-600;
   }

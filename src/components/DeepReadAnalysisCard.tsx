@@ -1,501 +1,509 @@
-import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Copy, BookMarked, AlertCircle } from 'lucide-react';
-import Markdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import type { SentenceAnalysis } from '../types';
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  AlertCircle,
+  BookMarked,
+  Check,
+  ChevronDown,
+  Clipboard,
+  Copy,
+  FileText,
+  GitBranch,
+  Highlighter,
+  Languages,
+  Layers3,
+  Lightbulb,
+  Loader2,
+  MessageSquareText,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Target,
+  X,
+} from 'lucide-react';
+import { MarkdownContent } from './MarkdownContent';
+import type { CloseReadingDetailLevel, SentenceAnalysis } from '../types';
+
+type AnalysisSection = {
+  key: string;
+  index: number;
+  title: string;
+  content: string;
+};
+
+type ShareNavigator = Navigator & {
+  share?: (data: { title?: string; text?: string; url?: string }) => Promise<void>;
+};
 
 interface DeepReadAnalysisCardProps {
-  data: SentenceAnalysis;
+  data?: SentenceAnalysis;
+  sentence?: string;
+  translation?: string;
+  analysis?: string;
+  detailLevel?: CloseReadingDetailLevel;
+  generatedAt?: string;
+  model?: string;
+  provider?: string;
+  isLoading?: boolean;
+  error?: string | null;
+  autoSaved?: boolean;
+  autoSaveLabel?: string;
   isSelected?: boolean;
   onSelect?: (id: string, text: string) => void;
   onDeselect?: () => void;
-  onSave?: (id: string) => void;
+  onCopy?: () => void;
+  onSave?: () => void;
+  onShare?: () => void;
+  onRegenerate?: () => void;
+  onCancel?: () => void;
+  onRetry?: () => void;
+  children?: ReactNode;
   className?: string;
+  defaultExpanded?: boolean;
 }
 
-interface SectionState {
-  [key: string]: boolean;
+const sectionIcons = [
+  Languages,
+  GitBranch,
+  Layers3,
+  FileText,
+  Share2,
+  Highlighter,
+  MessageSquareText,
+  Lightbulb,
+  Clipboard,
+  Target,
+];
+
+function parseHeadingTitle(rawTitle: string, fallbackIndex: number) {
+  const match = rawTitle.trim().match(/^(\d+)[.)、\s-]*(.+)$/);
+
+  return {
+    index: match ? Number(match[1]) : fallbackIndex,
+    title: (match ? match[2] : rawTitle).trim(),
+  };
+}
+
+function splitMarkdownSections(markdown?: string): AnalysisSection[] {
+  if (!markdown?.trim()) {
+    return [];
+  }
+
+  const lines = markdown.split(/\r?\n/);
+  const sections: AnalysisSection[] = [];
+  let currentTitle = 'AI 精读';
+  let currentLines: string[] = [];
+  let sectionCounter = 1;
+  let hasHeading = false;
+
+  const pushSection = () => {
+    const content = currentLines.join('\n').trim();
+
+    if (!content) {
+      return;
+    }
+
+    const parsed = parseHeadingTitle(hasHeading ? currentTitle : 'AI 精读', sectionCounter);
+    sections.push({
+      key: `${sections.length}-${parsed.title}-${content.slice(0, 24)}`,
+      index: parsed.index,
+      title: parsed.title,
+      content,
+    });
+    sectionCounter = Math.max(sectionCounter + 1, parsed.index + 1);
+  };
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^##\s+(.+)$/);
+
+    if (!headingMatch) {
+      currentLines.push(line);
+      continue;
+    }
+
+    const nextTitle = headingMatch[1].trim();
+
+    if (/^(close reading|精读卡片|ai 精读)$/i.test(nextTitle)) {
+      continue;
+    }
+
+    pushSection();
+    currentTitle = nextTitle;
+    currentLines = [];
+    hasHeading = true;
+  }
+
+  pushSection();
+
+  return sections.length > 0
+    ? sections
+    : [{
+        key: `0-ai-${markdown.slice(0, 24)}`,
+        index: 1,
+        title: 'AI 精读',
+        content: markdown,
+      }];
+}
+
+function formatDetailLevel(level?: CloseReadingDetailLevel) {
+  return level ? level.charAt(0).toUpperCase() + level.slice(1) : 'Standard';
+}
+
+function buildCopyText(sentence: string, translation?: string, analysis?: string) {
+  return [
+    sentence ? `Sentence:\n${sentence}` : '',
+    translation ? `Translation:\n${translation}` : '',
+    analysis ? `Close Reading:\n${analysis}` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+function buildStructuredAnalysis(data?: SentenceAnalysis) {
+  if (!data) {
+    return undefined;
+  }
+
+  const sections: string[] = [];
+
+  if (data.splitSentences?.length) {
+    sections.push(`## 2. 长难句分层\n${data.splitSentences.map((item) => `- ${item}`).join('\n')}`);
+  }
+
+  if (data.grammar) {
+    sections.push(`## 3. 语法结构剖析\n${data.grammar}`);
+  }
+
+  if (data.analysis) {
+    sections.push(`## 4. 句式难点\n${data.analysis}`);
+  }
+
+  if (data.logic) {
+    sections.push(`## 5. 逻辑关系\n${data.logic}`);
+  }
+
+  if (data.vocabs?.length) {
+    const vocabTable = [
+      '| 词/短语 | 词性 | 释义 | 搭配 / 例句 |',
+      '| --- | --- | --- | --- |',
+      ...data.vocabs.map((vocab) =>
+        `| ${vocab.word} | ${vocab.pos} | ${vocab.meaning} | ${[vocab.collocation, vocab.example].filter(Boolean).join('<br />')} |`,
+      ),
+    ].join('\n');
+    sections.push(`## 6. 关键词与短语精讲\n${vocabTable}`);
+  }
+
+  if (data.collocation) {
+    sections.push(`## 9. 可积累表达\n${data.collocation}`);
+  }
+
+  if (data.examTips) {
+    sections.push(`## 10. 考试同义替换与定位\n${data.examTips}`);
+  }
+
+  return sections.length > 0 ? sections.join('\n\n') : data.analysis;
 }
 
 export function DeepReadAnalysisCard({
   data,
+  sentence,
+  translation,
+  analysis,
+  detailLevel,
+  generatedAt,
+  model,
+  provider,
+  isLoading = false,
+  error = null,
+  autoSaved,
+  autoSaveLabel,
   isSelected = false,
   onSelect,
   onDeselect,
+  onCopy,
   onSave,
+  onShare,
+  onRegenerate,
+  onCancel,
+  onRetry,
+  children,
   className = '',
 }: DeepReadAnalysisCardProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [expandedSections, setExpandedSections] = useState<SectionState>({
-    translation: true,
-    split: true,
-    grammar: true,
-    analysis: true,
-    vocabs: true,
-    collocation: true,
-    logic: true,
-    examTips: true,
-  });
-  const [contentHeight, setContentHeight] = useState(0);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const cardSentence = sentence ?? data?.text ?? '';
+  const cardTranslation = translation ?? data?.translation;
+  const cardAnalysis = analysis ?? buildStructuredAnalysis(data);
+  const cardDetailLevel = detailLevel ?? data?.analysisDetailLevel;
+  const cardGeneratedAt = generatedAt ?? data?.analysisGeneratedAt;
+  const cardModel = model ?? data?.analysisModel;
+  const cardProvider = provider ?? data?.analysisProvider;
+  const isSaved = Boolean(autoSaved ?? data?.saved);
+  const saveLabel = autoSaveLabel ?? (isSaved ? '已自动保存' : '保存到句子库');
+  const hasAnalysis = Boolean(cardAnalysis?.trim());
+  const loadingText = isLoading ? '正在生成详细精读，可能需要更长时间' : '';
+  const errorText = error ?? data?.generationError ?? null;
+  const baseSections = useMemo(() => splitMarkdownSections(cardAnalysis), [cardAnalysis]);
+  const sections = useMemo(() => {
+    const nextSections = [...baseSections];
 
-  useEffect(() => {
-    if (contentRef.current) {
-      setContentHeight(isExpanded ? contentRef.current.scrollHeight : 0);
+    if (cardTranslation?.trim()) {
+      nextSections.unshift({
+        key: `translation-${cardTranslation.slice(0, 24)}`,
+        index: 1,
+        title: '精准语境翻译',
+        content: cardTranslation,
+      });
     }
-  }, [isExpanded, expandedSections]);
 
-  const toggleSection = (section: string) => {
-    setExpandedSections((prev) => ({
-      ...prev,
-      [section]: !prev[section],
+    return nextSections.map((section, index) => ({
+      ...section,
+      index: index + 1,
+      key: `${index}-${section.key}`,
     }));
-  };
+  }, [baseSections, cardTranslation]);
+  const sectionKeys = useMemo(() => sections.map((section) => section.key), [sections]);
+  const sectionStateKey = `${cardTranslation ?? ''}\n${cardAnalysis ?? ''}`;
+  const [collapsedState, setCollapsedState] = useState<{ stateKey: string; keys: Set<string> }>({
+    stateKey: sectionStateKey,
+    keys: new Set(),
+  });
+  const collapsedKeys = collapsedState.stateKey === sectionStateKey ? collapsedState.keys : new Set<string>();
 
-  const toggleAllSections = () => {
-    const allExpanded = Object.values(expandedSections).every((v) => v);
-    const newState = Object.keys(expandedSections).reduce(
-      (acc, key) => {
-        acc[key] = !allExpanded;
-        return acc;
-      },
-      {} as SectionState
-    );
-    setExpandedSections(newState);
-  };
+  const allCollapsed = sectionKeys.length > 0 && sectionKeys.every((key) => collapsedKeys.has(key));
 
   const handleCardClick = () => {
+    if (!data || !onSelect) {
+      return;
+    }
+
     if (isSelected) {
       onDeselect?.();
     } else {
-      onSelect?.(data.id, data.text);
+      onSelect(data.id, data.text);
     }
   };
 
-  const handleCopy = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    navigator.clipboard.writeText(data.text);
+  const handleCopy = async () => {
+    if (onCopy) {
+      onCopy();
+      return;
+    }
+
+    await navigator.clipboard?.writeText(buildCopyText(cardSentence, cardTranslation, cardAnalysis));
   };
 
-  const handleSave = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onSave?.(data.id);
+  const handleShare = async () => {
+    if (onShare) {
+      onShare();
+      return;
+    }
+
+    const shareText = buildCopyText(cardSentence, cardTranslation, cardAnalysis);
+
+    const shareNavigator = navigator as ShareNavigator;
+
+    if (shareNavigator.share) {
+      await shareNavigator.share({ title: 'DeepRead Close Reading', text: shareText });
+      return;
+    }
+
+    await navigator.clipboard?.writeText(shareText);
   };
 
-  // 莫兰迪色系配色
-  const statusColors = {
-    new: 'bg-blue-50/40 border-blue-200/40 dark:bg-blue-900/20 dark:border-blue-800/30',
-    learning: 'bg-amber-50/40 border-amber-200/40 dark:bg-amber-900/20 dark:border-amber-800/30',
-    mastered: 'bg-green-50/40 border-green-200/40 dark:bg-green-900/20 dark:border-green-800/30',
-    needs_review: 'bg-red-50/40 border-red-200/40 dark:bg-red-900/20 dark:border-red-800/30',
+  const toggleSection = (key: string) => {
+    setCollapsedState((current) => {
+      const next = new Set(current.stateKey === sectionStateKey ? current.keys : []);
+
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+
+      return { stateKey: sectionStateKey, keys: next };
+    });
   };
 
-  const statusBadgeColors = {
-    new: 'bg-blue-100/60 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-    learning: 'bg-amber-100/60 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-    mastered: 'bg-green-100/60 text-green-700 dark:bg-green-900/40 dark:text-green-300',
-    needs_review: 'bg-red-100/60 text-red-700 dark:bg-red-900/40 dark:text-red-300',
-  };
-
-  const statusLabels = {
-    new: '新',
-    learning: '学习中',
-    mastered: '已掌握',
-    needs_review: '待复习',
-  };
-
-  const status = data.learningStatus || 'new';
-  const statusColor = statusColors[status as keyof typeof statusColors] || statusColors.new;
-  const statusBadge =
-    statusBadgeColors[status as keyof typeof statusBadgeColors] || statusBadgeColors.new;
-  const statusLabel = statusLabels[status as keyof typeof statusLabels] || '新';
+  const expandAll = () => setCollapsedState({ stateKey: sectionStateKey, keys: new Set() });
+  const collapseAll = () => setCollapsedState({ stateKey: sectionStateKey, keys: new Set(sectionKeys) });
 
   return (
-    <div
-      className={`group relative overflow-hidden rounded-2xl border backdrop-blur-sm transition-all duration-300 ${
-        isSelected
-          ? `${statusColor} ring-2 ring-offset-1 ring-slate-400/50 dark:ring-slate-600/50`
-          : 'bg-white/40 border-slate-200/30 hover:bg-white/60 dark:bg-slate-900/30 dark:border-slate-700/30 dark:hover:bg-slate-900/50'
-      } ${className}`}
+    <section
+      onClick={handleCardClick}
+      className={`rounded-[20px] border border-white/70 bg-white/82 p-4 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/62 dark:shadow-black/20 ${onSelect ? 'cursor-pointer' : ''} ${className}`}
     >
-      {/* Decorative gradient accent */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-100/0 via-slate-200/0 to-slate-300/0 opacity-0 transition-opacity duration-300 group-hover:opacity-5 dark:from-slate-100/0 dark:via-slate-200/0 dark:to-slate-300/0" />
-
-      {/* Header */}
-      <div
-        className="relative cursor-pointer p-4 transition-colors duration-200 hover:bg-white/30 dark:hover:bg-slate-800/30"
-        onClick={handleCardClick}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            {/* Sentence text */}
-            <p className="text-base leading-relaxed text-slate-900 dark:text-slate-100 line-clamp-3">
-              {data.text}
-            </p>
-
-            {/* Metadata */}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {/* Status badge */}
-              <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusBadge}`}>
-                {statusLabel}
-              </span>
-
-              {/* Saved indicator */}
-              {data.saved && (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
-                  <BookMarked size={14} />
-                  已保存
-                </span>
-              )}
-
-              {/* Index info */}
-              {data.sentenceIndex !== undefined && (
-                <span className="text-xs text-slate-500 dark:text-slate-500">
-                  句 {data.sentenceIndex + 1}
-                </span>
-              )}
-
-              {/* AI metadata */}
-              {data.analysisGeneratedAt && (
-                <span className="text-xs text-slate-500 dark:text-slate-500">
-                  {new Date(data.analysisGeneratedAt).toLocaleDateString('zh-CN', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Expand button */}
-          <button
-            className="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-all duration-300"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsExpanded(!isExpanded);
-            }}
-          >
-            <ChevronDown
-              size={18}
-              className={`text-slate-600 transition-transform duration-300 dark:text-slate-400 ${
-                isExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+            AI 精读（句子）
+          </p>
+          <h3 className="mt-1 text-base font-semibold leading-6 text-slate-950 dark:text-slate-50">
+            Close Reading
+          </h3>
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <span className="status-chip">模式：{formatDetailLevel(cardDetailLevel)}</span>
+          {(cardProvider || cardModel) && (
+            <span className="status-chip max-w-[180px] truncate">
+              {[cardProvider, cardModel].filter(Boolean).join(' / ')}
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Collapsible Content */}
-      <div
-        className="overflow-hidden transition-all duration-300"
-        style={{ maxHeight: `${contentHeight}px` }}
-      >
-        <div
-          ref={contentRef}
-          className="space-y-1 border-t border-slate-200/20 dark:border-slate-700/20"
-        >
-          {/* Translation */}
-          {data.translation && (
-            <AnalysisSection
-              title="精准翻译"
-              isOpen={expandedSections.translation}
-              onToggle={() => toggleSection('translation')}
-              icon="🌍"
-            >
-              <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                {data.translation}
-              </p>
-            </AnalysisSection>
+      <div className="mb-4 rounded-2xl border border-slate-200/60 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+        <p className="text-sm font-medium leading-6 text-slate-800 dark:text-slate-100">
+          {cardSentence || '请选择一个句子进行精读分析。'}
+        </p>
+      </div>
+
+      {isLoading && (
+        <div className="rounded-2xl border border-sky-200/70 bg-sky-50/70 p-4 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/24 dark:text-sky-200">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {loadingText}
+          </div>
+          {onCancel && (
+            <button type="button" onClick={onCancel} className="btn-danger mt-3 w-full py-1.5">
+              <X className="mr-2 h-4 w-4" />
+              取消生成
+            </button>
           )}
+        </div>
+      )}
 
-          {/* Split sentences */}
-          {data.splitSentences && data.splitSentences.length > 0 && (
-            <AnalysisSection
-              title="长难句拆解"
-              isOpen={expandedSections.split}
-              onToggle={() => toggleSection('split')}
-              icon="✂️"
-            >
-              <div className="space-y-2">
-                {data.splitSentences.map((sentence, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg bg-slate-50/50 p-2.5 text-sm dark:bg-slate-800/50"
-                  >
-                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                      {idx + 1}.{' '}
-                    </span>
-                    <span className="text-slate-700 dark:text-slate-300">{sentence}</span>
-                  </div>
-                ))}
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Grammar */}
-          {data.grammar && (
-            <AnalysisSection
-              title="语法结构分析"
-              isOpen={expandedSections.grammar}
-              onToggle={() => toggleSection('grammar')}
-              icon="🔧"
-            >
-              <div className="overflow-x-auto">
-                <MarkdownContent content={data.grammar} />
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Main analysis */}
-          {data.analysis && (
-            <AnalysisSection
-              title="句式难点"
-              isOpen={expandedSections.analysis}
-              onToggle={() => toggleSection('analysis')}
-              icon="⚡"
-            >
-              <div className="overflow-x-auto">
-                <MarkdownContent content={data.analysis} />
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Vocabularies */}
-          {data.vocabs && data.vocabs.length > 0 && (
-            <AnalysisSection
-              title="核心词汇解析"
-              isOpen={expandedSections.vocabs}
-              onToggle={() => toggleSection('vocabs')}
-              icon="📚"
-            >
-              <div className="space-y-2">
-                {data.vocabs.map((vocab, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border border-slate-200/40 bg-slate-50/30 p-2.5 dark:border-slate-700/40 dark:bg-slate-800/30"
-                  >
-                    <div className="mb-1 flex items-baseline gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {vocab.word}
-                      </span>
-                      <span className="text-xs text-slate-600 dark:text-slate-400">
-                        {vocab.pos}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-700 dark:text-slate-300">
-                      {vocab.meaning}
-                    </p>
-                    {vocab.collocation && (
-                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                        搭配：<span className="italic">{vocab.collocation}</span>
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Collocation */}
-          {data.collocation && (
-            <AnalysisSection
-              title="短语固定搭配"
-              isOpen={expandedSections.collocation}
-              onToggle={() => toggleSection('collocation')}
-              icon="🔗"
-            >
-              <div className="overflow-x-auto">
-                <MarkdownContent content={data.collocation} />
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Logic */}
-          {data.logic && (
-            <AnalysisSection
-              title="句间逻辑"
-              isOpen={expandedSections.logic}
-              onToggle={() => toggleSection('logic')}
-              icon="🧠"
-            >
-              <div className="overflow-x-auto">
-                <MarkdownContent content={data.logic} />
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Exam tips */}
-          {data.examTips && (
-            <AnalysisSection
-              title="阅读应试点"
-              isOpen={expandedSections.examTips}
-              onToggle={() => toggleSection('examTips')}
-              icon="🎯"
-            >
-              <div className="rounded-lg bg-amber-50/50 p-3 dark:bg-amber-900/20">
-                <div className="overflow-x-auto">
-                  <MarkdownContent content={data.examTips} />
-                </div>
-              </div>
-            </AnalysisSection>
-          )}
-
-          {/* Generation error */}
-          {data.generationError && (
-            <div className="border-l-4 border-red-400 bg-red-50/50 p-3 dark:border-red-700 dark:bg-red-900/20">
-              <div className="flex items-start gap-2">
-                <AlertCircle size={16} className="mt-0.5 flex-shrink-0 text-red-600 dark:text-red-400" />
-                <p className="text-sm text-red-700 dark:text-red-300">{data.generationError}</p>
-              </div>
-            </div>
-          )}
-
-          {/* User note */}
-          {data.userNote && (
-            <div className="border-b-2 border-dashed border-slate-400/30 pb-2.5 dark:border-slate-600/30">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                📝 笔记
-              </div>
-              <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">{data.userNote}</p>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center justify-between border-t border-slate-200/20 px-4 py-3 dark:border-slate-700/20">
-            <div className="flex items-center gap-2">
-              {data.analysisDetailLevel && (
-                <span className="text-xs text-slate-600 dark:text-slate-400">
-                  详度: <span className="font-semibold">{data.analysisDetailLevel}</span>
-                </span>
-              )}
-              {data.analysisProvider && (
-                <span className="text-xs text-slate-600 dark:text-slate-400">
-                  来自: <span className="font-semibold">{data.analysisProvider}</span>
-                </span>
-              )}
-            </div>
-
-            <div className="flex gap-1.5">
-              <button
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100/60 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-all hover:bg-slate-200/60 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-700/60"
-              >
-                <Copy size={14} />
-                复制
-              </button>
-              <button
-                onClick={handleSave}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
-                  data.saved
-                    ? 'bg-green-100/60 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                    : 'bg-slate-100/60 text-slate-700 hover:bg-slate-200/60 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-700/60'
-                }`}
-              >
-                <BookMarked size={14} />
-                {data.saved ? '已保存' : '保存'}
-              </button>
+      {!isLoading && errorText && (
+        <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-4 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/24 dark:text-rose-200">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold">AI 精读失败</p>
+              <p className="mt-1 text-sm leading-6">{errorText}</p>
             </div>
           </div>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="btn-secondary mt-3 w-full py-1.5">
+              <RefreshCw className="mr-2 h-4 w-4" />
+              重试精读
+            </button>
+          )}
+        </div>
+      )}
 
-          {/* Toggle all sections button */}
-          <div className="flex justify-center border-t border-slate-200/20 px-4 py-2 dark:border-slate-700/20">
-            <button
-              onClick={() => toggleAllSections()}
-              className="text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-            >
-              {Object.values(expandedSections).every((v) => v)
-                ? '全部收起'
-                : '全部展开'}
+      {!isLoading && !errorText && !hasAnalysis && !cardTranslation && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-white/15 dark:bg-white/[0.035]">
+          <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+            暂无精读内容。点击“AI 精读”后，这里会按 section 展示分析卡片。
+          </p>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            <li>确认选中的是完整句子。</li>
+            <li>需要更完整解释时切换 detailed / exam。</li>
+            <li>生成中可随时取消。</li>
+          </ul>
+        </div>
+      )}
+
+      {!isLoading && !errorText && sections.length > 0 && (
+        <div className="rounded-[18px] border border-slate-200/60 bg-white/68 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10 dark:bg-white/[0.035]">
+          <div className="mb-2 flex items-center justify-end gap-2 px-1">
+            <button type="button" onClick={expandAll} className="btn-secondary px-3 py-1 text-xs">
+              全部展开
+            </button>
+            <button type="button" onClick={collapseAll} className="btn-secondary px-3 py-1 text-xs">
+              全部收起
             </button>
           </div>
+          <div className="space-y-2.5">
+            {sections.map((section, index) => {
+              const isCollapsed = collapsedKeys.has(section.key);
+              const SectionIcon = sectionIcons[index] ?? Sparkles;
+
+              return (
+                <AnalysisSectionCard
+                  key={section.key}
+                  section={section}
+                  icon={<SectionIcon className="h-4 w-4" />}
+                  isCollapsed={isCollapsed}
+                  onToggle={() => toggleSection(section.key)}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {children ? <div className="mt-4">{children}</div> : null}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void handleCopy()} className="btn-secondary px-3 py-1.5 text-xs">
+            <Copy className="mr-1.5 h-3.5 w-3.5" />
+            复制
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={!onSave || isSaved}
+            className={`${isSaved ? 'btn-success' : 'btn-secondary'} px-3 py-1.5 text-xs`}
+          >
+            {isSaved ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <BookMarked className="mr-1.5 h-3.5 w-3.5" />}
+            {saveLabel}
+          </button>
+          <button type="button" onClick={() => void handleShare()} className="btn-secondary px-3 py-1.5 text-xs">
+            <Share2 className="mr-1.5 h-3.5 w-3.5" />
+            分享
+          </button>
+          {onRegenerate && (
+            <button type="button" onClick={onRegenerate} disabled={isLoading} className="btn-accent px-3 py-1.5 text-xs">
+              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              重新生成
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
+          {cardGeneratedAt && <span>Generated: {new Date(cardGeneratedAt).toLocaleString('zh-CN')}</span>}
+          {cardDetailLevel && <span>Mode: {cardDetailLevel}</span>}
+          {(cardProvider || cardModel) && <span>Model: {[cardProvider, cardModel].filter(Boolean).join(' / ')}</span>}
+          {allCollapsed && <span>Sections collapsed</span>}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
-interface AnalysisSectionProps {
-  title: string;
-  icon?: string;
-  isOpen: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
-}
-
-function AnalysisSection({
-  title,
+function AnalysisSectionCard({
+  section,
   icon,
-  isOpen,
+  isCollapsed,
   onToggle,
-  children,
-}: AnalysisSectionProps) {
+}: {
+  section: AnalysisSection;
+  icon: ReactNode;
+  isCollapsed: boolean;
+  onToggle: () => void;
+}) {
   return (
-    <div>
+    <section className="rounded-2xl border border-slate-200/65 bg-slate-50/64 p-2 dark:border-white/10 dark:bg-white/[0.04]">
       <button
+        type="button"
         onClick={onToggle}
-        className="flex w-full items-center justify-between border-b border-slate-200/40 px-4 py-3 text-left transition-colors hover:bg-slate-50/50 dark:border-slate-700/40 dark:hover:bg-slate-800/30"
+        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/70 dark:hover:bg-white/[0.055]"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          {icon && <span className="text-base">{icon}</span>}
-          {title}
+        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-700 dark:bg-sky-950/55 dark:text-sky-200">
+          {section.index}
+        </span>
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/75 text-slate-500 shadow-sm shadow-slate-200/40 dark:bg-white/[0.06] dark:text-slate-300 dark:shadow-none">
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
+          {section.title}
         </span>
         <ChevronDown
-          size={16}
-          className={`text-slate-600 transition-transform dark:text-slate-400 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
+          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform dark:text-slate-500 ${isCollapsed ? '-rotate-90' : ''}`}
         />
       </button>
-      {isOpen && <div className="space-y-2 px-4 py-3">{children}</div>}
-    </div>
-  );
-}
-
-interface MarkdownContentProps {
-  content: string;
-}
-
-function MarkdownContent({ content }: MarkdownContentProps) {
-  return (
-    <div className="prose prose-sm dark:prose-invert max-w-none space-y-2 text-sm text-slate-700 dark:text-slate-300">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          p: ({ children }) => <p className="text-sm leading-relaxed">{children}</p>,
-          ul: ({ children }) => <ul className="list-inside list-disc space-y-1">{children}</ul>,
-          ol: ({ children }) => <ol className="list-inside list-decimal space-y-1">{children}</ol>,
-          li: ({ children }) => <li className="text-sm">{children}</li>,
-          code: ({ children }) => (
-            <code className="rounded bg-slate-100/60 px-1.5 py-0.5 font-mono text-xs dark:bg-slate-800/60">
-              {children}
-            </code>
-          ),
-          strong: ({ children }) => <strong className="font-semibold text-slate-900 dark:text-slate-100">{children}</strong>,
-          em: ({ children }) => <em className="italic text-slate-600 dark:text-slate-400">{children}</em>,
-          blockquote: ({ children }) => (
-            <blockquote className="border-l-4 border-slate-300/40 bg-slate-50/30 pl-3 italic dark:border-slate-600/40 dark:bg-slate-800/30">
-              {children}
-            </blockquote>
-          ),
-          table: ({ children }) => (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">{children}</table>
-            </div>
-          ),
-          th: ({ children }) => (
-            <th className="border border-slate-300/40 bg-slate-100/50 px-3 py-2 text-left dark:border-slate-600/40 dark:bg-slate-800/50">
-              {children}
-            </th>
-          ),
-          td: ({ children }) => (
-            <td className="border border-slate-300/40 px-3 py-2 dark:border-slate-600/40">
-              {children}
-            </td>
-          ),
-        }}
-      >
-        {content}
-      </Markdown>
-    </div>
+      {!isCollapsed && (
+        <div className="mt-2 overflow-x-auto rounded-xl border border-white/70 bg-white/72 px-3 py-2.5 text-sm leading-6 dark:border-white/10 dark:bg-slate-950/18">
+          <MarkdownContent content={section.content} />
+        </div>
+      )}
+    </section>
   );
 }

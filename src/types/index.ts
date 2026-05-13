@@ -112,6 +112,8 @@ export interface SentenceAnalysis {
   text: string;
   sentenceIndex?: number;
   paragraphIndex?: number;
+  sourceArticleTitle?: string;
+  sourcePosition?: string;
 
   // User state
   saved?: boolean;
