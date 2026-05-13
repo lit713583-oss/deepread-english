@@ -173,6 +173,14 @@
     @apply rounded-md bg-sky-100/85 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(125,211,252,0.5)] dark:bg-violet-400/20 dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.45)];
   }
 
+  .reader-token {
+    @apply box-decoration-clone text-inherit;
+  }
+
+  .reader-token-word {
+    @apply cursor-text rounded-[5px];
+  }
+
   .reader-inline-toolbar {
     @apply mx-2 my-1 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-2 py-1.5 align-middle text-sm shadow-lg shadow-slate-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/20;
   }
@@ -207,6 +215,14 @@
 
   .reader-inline-toolbar-close {
     @apply inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300 dark:hover:bg-white/[0.1];
+  }
+
+  .reader-term-toolbar {
+    @apply mx-2 my-1 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/90 px-2 py-1.5 align-middle text-sm shadow-lg shadow-slate-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/20;
+  }
+
+  .reader-term-preview {
+    @apply mr-1 max-w-[220px] truncate rounded-lg bg-slate-100/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200;
   }
 
   .btn {
