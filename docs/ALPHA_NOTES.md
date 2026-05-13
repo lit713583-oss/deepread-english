@@ -131,3 +131,94 @@
 - 修复 Markdown 渲染缺失
 - Reader 增加“笔记 + 标粗”能力
 - 建立统一 Apple 风格视觉组件系统
+
+## v0.2.8 Layout / Collections / Review Filters 测试
+
+### 已完成
+- 新增统一页面布局组件
+- 非 Reader 页面统一内容宽度和标题区
+- Vocabulary 改为默认折叠卡片
+- Sentence Bank 改为默认折叠卡片
+- Review Center 增加内容类型、状态、排序筛选
+- Review 兼容旧状态数据
+- 状态扩展为 learning / mastered / needs_review / ignored / new
+
+### 验收重点
+- 页面边缘留白是否一致
+- Vocabulary 默认折叠是否更利于扫描
+- Sentence Bank 默认折叠是否更清爽
+- Review 筛选是否稳定
+- 旧数据是否兼容
+- light / dark 下页面是否统一
+
+### 新发现的问题
+- 
+
+## v0.2.9 Dictionary System 测试
+
+### 已完成
+- 本地词典结构升级
+- 增加 30+ 学术 / 阅读高频词
+- 支持简单 lemma 词形还原
+- Reader Term Tools 分为本地词典、AI 语境解释、保存生词
+- Vocabulary 折叠卡片显示更多学习字段
+- Review 生词答案更像学习卡片
+
+### 验收重点
+- 本地查词是否准确
+- lemma 命中是否自然
+- 旧 vocabulary 数据是否兼容
+- AI 解释是否不会自动烧 token
+- Review 答案是否更有学习价值
+
+### 新发现的问题
+- 
+
+## v0.3.0 Close Reading Engine 测试
+
+### 已完成
+- AI 精读 prompt 升级为强约束深度精读
+- 增加 concise / standard / detailed / exam 详细度
+- AI 精读带前一句、后一句、段落和文章标题上下文
+- 增加本地预处理信息：词数、句数、关键词、本地词典命中、复杂标点
+- temperature 降低到 0.2
+- max_tokens 提高到 4096
+- 已保存旧精读支持重新生成并确认覆盖
+- Markdown 表格支持更长内容横向滚动
+
+### 验收重点
+- detailed 是否足够细
+- exam 是否有考试同义替换与定位分析
+- 输出是否不再像聊天回复
+- 是否仍然适合右侧精读卡片阅读
+- token 成本和生成速度是否可接受
+- 长内容在 Sentence Bank / Review 中是否显示正常
+
+### 新发现的问题
+- 
+
+## v0.3.1 Close Reading QA / Cost Control 测试
+
+### 已完成
+- Reader 显示当前精读模式
+- Detailed 首次确认后记住
+- Exam 每次生成前确认
+- AI 精读生成中可取消
+- 失败后可重试
+- 精读 section 可单独折叠
+- 支持全部展开 / 全部收起
+- SentenceNote 记录 detailLevel / generatedAt / model / provider
+- Sentence Bank 显示分析 metadata
+- Settings 增加精读模式说明
+- Reader 增加 Quality checklist
+
+### 验收重点
+- 取消生成是否稳定
+- 重试是否复用上一次上下文
+- exam 模式确认是否合理
+- 长精读内容折叠是否好用
+- 记录 metadata 后旧数据是否兼容
+- 成本提示是否足够清楚
+
+### 新发现的问题
+- 

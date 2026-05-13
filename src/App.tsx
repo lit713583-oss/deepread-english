@@ -8,6 +8,9 @@ import { ImportArticle } from './pages/ImportArticle';
 import { SentenceBank } from './pages/SentenceBank';
 import { Review } from './pages/Review';
 import { Backup } from './pages/Backup';
+import ComponentShowcase from './pages/ComponentShowcase';
+import SentenceBankDemo from './pages/SentenceBankNew';
+import DeepReadDemo from './pages/DeepReadDemo';
 
 function App() {
   return (
@@ -22,6 +25,9 @@ function App() {
           <Route path="/review" element={<Review />} />
           <Route path="/backup" element={<Backup />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/reading-showcase" element={<ComponentShowcase />} />
+          <Route path="/deep-reading" element={<SentenceBankDemo />} />
+          <Route path="/deep-read-demo" element={<DeepReadDemo />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>

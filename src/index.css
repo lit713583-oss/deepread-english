@@ -16,7 +16,7 @@
   }
 
   body {
-    @apply bg-stone-100 text-slate-900 antialiased dark:bg-[#151718] dark:text-slate-100;
+    @apply bg-[#eef3f8] text-slate-900 antialiased dark:bg-[#111827] dark:text-slate-100;
   }
 
   ::selection {
@@ -26,7 +26,7 @@
 
 @layer components {
   .page-shell {
-    @apply mx-auto max-w-[1120px] px-6 py-8 md:px-8 md:py-10;
+    @apply mx-auto max-w-[1120px] px-5 py-7 md:px-8 md:py-10;
   }
 
   .page-shell-narrow {
