@@ -1,6 +1,11 @@
 import { storage } from './storage';
 import { preprocessCloseReadingText } from './text';
-import type { AiSettings, Settings } from '../types';
+import {
+  legacyDetailLevelToOutputDepth,
+  legacyModeToAnalysisPurpose,
+  resolveReaderPurposeDepth,
+} from './readingModeCompat';
+import type { AiSettings, AnalysisPurpose, OutputDepth, Settings } from '../types';
 
 type ChatCompletionResponse = {
   choices?: Array<{
@@ -23,6 +28,9 @@ export type AnalyzeSentenceInput = {
   paragraphText?: string;
   articleTitle?: string;
   detailLevel?: Settings['closeReadingDetailLevel'];
+  mode?: Settings['closeReadingMode'];
+  analysisPurpose?: AnalysisPurpose;
+  outputDepth?: OutputDepth;
   signal?: AbortSignal;
 };
 
@@ -33,11 +41,38 @@ type ChatCompletionOptions = {
   signal?: AbortSignal;
 };
 
+const DEPTH_INSTRUCTIONS: Record<OutputDepth, string> = {
+  quick: '输出深度 quick：每个 section 简短，以要点为主，避免长段展开。',
+  standard: '输出深度 standard：正常讲解，每节有清晰论据与例子，篇幅适中。',
+  deep: '输出深度 deep：细致展开，结构分层清楚，重点词与难点讲透。',
+  full: '输出深度 full：尽可能完整；可覆盖更多替换、定位与仿写点；篇幅更长，token 消耗更高，请在完整度与长度间平衡。',
+};
+
+const PURPOSE_INSTRUCTIONS: Record<AnalysisPurpose, string> = {
+  comprehension:
+    '分析目的：精读理解。优先覆盖：精准语境翻译、句子核心意思、句子主干、细节拆解与语法分析、逻辑关系、关键词与短语、阅读方法提示。',
+  grammar:
+    '分析目的：长难句语法。优先覆盖：原句、句子主干、修饰成分拆解、从句/非谓语/介词短语、意群分层、简化英文、结构化说明（可用小标题分层）。',
+  ielts_reading:
+    '分析目的：雅思阅读。优先覆盖：句子核心意思、定位词、同义替换、容易误读点、True/False/Not Given 风险、题干可能如何改写、阅读应试点。',
+  writing_transfer:
+    '分析目的：写作迁移。优先覆盖：写作可迁移表达、句式模板、可替换表达、IELTS Task 2 可用场景、仿写示范、轮到你仿写。',
+  custom_note:
+    '分析目的：自定义讲义。沿用通用 Markdown 结构即可，不强制固定模板；尊重上下文，避免无依据重排章节。',
+};
+
 const DETAIL_LEVEL_INSTRUCTIONS: Record<Settings['closeReadingDetailLevel'], string> = {
   concise: 'concise：每个板块 1-2 行，保留固定结构，避免展开过多例子。',
   standard: 'standard：每个板块 2-4 行，讲清主干、难点和关键词。',
   detailed: 'detailed：每个板块讲清楚，重点词必须展开，适合认真精读。',
   exam: 'exam：在 detailed 基础上增加同义替换、定位词、出题点，并输出第 10 板块。',
+};
+
+const MODE_INSTRUCTIONS: Record<Settings['closeReadingMode'], string> = {
+  close_reading: `精读理解：重点输出精准语境翻译、句子主干、细节拆解与语法分析、逻辑关系、关键词与短语、阅读方法提示。`,
+  deep_sentence: `长难句拆解：重点输出原句、句子主干、修饰成分拆解、从句/非谓语/介词短语、意群分层、简化英文、结构图式化说明。`,
+  ielts_reading: `雅思阅读：重点输出句子核心意思、定位词、同义替换、容易误读点、True/False/Not Given 风险、题干可能如何改写、阅读应试点。`,
+  writing_transfer: `写作迁移：重点输出可积累表达、句式模板、可替换表达、IELTS Task 2 可用场景、仿写示范、轮到你仿写。`,
 };
 
 function formatList(values: string[]): string {
@@ -72,23 +107,35 @@ function formatPreprocessForPrompt(input: AnalyzeSentenceInput): string {
 }
 
 function normalizeAnalyzeInput(input: string | AnalyzeSentenceInput, context?: string): AnalyzeSentenceInput {
+  const rs = storage.getReaderSettings();
+  const resolved = resolveReaderPurposeDepth(rs);
+
   if (typeof input === 'string') {
     return {
       text: input,
       paragraphText: context,
-      detailLevel: storage.getReaderSettings().closeReadingDetailLevel,
+      detailLevel: rs.closeReadingDetailLevel,
+      mode: rs.closeReadingMode,
+      analysisPurpose: resolved.purpose,
+      outputDepth: resolved.depth,
     };
   }
 
   return {
     ...input,
-    detailLevel: input.detailLevel ?? storage.getReaderSettings().closeReadingDetailLevel,
+    detailLevel: input.detailLevel ?? rs.closeReadingDetailLevel,
+    mode: input.mode ?? rs.closeReadingMode,
+    analysisPurpose: input.analysisPurpose ?? resolved.purpose,
+    outputDepth: input.outputDepth ?? resolved.depth,
   };
 }
 
 function createPrompt(input: AnalyzeSentenceInput): string {
   const detailLevel = input.detailLevel ?? 'detailed';
-  const examSection = detailLevel === 'exam'
+  const mode = input.mode ?? 'close_reading';
+  const purpose = input.analysisPurpose ?? legacyModeToAnalysisPurpose(mode);
+  const depth = input.outputDepth ?? legacyDetailLevelToOutputDepth(detailLevel);
+  const examSection = depth === 'full'
     ? `
 ## 10. 考试同义替换与定位
 | 原文表达 | 可能替换 | 考点 |
@@ -96,17 +143,30 @@ function createPrompt(input: AnalyzeSentenceInput): string {
 | ... | ... | ... |`
     : '';
 
+  const legacyModeHint = MODE_INSTRUCTIONS[mode];
+  const purposeHint = PURPOSE_INSTRUCTIONS[purpose];
+  const depthHint = DEPTH_INSTRUCTIONS[depth];
+  const legacyDetailHint = DETAIL_LEVEL_INSTRUCTIONS[detailLevel];
+
+  const structurePreamble =
+    purpose === 'custom_note'
+      ? `请输出 Markdown。可使用 ## / ### 小标题组织；不强制固定编号结构，但需有实质分析。`
+      : `请严格按以下 Markdown 结构输出（使用 ## 编号小标题；若某结构不适用，写“本句无明显...”并简述原因，不要整段留空）：`;
+
   return `你是面向中国英语学习者的专业英文精读老师，熟悉雅思、考研、长难句教学和英文阅读训练。你的任务是输出适合右侧精读卡片展示的深度 Close Reading。
 
 强制要求：
 - 禁止聊天式开场白。
 - 禁止使用“当然可以”“下面是分析”“这句话的意思是”等对话口吻。
 - 禁止简略概括，禁止只给翻译。
-- 必须使用固定 Markdown 结构，标题必须完全保留。
+- 必须使用 Markdown；${purpose === 'custom_note' ? '小标题可灵活' : '标题层级需清晰可读'}。
 - 每个板块必须有实质内容；如果句子很简单，也要解释为什么简单。
 - 必须充分利用上下文、段落、前后句和本地预处理信息，不要泛泛讲。
 - 对中国学习者友好：中文解释为主，英文表达保留原文。
-- 输出详略级别：${DETAIL_LEVEL_INSTRUCTIONS[detailLevel]}
+- ${depthHint}
+- ${purposeHint}
+- （兼容字段）legacy 详度：${legacyDetailHint}
+- （兼容字段）legacy 模式：${legacyModeHint}
 
 选中文本：
 ${input.text}
@@ -126,7 +186,11 @@ ${input.paragraphText?.trim() || '无'}
 本地预处理信息：
 ${formatPreprocessForPrompt(input)}
 
-请严格按以下 Markdown 结构输出：
+${structurePreamble}
+
+如果分析目的是 writing_transfer，优先使用这些 section：写作可迁移表达、句式模板、雅思写作仿写示范、轮到你仿写。
+如果分析目的是 ielts_reading，优先使用这些 section：雅思阅读重点、同义替换、容易误读点、句子核心意思。
+如果分析目的是 grammar，优先使用这些 section：原句、句子主干、细节拆解与语法分析、长难句分层。
 
 ## 1. 精准语境翻译
 - 直译：

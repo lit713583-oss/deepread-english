@@ -1,5 +1,30 @@
 # Roadmap
 
+## v0.3.9（当前）：Reader 信息层级 + 工具条锚定 + Vocabulary / Review 视觉 — 已完成
+
+- Close Reading：`analysisHierarchy` 语义分组 + `DeepReadAnalysisCard` 一级模块 / 二级小节结构；保序与 formatter 行为不变
+- Reader：句子 / 划词双浮动工具条锚定与视口夹紧；划词 range 逻辑不变
+- Vocabulary：折叠态纯文本摘要；学习卡布局
+- Review：压缩统计条、轻筛选条、答题区与复习卡质感
+- 少量全局视觉 token（`index.css` 工具类）
+
+**已知限制**
+
+- 超长讲义仍建议在编辑模式下用「一键排版」；展示层只做语义分组，不替代用户 Markdown 结构决策
+
+**下一步（建议）**
+
+- 在 Sentence Bank / Review 列表中展示 Purpose / Depth 徽章（可选）
+- 继续观察长列表与超大笔记下的性能
+
+## v0.3.8：Formatter 稳定性 + 模式维度拆分 — 已完成
+
+- 一键排版保序 pipeline（`analysisFormatter.ts`）
+- Analysis Purpose + Output Depth（Reader / Settings / AI prompt / metadata）
+- 可选「按当前模式整理顺序」；默认展示不重排
+- 版本单文件 `src/lib/version.ts`；Settings / Backup metadata
+- 编辑区清空与「清空当前精读」
+
 ## v0.1 Alpha: Completed
 
 - Local-first article library

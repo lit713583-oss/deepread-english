@@ -334,3 +334,20 @@ src/App.tsx                      # 已更新：添加新路由
 ---
 
 **所有代码已生成完毕，可直接在项目中使用！** 🚀
+
+---
+
+## v0.3.8 Reader / 精读（简要）
+
+- **版本信息**：统一在 `src/lib/version.ts`（`APP_VERSION`、`APP_LAST_UPDATED`）；Settings → About 同步显示。
+- **分析目的（Purpose）与输出深度（Depth）**：Reader 右侧 Actions 中可选；Settings 中可设全局默认。二者决定下一次 **AI 精读** 的提示词重点与详略；已保存条目的 metadata 单独显示当时使用的 Purpose / Depth。
+- **一键排版**：编辑精读时使用；保序、识别【原句】及【1. 句子主干】等讲义式标题，不按内置 canonical 顺序重排（详见 `docs/READING_INTERFACE_GUIDE.md`）。
+- **按当前模式整理顺序**：可选按钮，仅在点击后按当前分析目的推荐顺序重排 Markdown。
+- **清空**：「清空编辑器」仅清空 textarea；「清空当前精读」需确认，仅清空 `analysis` 字段，保留翻译与笔记等。
+
+## v0.3.9 Reader / 精读 / 复习（简要）
+
+- **Close Reading 展示**：右侧精读仍按 formatter 文档序保序；`DeepReadAnalysisCard` 改为「一级学习模块 accordion + 模块内小节卡片」，避免每个 `##` 都是同级大 accordion；练习/写作类小节有独立视觉（练习虚线框、迁移表达卡片栅格等）。
+- **浮动工具条**：句子工具条（翻译 / AI 精读 / 取消激活等）与划词工具条（查词 / AI 解释 / 生词 / 重点 / 笔记等）通过 `createPortal` 固定定位，分别锚定在激活句与选词 union 矩形附近，并做视口边缘夹紧；划词高亮在完成划词操作后仍保留（不因标重点等误清）。
+- **Vocabulary / Review**：生词页折叠态使用清洗后的纯文本摘要（不展示 `##`、`**` 等 Markdown 符号）；复习中心统计条与筛选条、答题区与操作按钮视觉收敛，逻辑与筛选不变。
+- **版本**：`APP_VERSION` = `0.3.9`，`APP_LAST_UPDATED` = `2026-05-14`（`src/lib/version.ts`）。

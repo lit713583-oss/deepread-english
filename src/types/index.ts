@@ -36,16 +36,33 @@ export type WordEntry = {
   status?: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
 };
 
+export type AnalysisPurpose =
+  | 'comprehension'
+  | 'grammar'
+  | 'ielts_reading'
+  | 'writing_transfer'
+  | 'custom_note';
+
+export type OutputDepth = 'quick' | 'standard' | 'deep' | 'full';
+
 export type Settings = {
   fontSize: 'small' | 'medium' | 'large' | 'extraLarge';
   lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
   translationMode: 'ai' | 'local';
+  /** v0.3.8+：分析目的（与 closeReadingMode 同步） */
+  analysisPurpose: AnalysisPurpose;
+  /** v0.3.8+：输出深度（与 closeReadingDetailLevel 同步） */
+  outputDepth: OutputDepth;
+  /** 兼容旧版与部分 UI：由 outputDepth 映射 */
   closeReadingDetailLevel: 'concise' | 'standard' | 'detailed' | 'exam';
+  /** 兼容旧版：由 analysisPurpose 映射 */
+  closeReadingMode: 'close_reading' | 'deep_sentence' | 'ielts_reading' | 'writing_transfer';
   wordsPerPage: number;
 };
 
 export type CloseReadingDetailLevel = Settings['closeReadingDetailLevel'];
+export type CloseReadingMode = Settings['closeReadingMode'];
 
 export type AiProvider = 'openai' | 'deepseek' | 'glm' | 'custom';
 
@@ -61,8 +78,14 @@ export type SentenceNote = {
   sentenceId?: string;
   sentence: string;
   analysis?: string;
+  analysisPurpose?: AnalysisPurpose;
+  outputDepth?: OutputDepth;
+  analysisVersion?: string;
   analysisDetailLevel?: CloseReadingDetailLevel;
+  analysisMode?: CloseReadingMode;
   analysisGeneratedAt?: string;
+  analysisEditedAt?: string;
+  analysisEditedManually?: boolean;
   analysisModel?: string;
   analysisProvider?: string;
   translation?: string;
@@ -130,11 +153,16 @@ export interface SentenceAnalysis {
   examTips?: string; // 阅读应试点/考试提示
 
   // AI metadata
+  analysisPurpose?: AnalysisPurpose;
+  outputDepth?: OutputDepth;
   analysisDetailLevel?: DetailLevel;
+  analysisMode?: CloseReadingMode;
   analysisGeneratedAt?: string;
+  analysisEditedAt?: string;
+  analysisEditedManually?: boolean;
   analysisModel?: string;
   analysisProvider?: string;
-  analysisVersion?: number;
+  analysisVersion?: string | number;
 
   // User notes
   userNote?: string;

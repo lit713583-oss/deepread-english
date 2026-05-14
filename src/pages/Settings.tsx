@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { PageHeader, PageShell } from '../components/PageLayout';
 import { storage } from '../lib/storage';
-import type { AiProvider, AiSettings, Settings as ReaderSettings } from '../types';
+import { syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
+import { APP_LAST_UPDATED, APP_VERSION } from '../lib/version';
+import type { AiProvider, AiSettings, AnalysisPurpose, OutputDepth, Settings as ReaderSettings } from '../types';
 
 const providerOptions: Array<{ value: AiProvider; label: string }> = [
   { value: 'openai', label: 'OpenAI' },
@@ -280,32 +282,64 @@ export function Settings() {
             </div>
 
             <label className="form-label">
-              Close Reading Detail Level
+              分析目的（Analysis Purpose）
             </label>
             <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
-              Concise：快速理解 · Standard：日常精读 · Detailed：长难句深入分析 · Exam：考试同义替换与定位
+              决定下一次 AI 精读的重点方向；与旧版 Close Reading Mode 字段同步。
             </p>
             <select
-              value={readerSettings.closeReadingDetailLevel}
-              onChange={(event) =>
-                setReaderSettings((currentSettings) => ({
-                  ...currentSettings,
-                  closeReadingDetailLevel: event.target.value as ReaderSettings['closeReadingDetailLevel'],
-                }))
-              }
+              value={readerSettings.analysisPurpose}
+              onChange={(event) => {
+                const purpose = event.target.value as AnalysisPurpose;
+                setReaderSettings((currentSettings) => {
+                  const merged: ReaderSettings = {
+                    ...currentSettings,
+                    analysisPurpose: purpose,
+                    ...syncLegacyFieldsFromPurposeDepth(purpose, currentSettings.outputDepth),
+                  };
+                  return merged;
+                });
+              }}
               className="form-control mb-6"
             >
-              <option value="concise">Concise 简洁</option>
-              <option value="standard">Standard 标准</option>
-              <option value="detailed">Detailed 详细</option>
-              <option value="exam">Exam 考试/雅思导向</option>
+              <option value="comprehension">精读理解</option>
+              <option value="grammar">长难句语法</option>
+              <option value="ielts_reading">雅思阅读</option>
+              <option value="writing_transfer">写作迁移</option>
+              <option value="custom_note">自定义讲义</option>
             </select>
-            {readerSettings.closeReadingDetailLevel === 'exam' && (
+
+            <label className="form-label">
+              输出深度（Output Depth）
+            </label>
+            <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+              控制输出长度与颗粒度；与旧版 Detail Level 字段同步。
+            </p>
+            <select
+              value={readerSettings.outputDepth}
+              onChange={(event) => {
+                const depth = event.target.value as OutputDepth;
+                setReaderSettings((currentSettings) => {
+                  const merged: ReaderSettings = {
+                    ...currentSettings,
+                    outputDepth: depth,
+                    ...syncLegacyFieldsFromPurposeDepth(currentSettings.analysisPurpose, depth),
+                  };
+                  return merged;
+                });
+              }}
+              className="form-control mb-6"
+            >
+              <option value="quick">快速</option>
+              <option value="standard">标准</option>
+              <option value="deep">深入</option>
+              <option value="full">完整（token 更高）</option>
+            </select>
+            {readerSettings.outputDepth === 'full' && (
               <p className="-mt-4 mb-6 text-sm text-amber-700 dark:text-amber-300">
-                Exam 模式会生成更多考试定位和同义替换内容，token 消耗更高。
+                「完整」深度会鼓励模型输出更长内容，可能明显增加 token 消耗。
               </p>
             )}
-
             <label className="form-label">
               Words per Vocabulary Page: {readerSettings.wordsPerPage}
             </label>
@@ -394,11 +428,11 @@ export function Settings() {
           <div className="space-y-2 text-sm text-slate-500 dark:text-slate-400">
             <div className="flex justify-between">
               <span>Version</span>
-              <span>1.0.0 Beta</span>
+              <span className="font-mono text-slate-800 dark:text-slate-100">{APP_VERSION}</span>
             </div>
             <div className="flex justify-between">
               <span>Last Updated</span>
-              <span>May 4, 2026</span>
+              <span className="font-mono text-slate-800 dark:text-slate-100">{APP_LAST_UPDATED}</span>
             </div>
           </div>
         </section>

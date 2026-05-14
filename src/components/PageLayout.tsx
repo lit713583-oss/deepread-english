@@ -77,6 +77,6 @@ export function StatCard({ value, label }: { value: ReactNode; label: string }) 
   );
 }
 
-export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="filter-bar">{children}</div>;
+export function FilterBar({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={['filter-bar', className].filter(Boolean).join(' ')}>{children}</div>;
 }

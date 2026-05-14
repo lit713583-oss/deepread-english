@@ -409,4 +409,52 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.8 追加交付（2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/lib/version.ts` | 单一真源：`APP_VERSION`、`APP_LAST_UPDATED` |
+| `src/lib/analysisFormatter.ts` | 一键排版 pipeline；保序 section；可选 `reorderAnalysisMarkdownByPurpose` |
+| `src/lib/readingModeCompat.ts` | Purpose / Depth 与旧 `closeReadingMode` / `closeReadingDetailLevel` 互映射 |
+| `src/types/index.ts` | `AnalysisPurpose`、`OutputDepth`；`Settings` / `SentenceNote` 元数据扩展 |
+| `src/lib/storage.ts` | 读设置时归一化并同步 legacy 字段 |
+| `src/lib/ai.ts` | `analyzeSentence` 支持 Purpose + Depth 驱动提示词 |
+| `src/pages/Reader.tsx` | Actions 区 Purpose 分段 + Depth 下拉；清空精读；metadata 写入 |
+| `src/components/DeepReadAnalysisCard.tsx` | 新排版入口；默认文档序展示；同义替换表/写作区样式/结构卡片增强 |
+| `src/pages/Settings.tsx` | Purpose / Depth 全局默认；About 显示版本日期 |
+| `src/pages/Backup.tsx` | 导出 JSON 增加 `appVersion`、`appLastUpdated` |
+
+### 验证
+
+- `npm run lint`、`npm run build` 已通过（本地）。
+
+---
+
+## v0.3.9 追加交付（2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/lib/analysisHierarchy.ts` | 将平铺 `##` 小节按语义归并为一级模块，顺序取各模块首次出现位置 |
+| `src/components/DeepReadAnalysisCard.tsx` | 一级模块 accordion + 二级小节卡片；练习 / 写作 / 结构等差异化渲染 |
+| `src/pages/Reader.tsx` | 句子与划词工具条 portal 定位、视口夹紧与互不遮挡策略 |
+| `src/pages/Vocabulary.tsx` | 学习卡布局；折叠态 Markdown 清洗摘要 |
+| `src/pages/Review.tsx` | 统计条、筛选条、复习卡与答题区样式 |
+| `src/components/PageLayout.tsx` | `FilterBar` 支持可选 `className`（如 `filter-bar--subtle`） |
+| `src/index.css` | 浮动条、学习卡、复习卡、筛选条等工具类 |
+| `src/lib/version.ts` | `0.3.9` / `2026-05-14` |
+
+### 已知限制
+
+- 模块分组依赖标题 canonical 映射；极冷门标题可能落入「其他」模块，可在编辑器内微调标题用语。
+
+### 验证
+
+- `npm.cmd run lint`、`npm.cmd run build`（以本机构建输出为准）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

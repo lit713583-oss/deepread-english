@@ -2,11 +2,14 @@ import { useMemo, useRef, useState } from 'react';
 import { PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
+import { APP_LAST_UPDATED, APP_VERSION } from '../lib/version';
 import type { AiSettings, Document, SentenceNote, WordEntry } from '../types';
 
 type BackupData = {
   version: 1;
   exportedAt: string;
+  appVersion: string;
+  appLastUpdated: string;
   articles: Document[];
   vocabulary: WordEntry[];
   sentenceNotes: SentenceNote[];
@@ -95,6 +98,8 @@ export function Backup() {
     return {
       version: 1,
       exportedAt: new Date().toISOString(),
+      appVersion: APP_VERSION,
+      appLastUpdated: APP_LAST_UPDATED,
       articles: storage.getArticles(),
       vocabulary: storage.getVocabulary(),
       sentenceNotes: storage.getSentenceNotes(),

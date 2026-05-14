@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { AnalysisWorkspace } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
-import { FilterBar, PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
+import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
 import { lookupLocalTermDetailed } from '../lib/localDictionary';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
@@ -201,6 +201,17 @@ export function Review() {
   const showVocabulary = contentFilter === 'all' || contentFilter === 'vocabulary';
   const showSentences = contentFilter === 'all' || contentFilter === 'sentences';
 
+  const reviewStatsItems = useMemo(
+    () => [
+      { value: vocabulary.length, label: '生词' },
+      { value: sentenceNotes.length, label: '句子' },
+      { value: learningCount, label: '待巩固' },
+      { value: masteredCount, label: '已掌握' },
+      { value: vocabulary.length + sentenceNotes.length, label: '合计条目' },
+    ],
+    [learningCount, masteredCount, sentenceNotes.length, vocabulary.length],
+  );
+
   return (
     <PageShell>
       <PageHeader
@@ -209,15 +220,16 @@ export function Review() {
         description="Review saved vocabulary and sentences with lightweight filters"
       />
 
-      <StatsGrid>
-        <StatCard value={vocabulary.length} label="生词总数" />
-        <StatCard value={sentenceNotes.length} label="句子总数" />
-        <StatCard value={learningCount} label="Learning 数量" />
-        <StatCard value={masteredCount} label="Mastered 数量" />
-        <StatCard value={vocabulary.length + sentenceNotes.length} label="今日复习数量" />
-      </StatsGrid>
+      <div className="review-stats-strip" role="group" aria-label="复习统计">
+        {reviewStatsItems.map((item) => (
+          <div key={item.label} className="review-stats-strip-item">
+            <div className="review-stats-strip-value">{item.value}</div>
+            <div className="review-stats-strip-label">{item.label}</div>
+          </div>
+        ))}
+      </div>
 
-      <FilterBar>
+      <FilterBar className="filter-bar--subtle">
         <div>
           <label className="form-label">Content</label>
           <select
@@ -269,18 +281,20 @@ export function Review() {
       </FilterBar>
 
       {showVocabulary && (
-        <section className="surface-card">
+        <section className="review-card-shell">
           {currentWord ? (
-            <div className="space-y-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Vocabulary</p>
-                  <h3 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">{currentWord.word}</h3>
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200/50 pb-4 dark:border-white/10">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Vocabulary</p>
+                  <h3 className="mt-2 break-words text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-50">{currentWord.word}</h3>
                   {currentWordLocalData?.lemma && currentWordLocalData.lemma !== currentWord.word.toLowerCase() ? (
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">lemma: {currentWordLocalData.lemma}</p>
                   ) : null}
                 </div>
-                <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(normalizeStatus(currentWord.status))}`}>
+                <span
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${getStatusClass(normalizeStatus(currentWord.status))}`}
+                >
                   {normalizeStatus(currentWord.status)}
                 </span>
               </div>
@@ -360,17 +374,32 @@ export function Review() {
                   </div>
                 </div>
               ) : (
-                <button type="button" onClick={() => setShowWordAnswer(true)} className="btn-accent w-full py-3">显示答案</button>
+                <div className="review-flash-prompt">
+                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">先回忆释义与典型用法，再查看完整解析</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowWordAnswer(true)}
+                    className="btn-accent mx-auto mt-5 block w-full max-w-xs rounded-xl py-3 text-sm font-semibold"
+                  >
+                    显示答案
+                  </button>
+                </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <button type="button" onClick={() => updateWordStatus('mastered')} className="btn-success py-3">认识</button>
-                <button type="button" onClick={() => updateWordStatus('needs_review')} className="btn-secondary py-3">不认识</button>
-                <button type="button" onClick={handleNextWord} className="btn-primary py-3">下一个</button>
+              <div className="review-action-row">
+                <button type="button" onClick={() => updateWordStatus('mastered')} className="btn-success">
+                  认识
+                </button>
+                <button type="button" onClick={() => updateWordStatus('needs_review')} className="btn-secondary">
+                  不认识
+                </button>
+                <button type="button" onClick={handleNextWord} className="btn-primary">
+                  下一个
+                </button>
               </div>
             </div>
           ) : (
-            <div className="empty-state">
+            <div className="empty-state border-0 bg-transparent p-8 shadow-none dark:bg-transparent">
               <p className="mb-4 text-lg">没有符合条件的生词。</p>
               <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">去 Reader 添加生词</Link>
             </div>
@@ -379,15 +408,17 @@ export function Review() {
       )}
 
       {showSentences && (
-        <section className="surface-card">
+        <section className="review-card-shell">
           {currentSentence ? (
-            <div className="space-y-6">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Sentence</p>
-                  <p className="text-2xl font-semibold leading-9 text-slate-900 dark:text-slate-50">{currentSentence.sentence}</p>
+            <div className="space-y-5">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200/50 pb-4 dark:border-white/10">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Sentence</p>
+                  <p className="mt-3 text-xl font-semibold leading-8 text-slate-900 dark:text-slate-50">{currentSentence.sentence}</p>
                 </div>
-                <span className={`rounded-full border px-3 py-1 text-xs font-medium ${getStatusClass(normalizeStatus(currentSentence.status))}`}>
+                <span
+                  className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${getStatusClass(normalizeStatus(currentSentence.status))}`}
+                >
                   {normalizeStatus(currentSentence.status)}
                 </span>
               </div>
@@ -414,17 +445,32 @@ export function Review() {
                   </div>
                 </div>
               ) : (
-                <button type="button" onClick={() => setShowSentenceAnalysis(true)} className="btn-accent w-full py-3">显示分析</button>
+                <div className="review-flash-prompt">
+                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">先尝试自行理解句意与结构，再展开 AI 精读</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowSentenceAnalysis(true)}
+                    className="btn-accent mx-auto mt-5 block w-full max-w-xs rounded-xl py-3 text-sm font-semibold"
+                  >
+                    显示分析
+                  </button>
+                </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <button type="button" onClick={() => updateSentenceStatus('mastered')} className="btn-success py-3">已掌握</button>
-                <button type="button" onClick={() => updateSentenceStatus('learning')} className="btn-secondary py-3">继续学习</button>
-                <button type="button" onClick={handleNextSentence} className="btn-primary py-3">下一个</button>
+              <div className="review-action-row">
+                <button type="button" onClick={() => updateSentenceStatus('mastered')} className="btn-success">
+                  已掌握
+                </button>
+                <button type="button" onClick={() => updateSentenceStatus('learning')} className="btn-secondary">
+                  继续学习
+                </button>
+                <button type="button" onClick={handleNextSentence} className="btn-primary">
+                  下一个
+                </button>
               </div>
             </div>
           ) : (
-            <div className="empty-state">
+            <div className="empty-state border-0 bg-transparent p-8 shadow-none dark:bg-transparent">
               <p className="mb-4 text-lg">没有符合条件的句子。</p>
               <Link to="/reader" className="font-medium text-slate-900 hover:underline dark:text-slate-100">去 Reader 保存句子</Link>
             </div>

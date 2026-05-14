@@ -16,6 +16,52 @@ src/pages/
 
 ---
 
+## v0.3.8 精读排版与模式（Formatter / Purpose / Depth）
+
+### Formatter pipeline（保序）
+
+实现位于 `src/lib/analysisFormatter.ts`，主入口为 `formatAnalysisMarkdown`：
+
+1. `normalizeInput`：统一换行、去掉首尾多余空白，保留段落间空行与列表/表格/加粗等结构。
+2. `detectBlocks`：将正文切成 heading / paragraph / list / table / code 块；**讲义式 `1. 句子主干` 行优先识别为标题**，避免被误判为列表。
+3. `detectHeading`：支持 `【原句】`、`【1. 句子主干】`、`#` / `##` / `###`、`**标题**`、`1. xxx`、`三、xxx`、`（一）xxx`、`xxx：` 等形式。
+4. `createSections`：遇标题新开 section，标题间内容归入当前 section；记录 `originalIndex`，**绝不按 canonicalKey 重排**。
+5. `outputFormattedMarkdown`：按 `originalIndex` 输出 `##` 标题与正文；用户原有编号保留；无标题时输出 `## 精读笔记`。
+
+### 展示层保序
+
+- 右侧卡片按 Markdown 中 `##` 出现的**文档顺序**拆 section（`splitMarkdownSectionsInDocumentOrder`），默认**不再**按旧版 mode 自动重排。
+- 「按当前模式整理顺序」才调用 `reorderAnalysisMarkdownByPurpose`。
+
+### 编辑器清空
+
+- **清空编辑器**：仅 `draftAnalysis` 清空，不写句子库。
+- **清空当前精读**：`Reader` 中 `confirm` 后 `upsertSentenceNote` 将 `analysis` 置空，并更新 `analysisEditedAt` / `analysisEditedManually`。
+
+### Analysis Purpose / Output Depth（数据结构）
+
+- Type：`AnalysisPurpose`、`OutputDepth`（见 `src/types/index.ts`）。
+- `Settings` 同时保留 `analysisPurpose` / `outputDepth` 与兼容字段 `closeReadingMode` / `closeReadingDetailLevel`（由 `storage.normalizeReaderSettings` 与 `readingModeCompat` 同步）。
+- `SentenceNote` 可选：`analysisPurpose`、`outputDepth`、`analysisVersion`；旧字段 `analysisMode`、`analysisDetailLevel` 仍可读。
+
+---
+
+## v0.3.9 精读展示层级与 Reader 工具条
+
+### 模块分组（保序）
+
+- `splitMarkdownSectionsInDocumentOrder` 仍按文档顺序产出 `##` 小节列表。
+- `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：原句 / 核心理解 / 结构分析 / 应试与阅读 / 写作迁移 / 仿写与练习 / 其他；**仅最外层**使用可折叠模块头，模块内为带标题的小节卡片。
+- 小节内容仍走 `beautifySubheadingsInContent` + `SectionContent`：结构类标题优先解析为语法卡片；同义替换识别为表格；写作迁移类在检测到多行 `-` / `*` 列表时可栅格卡片化；练习类标题走虚线「练习区」样式。
+
+### 句子工具条 vs 划词工具条
+
+- 句子级：`InlineSentenceToolbar`，锚定在**当前激活句**附近（视口不足时翻转到句上方）。
+- 词组级：`InlineTermToolbar`，锚定在**选词字符 range 的 union 矩形**上方优先，并与句子条垂直错开以减少遮挡。
+- 二者经 `createPortal` 挂到 `document.body`，`z-index` 划词条高于句子条；标签文案「句子」「划词」用于语义区分。
+
+---
+
 ## 🚀 快速开始
 
 ### 方式1：完整集成（推荐）

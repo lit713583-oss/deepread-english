@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, Highlighter, Languages, MessageSquare, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
@@ -12,7 +13,19 @@ import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
 import type { LocalDictionaryLookupResult } from '../lib/localDictionary';
-import type { CloseReadingDetailLevel, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings } from '../types';
+import type {
+  AnalysisPurpose,
+  CloseReadingDetailLevel,
+  CloseReadingMode,
+  Document,
+  OutputDepth,
+  ReaderLayoutSettings,
+  ReaderNote,
+  SentenceNote,
+  Settings,
+} from '../types';
+import { resolveReaderPurposeDepth, syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
+import { APP_VERSION } from '../lib/version';
 
 type SentenceItem = {
   id: string;
@@ -22,12 +35,6 @@ type SentenceItem = {
   sentenceIndex: number;
   savedNote?: SentenceNote;
 };
-
-type TermSelection = {
-  text: string;
-  sentenceId: string;
-  range: TextRange;
-} | null;
 
 type TextRange = {
   start: number;
@@ -49,8 +56,14 @@ type PanelState =
       translation?: string;
       localTranslationHint?: string;
       analysis?: string;
+      analysisPurpose?: AnalysisPurpose;
+      outputDepth?: OutputDepth;
+      analysisVersion?: string;
       analysisDetailLevel?: CloseReadingDetailLevel;
+      analysisMode?: CloseReadingMode;
       analysisGeneratedAt?: string;
+      analysisEditedAt?: string;
+      analysisEditedManually?: boolean;
       analysisModel?: string;
       analysisProvider?: string;
       saved: boolean;
@@ -70,6 +83,14 @@ type NoteDraft = {
 } | null;
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
+type ClearSelectedTermReason =
+  | 'esc'
+  | 'cancel-button'
+  | 'other-sentence'
+  | 'reader-empty-area'
+  | 'article-change'
+  | 'completed-action'
+  | 'empty-selection';
 
 type CloseReadingAnalyzeOptions = {
   force?: boolean;
@@ -77,25 +98,42 @@ type CloseReadingAnalyzeOptions = {
   skipOverwriteConfirm?: boolean;
 };
 
-const closeReadingModeDescriptions: Record<CloseReadingDetailLevel, string> = {
-  concise: '快速理解',
-  standard: '日常精读',
-  detailed: '更完整，生成较慢',
-  exam: '更详细，包含考试同义替换，消耗更多 token',
+const closeReadingModeDescriptions: Record<OutputDepth, string> = {
+  quick: '要点为主，生成更快',
+  standard: '日常精读篇幅',
+  deep: '更细更长，生成较慢',
+  full: '尽量完整，token 消耗最高',
 };
 
-function formatCloseReadingMode(level: CloseReadingDetailLevel): string {
-  return level.charAt(0).toUpperCase() + level.slice(1);
-}
+const analysisPurposeUi: Array<{ value: AnalysisPurpose; label: string }> = [
+  { value: 'comprehension', label: '精读理解' },
+  { value: 'grammar', label: '长难句语法' },
+  { value: 'ielts_reading', label: '雅思阅读' },
+  { value: 'writing_transfer', label: '写作迁移' },
+  { value: 'custom_note', label: '自定义讲义' },
+];
 
-function createAnalysisMetadata(level: CloseReadingDetailLevel) {
+const outputDepthUi: Array<{ value: OutputDepth; label: string }> = [
+  { value: 'quick', label: '快速' },
+  { value: 'standard', label: '标准' },
+  { value: 'deep', label: '深入' },
+  { value: 'full', label: '完整' },
+];
+
+function createAnalysisMetadata(settings: Settings) {
   const aiSettings = storage.getAiSettings();
+  const { purpose, depth } = resolveReaderPurposeDepth(settings);
+  const synced = syncLegacyFieldsFromPurposeDepth(purpose, depth);
 
   return {
-    analysisDetailLevel: level,
+    analysisPurpose: purpose,
+    outputDepth: depth,
+    analysisDetailLevel: synced.closeReadingDetailLevel,
+    analysisMode: synced.closeReadingMode,
     analysisGeneratedAt: new Date().toISOString(),
     analysisModel: aiSettings.model || undefined,
     analysisProvider: aiSettings.provider || undefined,
+    analysisVersion: APP_VERSION,
   };
 }
 
@@ -238,8 +276,14 @@ function createSentenceNote(params: {
   translation?: string;
   localTranslationHint?: string;
   analysis?: string;
+  analysisPurpose?: AnalysisPurpose;
+  outputDepth?: OutputDepth;
+  analysisVersion?: string;
   analysisDetailLevel?: CloseReadingDetailLevel;
+  analysisMode?: CloseReadingMode;
   analysisGeneratedAt?: string;
+  analysisEditedAt?: string;
+  analysisEditedManually?: boolean;
   analysisModel?: string;
   analysisProvider?: string;
 }): SentenceNote {
@@ -250,8 +294,14 @@ function createSentenceNote(params: {
     translation: params.translation,
     localTranslationHint: params.localTranslationHint,
     analysis: params.analysis,
+    analysisPurpose: params.analysisPurpose,
+    outputDepth: params.outputDepth,
+    analysisVersion: params.analysisVersion,
     analysisDetailLevel: params.analysisDetailLevel,
+    analysisMode: params.analysisMode,
     analysisGeneratedAt: params.analysisGeneratedAt,
+    analysisEditedAt: params.analysisEditedAt,
+    analysisEditedManually: params.analysisEditedManually,
     analysisModel: params.analysisModel,
     analysisProvider: params.analysisProvider,
     sourceArticleId: params.sourceArticle.id,
@@ -384,6 +434,7 @@ function InlineSentenceToolbar({
 
   return (
     <span
+      data-interactive="true"
       className="reader-inline-toolbar"
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.stopPropagation()}
@@ -441,6 +492,7 @@ function InlineTermToolbar({
 
   return (
     <span
+      data-interactive="true"
       className="reader-term-toolbar"
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.stopPropagation()}
@@ -486,7 +538,6 @@ export function Reader() {
   const [activeSentenceId, setActiveSentenceId] = useState<string | null>(null);
   const [hoveredSentenceId, setHoveredSentenceId] = useState<string | null>(null);
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
-  const [termSelection, setTermSelection] = useState<TermSelection>(null);
   const [selectedTermText, setSelectedTermText] = useState('');
   const [selectedTermSentenceId, setSelectedTermSentenceId] = useState<string | null>(null);
   const [selectedTermRange, setSelectedTermRange] = useState<TextRange | null>(null);
@@ -502,7 +553,7 @@ export function Reader() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [isExplainingTerm, setIsExplainingTerm] = useState(false);
-  const [readerSettings] = useState<Settings>(() => storage.getReaderSettings());
+  const [readerSettings, setReaderSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const activeAnalyzeControllerRef = useRef<AbortController | null>(null);
@@ -512,6 +563,8 @@ export function Reader() {
   const isSelectingTermRef = useRef(false);
   const termSelectionAnchorIndexRef = useRef<number | null>(null);
   const termSelectionAnchorEndIndexRef = useRef<number | null>(null);
+  const lastHoveredTokenRef = useRef<string | null>(null);
+  const readerPaperRef = useRef<HTMLDivElement | null>(null);
 
   const selectedDoc = useMemo(() => {
     return articles.find((article) => article.id === selectedDocId) ?? articles[0] ?? null;
@@ -585,6 +638,18 @@ export function Reader() {
     return notes;
   }, [readerNotes]);
 
+  const activeSentenceTokens = useMemo(() => {
+    return activeSentence ? tokenizeSentence(activeSentence.text) : [];
+  }, [activeSentence]);
+
+  const activeSentenceNoteRanges = useMemo(() => {
+    if (!activeSentence) {
+      return [];
+    }
+
+    return getReaderNoteRanges(activeSentence.text, readerNotesBySentenceId.get(activeSentence.id) ?? []);
+  }, [activeSentence, readerNotesBySentenceId]);
+
   const activeReaderNotes = useMemo(() => {
     if (!activeSentence || !selectedDoc) {
       return [];
@@ -607,8 +672,14 @@ export function Reader() {
     translation?: string;
     localTranslationHint?: string;
     analysis?: string;
+    analysisPurpose?: AnalysisPurpose;
+    outputDepth?: OutputDepth;
+    analysisVersion?: string;
     analysisDetailLevel?: CloseReadingDetailLevel;
+    analysisMode?: CloseReadingMode;
     analysisGeneratedAt?: string;
+    analysisEditedAt?: string;
+    analysisEditedManually?: boolean;
     analysisModel?: string;
     analysisProvider?: string;
   }) => {
@@ -631,8 +702,14 @@ export function Reader() {
           translation: params.translation ?? existingNote.translation,
           localTranslationHint: params.localTranslationHint ?? existingNote.localTranslationHint,
           analysis: params.analysis ?? existingNote.analysis,
+          analysisPurpose: params.analysisPurpose ?? existingNote.analysisPurpose,
+          outputDepth: params.outputDepth ?? existingNote.outputDepth,
+          analysisVersion: params.analysisVersion ?? existingNote.analysisVersion,
           analysisDetailLevel: params.analysisDetailLevel ?? existingNote.analysisDetailLevel,
+          analysisMode: params.analysisMode ?? existingNote.analysisMode,
           analysisGeneratedAt: params.analysisGeneratedAt ?? existingNote.analysisGeneratedAt,
+          analysisEditedAt: params.analysisEditedAt ?? existingNote.analysisEditedAt,
+          analysisEditedManually: params.analysisEditedManually ?? existingNote.analysisEditedManually,
           analysisModel: params.analysisModel ?? existingNote.analysisModel,
           analysisProvider: params.analysisProvider ?? existingNote.analysisProvider,
           sourceArticleTitle: selectedDoc.title,
@@ -644,8 +721,14 @@ export function Reader() {
           translation: params.translation,
           localTranslationHint: params.localTranslationHint,
           analysis: params.analysis,
+          analysisPurpose: params.analysisPurpose,
+          outputDepth: params.outputDepth,
+          analysisVersion: params.analysisVersion,
           analysisDetailLevel: params.analysisDetailLevel,
+          analysisMode: params.analysisMode,
           analysisGeneratedAt: params.analysisGeneratedAt,
+          analysisEditedAt: params.analysisEditedAt,
+          analysisEditedManually: params.analysisEditedManually,
           analysisModel: params.analysisModel,
           analysisProvider: params.analysisProvider,
         });
@@ -681,7 +764,7 @@ export function Reader() {
         const nextLayout =
           dragTarget === 'left'
             ? { ...currentLayout, leftWidth: Math.min(Math.max(event.clientX, 200), 420) }
-            : { ...currentLayout, rightWidth: Math.min(Math.max(window.innerWidth - event.clientX, 280), 560) };
+            : { ...currentLayout, rightWidth: Math.min(Math.max(window.innerWidth - event.clientX, 340), 680) };
 
         storage.saveReaderLayout(nextLayout);
         return nextLayout;
@@ -704,13 +787,14 @@ export function Reader() {
     window.setTimeout(() => setNotice(''), 2500);
   };
 
-  const clearTermSelection = useCallback(() => {
+  const clearSelectedTerm = useCallback((reason: ClearSelectedTermReason) => {
+    void reason;
     selectedTermRangeRef.current = null;
     selectedTermSentenceIdRef.current = null;
     isSelectingTermRef.current = false;
     termSelectionAnchorIndexRef.current = null;
     termSelectionAnchorEndIndexRef.current = null;
-    setTermSelection(null);
+    lastHoveredTokenRef.current = null;
     setSelectedTermText('');
     setSelectedTermSentenceId(null);
     setSelectedTermRange(null);
@@ -740,7 +824,7 @@ export function Reader() {
     const nextText = sentence.text.slice(normalizedRange.start, normalizedRange.end).trim();
 
     if (!nextText) {
-      clearTermSelection();
+      clearSelectedTerm('empty-selection');
       return;
     }
 
@@ -749,12 +833,7 @@ export function Reader() {
     selectedTermSentenceIdRef.current = sentence.id;
     setSelectedTermSentenceId(sentence.id);
     setSelectedTermRange(normalizedRange);
-    setTermSelection({
-      text: nextText,
-      sentenceId: sentence.id,
-      range: normalizedRange,
-    });
-  }, [clearTermSelection]);
+  }, [clearSelectedTerm]);
 
   const activateSentence = useCallback((sentence: SentenceItem) => {
     setActiveSentenceId(sentence.id);
@@ -768,8 +847,14 @@ export function Reader() {
         translation: sentence.savedNote.translation,
         localTranslationHint: sentence.savedNote.localTranslationHint,
         analysis: sentence.savedNote.analysis,
+        analysisPurpose: sentence.savedNote.analysisPurpose,
+        outputDepth: sentence.savedNote.outputDepth,
+        analysisVersion: sentence.savedNote.analysisVersion,
         analysisDetailLevel: sentence.savedNote.analysisDetailLevel,
+        analysisMode: sentence.savedNote.analysisMode,
         analysisGeneratedAt: sentence.savedNote.analysisGeneratedAt,
+        analysisEditedAt: sentence.savedNote.analysisEditedAt,
+        analysisEditedManually: sentence.savedNote.analysisEditedManually,
         analysisModel: sentence.savedNote.analysisModel,
         analysisProvider: sentence.savedNote.analysisProvider,
         saved: Boolean(sentence.savedNote.analysis),
@@ -786,7 +871,7 @@ export function Reader() {
     storage.saveCurrentArticleId(articleId);
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    clearTermSelection();
+    clearSelectedTerm('article-change');
     setTermExplanation('');
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
@@ -806,7 +891,7 @@ export function Reader() {
     setSelectedDocId(nextArticleId);
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    clearTermSelection();
+    clearSelectedTerm('article-change');
     setAutoSaveStatus('idle');
 
     if (nextArticleId) {
@@ -822,18 +907,20 @@ export function Reader() {
       activateSentence(sentence);
       setSelectedReaderNoteId(clickedNoteId);
       setNoteDraft(null);
-      clearTermSelection();
+      clearSelectedTerm('other-sentence');
       return;
     }
 
     activateSentence(sentence);
-    clearTermSelection();
+    if (activeSentenceId !== sentence.id) {
+      clearSelectedTerm('other-sentence');
+    }
     setTermExplanation('');
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
   };
 
-  const handleTermPointerDown = (sentence: SentenceItem, token: SentenceToken, event: MouseEvent<HTMLSpanElement>) => {
+  const handleTermPointerDown = (sentence: SentenceItem, token: SentenceToken, event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault();
     event.stopPropagation();
 
@@ -843,10 +930,13 @@ export function Reader() {
 
     window.getSelection()?.removeAllRanges();
     activateSentence(sentence);
+    const sentenceElement = event.currentTarget.closest('[data-reader-sentence="true"]') as HTMLElement | null;
+    sentenceElement?.setPointerCapture?.(event.pointerId);
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
     setIsSelectingTerm(true);
+    lastHoveredTokenRef.current = `${token.start}-${token.end}`;
     isSelectingTermRef.current = true;
     termSelectionAnchorIndexRef.current = token.start;
     termSelectionAnchorEndIndexRef.current = token.end;
@@ -857,18 +947,35 @@ export function Reader() {
     setTermExplanation('');
   };
 
-  const handleTermPointerEnter = (sentence: SentenceItem, token: SentenceToken) => {
+  const handleTermPointerMove = (sentence: SentenceItem, event: ReactPointerEvent<HTMLSpanElement>) => {
     const anchorIndex = termSelectionAnchorIndexRef.current ?? termSelectionAnchorIndex;
     const anchorEndIndex = termSelectionAnchorEndIndexRef.current ?? termSelectionAnchorEndIndex;
 
     const selectionSentenceId = selectedTermSentenceIdRef.current ?? selectedTermSentenceId;
 
-    if (!isSelectingTermRef.current || selectionSentenceId !== sentence.id || token.type !== 'word' || anchorIndex === null || anchorEndIndex === null) {
+    if (!isSelectingTermRef.current || selectionSentenceId !== sentence.id || anchorIndex === null || anchorEndIndex === null) {
       return;
     }
 
-    const focusIndex = token.start < anchorIndex ? token.start : token.end;
-    const nextRange = token.start < anchorIndex
+    const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+    const tokenElement = target?.closest('[data-token-type="word"]') as HTMLElement | null;
+
+    if (!tokenElement || !event.currentTarget.contains(tokenElement)) {
+      return;
+    }
+
+    const tokenStart = Number(tokenElement.dataset.start);
+    const tokenEnd = Number(tokenElement.dataset.end);
+    const tokenKey = `${tokenStart}-${tokenEnd}`;
+
+    if (!Number.isFinite(tokenStart) || !Number.isFinite(tokenEnd) || lastHoveredTokenRef.current === tokenKey) {
+      return;
+    }
+
+    lastHoveredTokenRef.current = tokenKey;
+
+    const focusIndex = tokenStart < anchorIndex ? tokenStart : tokenEnd;
+    const nextRange = tokenStart < anchorIndex
       ? { start: focusIndex, end: anchorEndIndex }
       : { start: anchorIndex, end: focusIndex };
 
@@ -876,10 +983,14 @@ export function Reader() {
     setStableTermSelection(sentence, nextRange);
   };
 
-  const handleTermPointerUp = (sentence: SentenceItem, event: MouseEvent<HTMLSpanElement>) => {
+  const handleTermPointerUp = (sentence: SentenceItem, event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault();
     event.stopPropagation();
     isSelectingTermRef.current = false;
+    lastHoveredTokenRef.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
     setIsSelectingTerm(false);
 
     const range = selectedTermRangeRef.current ?? selectedTermRange;
@@ -916,8 +1027,14 @@ export function Reader() {
         translation: activeSentence.savedNote.translation,
         localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
+        analysisPurpose: activeSentence.savedNote.analysisPurpose,
+        outputDepth: activeSentence.savedNote.outputDepth,
+        analysisVersion: activeSentence.savedNote.analysisVersion,
         analysisDetailLevel: activeSentence.savedNote.analysisDetailLevel,
+        analysisMode: activeSentence.savedNote.analysisMode,
         analysisGeneratedAt: activeSentence.savedNote.analysisGeneratedAt,
+        analysisEditedAt: activeSentence.savedNote.analysisEditedAt,
+        analysisEditedManually: activeSentence.savedNote.analysisEditedManually,
         analysisModel: activeSentence.savedNote.analysisModel,
         analysisProvider: activeSentence.savedNote.analysisProvider,
         saved: Boolean(activeSentence.savedNote.analysis),
@@ -935,8 +1052,14 @@ export function Reader() {
         translation: note?.translation,
         localTranslationHint,
         analysis: note?.analysis,
+        analysisPurpose: note?.analysisPurpose,
+        outputDepth: note?.outputDepth,
+        analysisVersion: note?.analysisVersion,
         analysisDetailLevel: note?.analysisDetailLevel,
+        analysisMode: note?.analysisMode,
         analysisGeneratedAt: note?.analysisGeneratedAt,
+        analysisEditedAt: note?.analysisEditedAt,
+        analysisEditedManually: note?.analysisEditedManually,
         analysisModel: note?.analysisModel,
         analysisProvider: note?.analysisProvider,
         saved: Boolean(note?.analysis),
@@ -962,8 +1085,14 @@ export function Reader() {
         translation,
         localTranslationHint: note?.localTranslationHint,
         analysis: note?.analysis,
+        analysisPurpose: note?.analysisPurpose,
+        outputDepth: note?.outputDepth,
+        analysisVersion: note?.analysisVersion,
         analysisDetailLevel: note?.analysisDetailLevel,
+        analysisMode: note?.analysisMode,
         analysisGeneratedAt: note?.analysisGeneratedAt,
+        analysisEditedAt: note?.analysisEditedAt,
+        analysisEditedManually: note?.analysisEditedManually,
         analysisModel: note?.analysisModel,
         analysisProvider: note?.analysisProvider,
         saved: Boolean(note?.analysis),
@@ -980,19 +1109,19 @@ export function Reader() {
     }
   }, [activeSentence, isTranslating, readerSettings.translationMode, selectedDoc, upsertSentenceNote]);
 
-  const confirmCloseReadingCost = useCallback((level: CloseReadingDetailLevel, skipCostConfirm?: boolean) => {
-    if (skipCostConfirm || level === 'concise' || level === 'standard') {
+  const confirmCloseReadingCost = useCallback((depth: OutputDepth, skipCostConfirm?: boolean) => {
+    if (skipCostConfirm || depth === 'quick' || depth === 'standard') {
       return true;
     }
 
     const confirmations = storage.getCloseReadingConfirmations();
 
-    if (level === 'detailed') {
+    if (depth === 'deep') {
       if (confirmations.detailedConfirmed) {
         return true;
       }
 
-      const confirmed = window.confirm('详细模式会生成较长内容，可能消耗更多 token。是否继续？');
+      const confirmed = window.confirm('「深入」模式会生成较长内容，可能消耗更多 token。是否继续？');
 
       if (confirmed) {
         storage.saveCloseReadingConfirmations({ ...confirmations, detailedConfirmed: true });
@@ -1001,7 +1130,7 @@ export function Reader() {
       return confirmed;
     }
 
-    return window.confirm('Exam 模式会生成更长内容，并包含考试同义替换与定位，消耗更多 token。是否继续？');
+    return window.confirm('「完整」模式会生成更长内容，token 消耗更高。是否继续？');
   }, []);
 
   const handleCancelAnalyze = useCallback(() => {
@@ -1020,7 +1149,11 @@ export function Reader() {
         translation: activeSentence.savedNote.translation,
         localTranslationHint: activeSentence.savedNote.localTranslationHint,
         analysis: activeSentence.savedNote.analysis,
+        analysisPurpose: activeSentence.savedNote.analysisPurpose,
+        outputDepth: activeSentence.savedNote.outputDepth,
+        analysisVersion: activeSentence.savedNote.analysisVersion,
         analysisDetailLevel: activeSentence.savedNote.analysisDetailLevel,
+        analysisMode: activeSentence.savedNote.analysisMode,
         analysisGeneratedAt: activeSentence.savedNote.analysisGeneratedAt,
         analysisModel: activeSentence.savedNote.analysisModel,
         analysisProvider: activeSentence.savedNote.analysisProvider,
@@ -1037,9 +1170,9 @@ export function Reader() {
       }
     }
 
-    const detailLevel = readerSettings.closeReadingDetailLevel;
+    const { purpose, depth } = resolveReaderPurposeDepth(readerSettings);
 
-    if (!confirmCloseReadingCost(detailLevel, options.skipCostConfirm)) {
+    if (!confirmCloseReadingCost(depth, options.skipCostConfirm)) {
       return;
     }
 
@@ -1047,7 +1180,7 @@ export function Reader() {
     activeAnalyzeControllerRef.current = abortController;
     lastAnalyzeOptionsRef.current = {
       force: options.force,
-      skipCostConfirm: detailLevel !== 'exam',
+      skipCostConfirm: depth !== 'full',
       skipOverwriteConfirm: true,
     };
     setIsAnalyzing(true);
@@ -1065,10 +1198,11 @@ export function Reader() {
         nextSentence: activeSentenceContext.nextSentence,
         paragraphText: activeSentence.paragraphText,
         articleTitle: selectedDoc?.title,
-        detailLevel,
+        analysisPurpose: purpose,
+        outputDepth: depth,
         signal: abortController.signal,
       });
-      const analysisMetadata = createAnalysisMetadata(detailLevel);
+      const analysisMetadata = createAnalysisMetadata(readerSettings);
       const hadSentenceNote = Boolean(activeSentence.savedNote);
       const updatedNote = upsertSentenceNote({
         sentence: activeSentence,
@@ -1084,7 +1218,11 @@ export function Reader() {
         translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
         localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
         analysis,
+        analysisPurpose: updatedNote?.analysisPurpose ?? analysisMetadata.analysisPurpose,
+        outputDepth: updatedNote?.outputDepth ?? analysisMetadata.outputDepth,
+        analysisVersion: updatedNote?.analysisVersion ?? analysisMetadata.analysisVersion,
         analysisDetailLevel: updatedNote?.analysisDetailLevel ?? analysisMetadata.analysisDetailLevel,
+        analysisMode: updatedNote?.analysisMode ?? analysisMetadata.analysisMode,
         analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
         analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
         analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
@@ -1115,7 +1253,7 @@ export function Reader() {
       }
       setIsAnalyzing(false);
     }
-  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings.closeReadingDetailLevel, selectedDoc?.title, upsertSentenceNote]);
+  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings, selectedDoc?.title, upsertSentenceNote]);
 
   const handleRetryAnalyze = useCallback(() => {
     void handleAnalyze(lastAnalyzeOptionsRef.current ?? { skipCostConfirm: true, skipOverwriteConfirm: true });
@@ -1152,7 +1290,11 @@ export function Reader() {
       translation: panelState.translation,
       localTranslationHint: panelState.localTranslationHint,
       analysis: panelState.analysis,
+      analysisPurpose: panelState.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose,
+      outputDepth: panelState.outputDepth ?? resolveReaderPurposeDepth(readerSettings).depth,
+      analysisVersion: panelState.analysisVersion,
       analysisDetailLevel: panelState.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel,
+      analysisMode: panelState.analysisMode ?? readerSettings.closeReadingMode,
       analysisGeneratedAt: panelState.analysisGeneratedAt ?? new Date().toISOString(),
       analysisModel: panelState.analysisModel ?? storage.getAiSettings().model,
       analysisProvider: panelState.analysisProvider ?? storage.getAiSettings().provider,
@@ -1164,15 +1306,135 @@ export function Reader() {
       translation: note?.translation,
       localTranslationHint: note?.localTranslationHint,
       analysis: note?.analysis,
+      analysisPurpose: note?.analysisPurpose,
+      outputDepth: note?.outputDepth,
+      analysisVersion: note?.analysisVersion,
       analysisDetailLevel: note?.analysisDetailLevel,
+      analysisMode: note?.analysisMode,
       analysisGeneratedAt: note?.analysisGeneratedAt,
+      analysisEditedAt: note?.analysisEditedAt,
+      analysisEditedManually: note?.analysisEditedManually,
       analysisModel: note?.analysisModel,
       analysisProvider: note?.analysisProvider,
       saved: true,
     });
     setAutoSaveStatus(panelState.analysis ? 'updated' : 'created');
     showNotice(panelState.analysis ? '已更新句子库' : '已保存句子');
-  }, [activeSentence, panelState, readerSettings.closeReadingDetailLevel, upsertSentenceNote]);
+  }, [activeSentence, panelState, readerSettings, upsertSentenceNote]);
+
+  const handleSaveEditedAnalysis = useCallback((analysis: string) => {
+    if (!activeSentence) {
+      return;
+    }
+
+    const editedAt = new Date().toISOString();
+    const note = upsertSentenceNote({
+      sentence: activeSentence,
+      translation: panelState.type === 'sentence' ? panelState.translation : activeSentence.savedNote?.translation,
+      localTranslationHint: panelState.type === 'sentence' ? panelState.localTranslationHint : activeSentence.savedNote?.localTranslationHint,
+      analysis,
+      analysisPurpose: panelState.type === 'sentence'
+        ? panelState.analysisPurpose ?? activeSentence.savedNote?.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose
+        : activeSentence.savedNote?.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose,
+      outputDepth: panelState.type === 'sentence'
+        ? panelState.outputDepth ?? activeSentence.savedNote?.outputDepth ?? resolveReaderPurposeDepth(readerSettings).depth
+        : activeSentence.savedNote?.outputDepth ?? resolveReaderPurposeDepth(readerSettings).depth,
+      analysisVersion: panelState.type === 'sentence' ? panelState.analysisVersion : activeSentence.savedNote?.analysisVersion,
+      analysisDetailLevel: panelState.type === 'sentence'
+        ? panelState.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel
+        : activeSentence.savedNote?.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel,
+      analysisMode: panelState.type === 'sentence'
+        ? panelState.analysisMode ?? readerSettings.closeReadingMode
+        : activeSentence.savedNote?.analysisMode ?? readerSettings.closeReadingMode,
+      analysisGeneratedAt: panelState.type === 'sentence'
+        ? panelState.analysisGeneratedAt ?? activeSentence.savedNote?.analysisGeneratedAt ?? editedAt
+        : activeSentence.savedNote?.analysisGeneratedAt ?? editedAt,
+      analysisEditedAt: editedAt,
+      analysisEditedManually: true,
+      analysisModel: panelState.type === 'sentence' ? panelState.analysisModel : activeSentence.savedNote?.analysisModel,
+      analysisProvider: panelState.type === 'sentence' ? panelState.analysisProvider : activeSentence.savedNote?.analysisProvider,
+    });
+
+    setPanelState({
+      type: 'sentence',
+      text: activeSentence.text,
+      translation: note?.translation,
+      localTranslationHint: note?.localTranslationHint,
+      analysis: note?.analysis,
+      analysisPurpose: note?.analysisPurpose,
+      outputDepth: note?.outputDepth,
+      analysisVersion: note?.analysisVersion,
+      analysisDetailLevel: note?.analysisDetailLevel,
+      analysisMode: note?.analysisMode,
+      analysisGeneratedAt: note?.analysisGeneratedAt,
+      analysisEditedAt: note?.analysisEditedAt,
+      analysisEditedManually: note?.analysisEditedManually,
+      analysisModel: note?.analysisModel,
+      analysisProvider: note?.analysisProvider,
+      saved: true,
+    });
+    setAutoSaveStatus('updated');
+    showNotice('已保存修改');
+  }, [activeSentence, panelState, readerSettings, upsertSentenceNote]);
+
+  const handleClearCurrentAnalysis = useCallback(() => {
+    if (!activeSentence) {
+      return;
+    }
+
+    if (!window.confirm('确定清空当前句子的精读正文吗？翻译、笔记、生词与重点标记会保留。')) {
+      return;
+    }
+
+    const editedAt = new Date().toISOString();
+    const note = upsertSentenceNote({
+      sentence: activeSentence,
+      translation: panelState.type === 'sentence' ? panelState.translation : activeSentence.savedNote?.translation,
+      localTranslationHint: panelState.type === 'sentence' ? panelState.localTranslationHint : activeSentence.savedNote?.localTranslationHint,
+      analysis: '',
+      analysisPurpose: panelState.type === 'sentence'
+        ? panelState.analysisPurpose ?? activeSentence.savedNote?.analysisPurpose
+        : activeSentence.savedNote?.analysisPurpose,
+      outputDepth: panelState.type === 'sentence'
+        ? panelState.outputDepth ?? activeSentence.savedNote?.outputDepth
+        : activeSentence.savedNote?.outputDepth,
+      analysisVersion: panelState.type === 'sentence' ? panelState.analysisVersion : activeSentence.savedNote?.analysisVersion,
+      analysisDetailLevel: panelState.type === 'sentence'
+        ? panelState.analysisDetailLevel ?? activeSentence.savedNote?.analysisDetailLevel
+        : activeSentence.savedNote?.analysisDetailLevel,
+      analysisMode: panelState.type === 'sentence'
+        ? panelState.analysisMode ?? activeSentence.savedNote?.analysisMode
+        : activeSentence.savedNote?.analysisMode,
+      analysisGeneratedAt: panelState.type === 'sentence'
+        ? panelState.analysisGeneratedAt ?? activeSentence.savedNote?.analysisGeneratedAt
+        : activeSentence.savedNote?.analysisGeneratedAt,
+      analysisEditedAt: editedAt,
+      analysisEditedManually: true,
+      analysisModel: panelState.type === 'sentence' ? panelState.analysisModel : activeSentence.savedNote?.analysisModel,
+      analysisProvider: panelState.type === 'sentence' ? panelState.analysisProvider : activeSentence.savedNote?.analysisProvider,
+    });
+
+    setPanelState({
+      type: 'sentence',
+      text: activeSentence.text,
+      translation: note?.translation,
+      localTranslationHint: note?.localTranslationHint,
+      analysis: '',
+      analysisPurpose: note?.analysisPurpose,
+      outputDepth: note?.outputDepth,
+      analysisVersion: note?.analysisVersion,
+      analysisDetailLevel: note?.analysisDetailLevel,
+      analysisMode: note?.analysisMode,
+      analysisGeneratedAt: note?.analysisGeneratedAt,
+      analysisEditedAt: note?.analysisEditedAt,
+      analysisEditedManually: note?.analysisEditedManually,
+      analysisModel: note?.analysisModel,
+      analysisProvider: note?.analysisProvider,
+      saved: true,
+    });
+    setAutoSaveStatus('updated');
+    showNotice('已清空精读正文');
+  }, [activeSentence, panelState, upsertSentenceNote]);
 
   const handleAddTerm = useCallback((term?: string) => {
     if (!activeSentence || !selectedDoc) {
@@ -1239,9 +1501,8 @@ export function Reader() {
       range: selectedTermRange,
     }));
     setReaderNotes(storage.getReaderNotes());
-    clearTermSelection();
     showNotice('已标记为重点');
-  }, [activeSentence, clearTermSelection, selectedDoc, selectedTermRange, selectedTermText]);
+  }, [activeSentence, selectedDoc, selectedTermRange, selectedTermText]);
 
   const handleOpenNoteDraft = useCallback((existingNote?: ReaderNote) => {
     if (existingNote) {
@@ -1442,12 +1703,12 @@ export function Reader() {
     activeAnalyzeControllerRef.current?.abort();
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
-    clearTermSelection();
+    clearSelectedTerm('esc');
     setTermExplanation('');
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
-  }, [clearTermSelection]);
+  }, [clearSelectedTerm]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1622,6 +1883,110 @@ export function Reader() {
     isExplainingTerm,
   ]);
 
+  const computeTermUnionRect = useCallback((container: HTMLElement, range: TextRange) => {
+    const spans = container.querySelectorAll<HTMLElement>('[data-start][data-end]');
+    let minTop = Number.POSITIVE_INFINITY;
+    let minLeft = Number.POSITIVE_INFINITY;
+    let maxRight = 0;
+    let maxBottom = 0;
+    let found = false;
+
+    spans.forEach((node) => {
+      const start = Number.parseInt(node.dataset.start ?? '', 10);
+      const end = Number.parseInt(node.dataset.end ?? '', 10);
+      if (Number.isNaN(start) || Number.isNaN(end)) {
+        return;
+      }
+      if (start < range.end && end > range.start) {
+        const r = node.getBoundingClientRect();
+        found = true;
+        minTop = Math.min(minTop, r.top);
+        minLeft = Math.min(minLeft, r.left);
+        maxRight = Math.max(maxRight, r.right);
+        maxBottom = Math.max(maxBottom, r.bottom);
+      }
+    });
+
+    if (!found) {
+      return null;
+    }
+
+    return { top: minTop, left: minLeft, width: maxRight - minLeft, height: maxBottom - minTop };
+  }, []);
+
+  const [sentenceToolbarPos, setSentenceToolbarPos] = useState<{ top: number; left: number } | null>(null);
+  const [termToolbarPos, setTermToolbarPos] = useState<{ top: number; left: number } | null>(null);
+
+  const updateFloatingToolbarPositions = useCallback(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
+
+    if (!anchor || !activeSentence) {
+      setSentenceToolbarPos(null);
+      setTermToolbarPos(null);
+      return;
+    }
+
+    const pad = 8;
+    const toolMaxW = 380;
+    const estBarH = 72;
+    const clampLeft = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - toolMaxW - pad));
+
+    const sr = anchor.getBoundingClientRect();
+    let sTop = sr.bottom + 6;
+    if (sTop + estBarH > window.innerHeight - pad) {
+      sTop = Math.max(pad, sr.top - estBarH - 6);
+    }
+    const sLeft = clampLeft(sr.left);
+    setSentenceToolbarPos({ top: sTop, left: sLeft });
+
+    const sentenceBottom = sTop + estBarH;
+
+    if (selectedTermSentenceId === activeSentence.id && selectedTermRange && selectedTermText.trim()) {
+      const union = computeTermUnionRect(anchor, selectedTermRange);
+        if (union) {
+          const unionBottom = union.top + union.height;
+          const estH = 64;
+          let top = union.top - estH - 10;
+          if (top < pad) {
+            top = unionBottom + 8;
+          }
+          if (top + estH > sentenceBottom + 4 && top < sTop + 4) {
+            top = unionBottom + 8;
+          }
+        if (top + estH > window.innerHeight - pad) {
+          top = Math.max(pad, union.top - estH - 8);
+        }
+        if (top < pad) {
+          top = pad;
+        }
+        const tLeft = clampLeft(union.left + union.width / 2 - toolMaxW / 2);
+        setTermToolbarPos({ top, left: tLeft });
+        return;
+      }
+    }
+
+    setTermToolbarPos(null);
+  }, [activeSentence, computeTermUnionRect, selectedTermRange, selectedTermSentenceId, selectedTermText]);
+
+  useLayoutEffect(() => {
+    updateFloatingToolbarPositions();
+  }, [updateFloatingToolbarPositions]);
+
+  useEffect(() => {
+    const paper = readerPaperRef.current;
+    const handler = () => updateFloatingToolbarPositions();
+    paper?.addEventListener('scroll', handler, { passive: true });
+    window.addEventListener('resize', handler);
+    return () => {
+      paper?.removeEventListener('scroll', handler);
+      window.removeEventListener('resize', handler);
+    };
+  }, [updateFloatingToolbarPositions]);
+
   return (
     <div className="relative flex h-[calc(100vh-86px)] bg-stone-100 dark:bg-[#151718]">
       <div
@@ -1698,7 +2063,15 @@ export function Reader() {
         }}
       />
 
-      <div className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 px-8 py-10 dark:border-white/10">
+      <div
+        ref={readerPaperRef}
+        className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 px-8 py-10 dark:border-white/10"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget) {
+            clearSelectedTerm('reader-empty-area');
+          }
+        }}
+      >
         {selectedDoc ? (
           <div className="mx-auto max-w-3xl">
             <h1 className="mb-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
@@ -1727,21 +2100,33 @@ export function Reader() {
                       : noteDraft?.range && isActive
                         ? noteDraft.range
                         : null;
-                    const noteRanges = getReaderNoteRanges(sentence.text, sentenceReaderNotes);
-                    const sentenceTokens = tokenizeSentence(sentence.text);
+                    const noteRanges = isActive ? activeSentenceNoteRanges : [];
+                    const sentenceTokens = isActive ? activeSentenceTokens : [];
 
                     return (
                       <span
                         key={sentence.id}
+                        data-reader-sentence="true"
                         onMouseEnter={() => setHoveredSentenceId(sentence.id)}
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseDown={(event) => {
                           if (event.target === event.currentTarget) {
-                            clearTermSelection();
+                            clearSelectedTerm('reader-empty-area');
+                          }
+                        }}
+                        onPointerMove={(event) => {
+                          if (isActive) {
+                            handleTermPointerMove(sentence, event);
+                          }
+                        }}
+                        onPointerUp={(event) => {
+                          if (isActive) {
+                            handleTermPointerUp(sentence, event);
                           }
                         }}
                         onClick={(event) => handleSentenceClick(sentence, event)}
                         data-term-focus-index={isActive ? termSelectionFocusIndex ?? undefined : undefined}
+                        data-reader-active-sentence={isActive ? 'true' : undefined}
                         className={`reader-sentence ${
                           isActive
                             ? 'reader-sentence-active'
@@ -1754,7 +2139,7 @@ export function Reader() {
                                   : ''
                         }`}
                       >
-                        {sentenceTokens.map((token) => {
+                        {isActive ? sentenceTokens.map((token) => {
                           const tokenRange = { start: token.start, end: token.end };
                           const matchingNotes = noteRanges
                             .filter(({ range }) => rangesOverlap(tokenRange, range))
@@ -1779,14 +2164,14 @@ export function Reader() {
                               data-token-type={token.type}
                               data-reader-note-id={noteId}
                               className={tokenClassName}
-                              onMouseDown={(event) => {
+                              onPointerDown={(event) => {
                                 if (noteId) {
                                   event.preventDefault();
                                   event.stopPropagation();
                                   activateSentence(sentence);
                                   setSelectedReaderNoteId(noteId);
                                   setNoteDraft(null);
-                                  clearTermSelection();
+                                  clearSelectedTerm('other-sentence');
                                   return;
                                 }
 
@@ -1798,13 +2183,7 @@ export function Reader() {
                                 event.preventDefault();
                                 event.stopPropagation();
                                 activateSentence(sentence);
-                                clearTermSelection();
-                              }}
-                              onMouseEnter={() => handleTermPointerEnter(sentence, token)}
-                              onMouseUp={(event) => {
-                                if (token.type === 'word') {
-                                  handleTermPointerUp(sentence, event);
-                                }
+                                clearSelectedTerm('reader-empty-area');
                               }}
                               onDoubleClick={(event) => handleTermDoubleClick(sentence, token, event)}
                               onClick={(event) => {
@@ -1813,7 +2192,7 @@ export function Reader() {
                                   activateSentence(sentence);
                                   setSelectedReaderNoteId(noteId);
                                   setNoteDraft(null);
-                                  clearTermSelection();
+                                  clearSelectedTerm('other-sentence');
                                   return;
                                 }
 
@@ -1825,7 +2204,7 @@ export function Reader() {
                               {token.text}
                             </span>
                           );
-                        })}
+                        }) : sentence.text}
                         {hasAnalysis && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-slate-500 align-middle dark:bg-slate-300" />
                         )}
@@ -1835,25 +2214,7 @@ export function Reader() {
                         {!hasAnalysis && !hasTranslation && hasReaderNotes && (
                           <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400/70 align-middle dark:bg-amber-300/70" />
                         )}
-                        {isActive && (
-                          <>
-                            <br />
-                            <InlineSentenceToolbar
-                              actions={sentenceToolbarActions}
-                              onClose={handleCancelActiveSentence}
-                            />
-                            {termSelection?.sentenceId === sentence.id && selectedTermText.trim() && (
-                              <>
-                                <br />
-                                <InlineTermToolbar
-                                  term={selectedTermText}
-                                  actions={termToolbarActions}
-                                  onClose={clearTermSelection}
-                                />
-                              </>
-                            )}
-                          </>
-                        )}{' '}
+                        {' '}
                       </span>
                     );
                   })}
@@ -1890,6 +2251,7 @@ export function Reader() {
       />
 
       <div
+        data-interactive="true"
         className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
         style={{ width: layout.rightWidth }}
       >
@@ -1945,12 +2307,64 @@ export function Reader() {
               <div className="rounded-2xl border border-white/60 bg-white/45 p-2 dark:border-white/10 dark:bg-white/[0.035]">
                 <div className="grid grid-cols-1 gap-2">
                   <div className="rounded-xl bg-white/60 px-3 py-2 text-xs leading-5 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-slate-700 dark:text-slate-200">
-                        Close Reading Mode: {formatCloseReadingMode(readerSettings.closeReadingDetailLevel)}
-                      </span>
-                      <span>{closeReadingModeDescriptions[readerSettings.closeReadingDetailLevel]}</span>
-                    </div>
+                    <div className="font-medium text-slate-700 dark:text-slate-200">下次 AI 精读</div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                      Purpose 与 Depth 影响提示词；已保存的精读以卡片上 metadata 为准。
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {analysisPurposeUi.map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => {
+                          setReaderSettings((s) => {
+                            const merged: Settings = {
+                              ...s,
+                              analysisPurpose: value,
+                              ...syncLegacyFieldsFromPurposeDepth(value, s.outputDepth),
+                            };
+                            storage.saveReaderSettings(merged);
+                            return merged;
+                          });
+                        }}
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                          readerSettings.analysisPurpose === value
+                            ? 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100'
+                            : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 px-0.5">
+                    <label htmlFor="output-depth" className="shrink-0 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                      Depth
+                    </label>
+                    <select
+                      id="output-depth"
+                      value={readerSettings.outputDepth}
+                      onChange={(event) => {
+                        const depth = event.target.value as OutputDepth;
+                        setReaderSettings((s) => {
+                          const merged: Settings = {
+                            ...s,
+                            outputDepth: depth,
+                            ...syncLegacyFieldsFromPurposeDepth(s.analysisPurpose, depth),
+                          };
+                          storage.saveReaderSettings(merged);
+                          return merged;
+                        });
+                      }}
+                      className="form-control min-w-0 flex-1 py-1 text-xs"
+                    >
+                      {outputDepthUi.map((d) => (
+                        <option key={d.value} value={d.value}>
+                          {d.label} — {closeReadingModeDescriptions[d.value]}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <button
                     type="button"
@@ -1973,7 +2387,7 @@ export function Reader() {
                     <Sparkles className="mr-2 h-4 w-4 opacity-70" />
                     {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
                     <span className="ml-2 text-xs opacity-70">
-                      {readerSettings.closeReadingDetailLevel}
+                      {outputDepthUi.find((d) => d.value === readerSettings.outputDepth)?.label ?? readerSettings.outputDepth}
                     </span>
                   </button>
                   {isAnalyzing && (
@@ -2128,8 +2542,14 @@ export function Reader() {
               sentence={panelState.text}
               translation={panelState.translation ?? panelState.localTranslationHint}
               analysis={panelState.analysis}
+              analysisPurpose={panelState.analysisPurpose ?? readerSettings.analysisPurpose}
+              outputDepth={panelState.outputDepth ?? readerSettings.outputDepth}
+              analysisVersion={panelState.analysisVersion}
               detailLevel={panelState.analysisDetailLevel ?? readerSettings.closeReadingDetailLevel}
+              analysisMode={panelState.analysisMode ?? readerSettings.closeReadingMode}
               generatedAt={panelState.analysisGeneratedAt}
+              editedAt={panelState.analysisEditedAt}
+              editedManually={panelState.analysisEditedManually}
               model={panelState.analysisModel}
               provider={panelState.analysisProvider}
               autoSaved={panelState.saved}
@@ -2156,13 +2576,18 @@ export function Reader() {
                 );
                 showNotice('已复制分享内容');
               }}
+              onSaveAnalysisEdit={handleSaveEditedAnalysis}
+              onClearCurrentAnalysis={handleClearCurrentAnalysis}
             />
           )}
 
           {panelState.type === 'loading' && (
             <DeepReadAnalysisCard
               sentence={panelState.text}
+              analysisPurpose={readerSettings.analysisPurpose}
+              outputDepth={readerSettings.outputDepth}
               detailLevel={readerSettings.closeReadingDetailLevel}
+              analysisMode={readerSettings.closeReadingMode}
               isLoading
               onCancel={isAnalyzing ? handleCancelAnalyze : undefined}
             />
@@ -2171,7 +2596,10 @@ export function Reader() {
           {panelState.type === 'error' && (
             <DeepReadAnalysisCard
               sentence={panelState.text}
+              analysisPurpose={readerSettings.analysisPurpose}
+              outputDepth={readerSettings.outputDepth}
               detailLevel={readerSettings.closeReadingDetailLevel}
+              analysisMode={readerSettings.closeReadingMode}
               error={panelState.message}
               onRetry={panelState.action === 'analysis' ? handleRetryAnalyze : undefined}
             />
@@ -2222,6 +2650,45 @@ export function Reader() {
           )}
         </div>
       </div>
+
+      {sentenceToolbarPos && activeSentence
+        ? createPortal(
+            <div
+              className="reader-floating-toolbar-host reader-floating-toolbar-host--sentence"
+              style={{
+                position: 'fixed',
+                top: sentenceToolbarPos.top,
+                left: sentenceToolbarPos.left,
+                zIndex: 55,
+              }}
+            >
+              <p className="reader-floating-toolbar-kicker">句子</p>
+              <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
+            </div>,
+            document.body,
+          )
+        : null}
+      {termToolbarPos && activeSentence && selectedTermText.trim()
+        ? createPortal(
+            <div
+              className="reader-floating-toolbar-host reader-floating-toolbar-host--term"
+              style={{
+                position: 'fixed',
+                top: termToolbarPos.top,
+                left: termToolbarPos.left,
+                zIndex: 60,
+              }}
+            >
+              <p className="reader-floating-toolbar-kicker">划词</p>
+              <InlineTermToolbar
+                term={selectedTermText}
+                actions={termToolbarActions}
+                onClose={() => clearSelectedTerm('cancel-button')}
+              />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

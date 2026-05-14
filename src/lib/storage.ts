@@ -1,5 +1,11 @@
 import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, WordEntry } from '../types';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
+import {
+  analysisPurposeToLegacyMode,
+  legacyDetailLevelToOutputDepth,
+  legacyModeToAnalysisPurpose,
+  outputDepthToLegacyDetailLevel,
+} from './readingModeCompat';
 
 const STORAGE_KEYS = {
   articles: 'deepread.articles',
@@ -23,13 +29,16 @@ const DEFAULT_READER_SETTINGS: Settings = {
   lineHeight: 'comfortable',
   theme: 'auto',
   translationMode: 'ai',
+  analysisPurpose: 'comprehension',
+  outputDepth: 'deep',
   closeReadingDetailLevel: 'detailed',
+  closeReadingMode: 'close_reading',
   wordsPerPage: 20,
 };
 
 const DEFAULT_READER_LAYOUT: ReaderLayoutSettings = {
   leftWidth: 256,
-  rightWidth: 320,
+  rightWidth: 420,
 };
 
 export const DEFAULT_AI_SETTINGS: Record<AiProvider, AiSettings> = {
@@ -156,7 +165,32 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
       note.analysisDetailLevel === 'exam'
         ? note.analysisDetailLevel
         : undefined,
+    analysisMode:
+      note.analysisMode === 'close_reading' ||
+      note.analysisMode === 'deep_sentence' ||
+      note.analysisMode === 'ielts_reading' ||
+      note.analysisMode === 'writing_transfer'
+        ? note.analysisMode
+        : undefined,
+    analysisPurpose:
+      note.analysisPurpose === 'comprehension' ||
+      note.analysisPurpose === 'grammar' ||
+      note.analysisPurpose === 'ielts_reading' ||
+      note.analysisPurpose === 'writing_transfer' ||
+      note.analysisPurpose === 'custom_note'
+        ? note.analysisPurpose
+        : undefined,
+    outputDepth:
+      note.outputDepth === 'quick' ||
+      note.outputDepth === 'standard' ||
+      note.outputDepth === 'deep' ||
+      note.outputDepth === 'full'
+        ? note.outputDepth
+        : undefined,
+    analysisVersion: typeof note.analysisVersion === 'string' ? note.analysisVersion : undefined,
     analysisGeneratedAt: note.analysisGeneratedAt,
+    analysisEditedAt: note.analysisEditedAt,
+    analysisEditedManually: note.analysisEditedManually === true,
     analysisModel: note.analysisModel,
     analysisProvider: note.analysisProvider,
     sourceArticleId: note.sourceArticleId ?? '',
@@ -200,16 +234,47 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
   const closeReadingDetailLevel =
     settings?.closeReadingDetailLevel === 'concise' ||
     settings?.closeReadingDetailLevel === 'standard' ||
+    settings?.closeReadingDetailLevel === 'detailed' ||
     settings?.closeReadingDetailLevel === 'exam'
       ? settings.closeReadingDetailLevel
       : DEFAULT_READER_SETTINGS.closeReadingDetailLevel;
+  const closeReadingMode =
+    settings?.closeReadingMode === 'deep_sentence' ||
+    settings?.closeReadingMode === 'ielts_reading' ||
+    settings?.closeReadingMode === 'writing_transfer' ||
+    settings?.closeReadingMode === 'close_reading'
+      ? settings.closeReadingMode
+      : DEFAULT_READER_SETTINGS.closeReadingMode;
+
+  const analysisPurpose =
+    settings?.analysisPurpose === 'comprehension' ||
+    settings?.analysisPurpose === 'grammar' ||
+    settings?.analysisPurpose === 'ielts_reading' ||
+    settings?.analysisPurpose === 'writing_transfer' ||
+    settings?.analysisPurpose === 'custom_note'
+      ? settings.analysisPurpose
+      : legacyModeToAnalysisPurpose(closeReadingMode);
+
+  const outputDepth =
+    settings?.outputDepth === 'quick' ||
+    settings?.outputDepth === 'standard' ||
+    settings?.outputDepth === 'deep' ||
+    settings?.outputDepth === 'full'
+      ? settings.outputDepth
+      : legacyDetailLevelToOutputDepth(closeReadingDetailLevel);
+
+  const syncedLegacyMode = analysisPurposeToLegacyMode(analysisPurpose);
+  const syncedLegacyDetail = outputDepthToLegacyDetailLevel(outputDepth);
 
   return {
     fontSize,
     lineHeight,
     theme,
     translationMode,
-    closeReadingDetailLevel,
+    analysisPurpose,
+    outputDepth,
+    closeReadingMode: syncedLegacyMode,
+    closeReadingDetailLevel: syncedLegacyDetail,
     wordsPerPage: typeof settings?.wordsPerPage === 'number' ? settings.wordsPerPage : DEFAULT_READER_SETTINGS.wordsPerPage,
   };
 }
@@ -217,7 +282,7 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
 function normalizeReaderLayout(layout: Partial<ReaderLayoutSettings> | null): ReaderLayoutSettings {
   return {
     leftWidth: typeof layout?.leftWidth === 'number' ? Math.min(Math.max(layout.leftWidth, 200), 420) : DEFAULT_READER_LAYOUT.leftWidth,
-    rightWidth: typeof layout?.rightWidth === 'number' ? Math.min(Math.max(layout.rightWidth, 280), 520) : DEFAULT_READER_LAYOUT.rightWidth,
+    rightWidth: typeof layout?.rightWidth === 'number' ? Math.min(Math.max(layout.rightWidth, 340), 680) : DEFAULT_READER_LAYOUT.rightWidth,
   };
 }
 

@@ -9,20 +9,29 @@ import {
   Copy,
   FileText,
   GitBranch,
-  Highlighter,
   Languages,
   Layers3,
   Lightbulb,
   Loader2,
-  MessageSquareText,
   RefreshCw,
   Share2,
   Sparkles,
   Target,
   X,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
-import type { CloseReadingDetailLevel, SentenceAnalysis } from '../types';
+import type { AnalysisPurpose, CloseReadingDetailLevel, CloseReadingMode, OutputDepth, SentenceAnalysis } from '../types';
+import { groupAnalysisViewSections } from '../lib/analysisHierarchy';
+import type { AnalysisModuleGroupId } from '../lib/analysisHierarchy';
+import {
+  beautifySubheadingsInContent,
+  formatAnalysisMarkdown,
+  reorderAnalysisMarkdownByPurpose,
+  splitMarkdownSectionsInDocumentOrder,
+} from '../lib/analysisFormatter';
+import { legacyDetailLevelToOutputDepth, legacyModeToAnalysisPurpose } from '../lib/readingModeCompat';
+import { APP_VERSION } from '../lib/version';
 
 type AnalysisSection = {
   key: string;
@@ -41,7 +50,13 @@ interface DeepReadAnalysisCardProps {
   translation?: string;
   analysis?: string;
   detailLevel?: CloseReadingDetailLevel;
+  analysisMode?: CloseReadingMode;
+  analysisPurpose?: AnalysisPurpose;
+  outputDepth?: OutputDepth;
+  analysisVersion?: string;
   generatedAt?: string;
+  editedAt?: string;
+  editedManually?: boolean;
   model?: string;
   provider?: string;
   isLoading?: boolean;
@@ -57,96 +72,78 @@ interface DeepReadAnalysisCardProps {
   onRegenerate?: () => void;
   onCancel?: () => void;
   onRetry?: () => void;
+  onSaveAnalysisEdit?: (analysis: string) => void;
+  onClearCurrentAnalysis?: () => void;
   children?: ReactNode;
   className?: string;
   defaultExpanded?: boolean;
 }
 
-const sectionIcons = [
-  Languages,
-  GitBranch,
-  Layers3,
-  FileText,
-  Share2,
-  Highlighter,
-  MessageSquareText,
-  Lightbulb,
-  Clipboard,
-  Target,
-];
+const moduleIcons: Partial<Record<AnalysisModuleGroupId, LucideIcon>> = {
+  original: Languages,
+  core: Lightbulb,
+  structure: GitBranch,
+  exam: Target,
+  transfer: Clipboard,
+  practice: Sparkles,
+  other: Layers3,
+};
 
-function parseHeadingTitle(rawTitle: string, fallbackIndex: number) {
-  const match = rawTitle.trim().match(/^(\d+)[.)、\s-]*(.+)$/);
-
-  return {
-    index: match ? Number(match[1]) : fallbackIndex,
-    title: (match ? match[2] : rawTitle).trim(),
-  };
+function parseBulletLearningItems(content: string): string[] | null {
+  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^[-*]\s+\S/.test(l)).map((l) => l.replace(/^[-*]\s+/, '').trim());
+  if (bullets.length < 3) {
+    return null;
+  }
+  if (bullets.some((b) => b.length > 220)) {
+    return null;
+  }
+  const nonBullet = lines.filter((l) => !/^[-*]\s+/.test(l));
+  if (nonBullet.length > 2) {
+    return null;
+  }
+  return bullets;
 }
 
-function splitMarkdownSections(markdown?: string): AnalysisSection[] {
-  if (!markdown?.trim()) {
-    return [];
-  }
+const analysisModeLabels: Record<CloseReadingMode, string> = {
+  close_reading: '精读理解',
+  deep_sentence: '长难句拆解',
+  ielts_reading: '雅思阅读',
+  writing_transfer: '写作迁移',
+};
 
-  const lines = markdown.split(/\r?\n/);
-  const sections: AnalysisSection[] = [];
-  let currentTitle = 'AI 精读';
-  let currentLines: string[] = [];
-  let sectionCounter = 1;
-  let hasHeading = false;
+const analysisPurposeLabels: Record<AnalysisPurpose, string> = {
+  comprehension: '精读理解',
+  grammar: '长难句语法',
+  ielts_reading: '雅思阅读',
+  writing_transfer: '写作迁移',
+  custom_note: '自定义讲义',
+};
 
-  const pushSection = () => {
-    const content = currentLines.join('\n').trim();
+const outputDepthLabels: Record<OutputDepth, string> = {
+  quick: '快速',
+  standard: '标准',
+  deep: '深入',
+  full: '完整',
+};
 
-    if (!content) {
-      return;
-    }
-
-    const parsed = parseHeadingTitle(hasHeading ? currentTitle : 'AI 精读', sectionCounter);
-    sections.push({
-      key: `${sections.length}-${parsed.title}-${content.slice(0, 24)}`,
-      index: parsed.index,
-      title: parsed.title,
-      content,
-    });
-    sectionCounter = Math.max(sectionCounter + 1, parsed.index + 1);
-  };
-
-  for (const line of lines) {
-    const headingMatch = line.match(/^##\s+(.+)$/);
-
-    if (!headingMatch) {
-      currentLines.push(line);
-      continue;
-    }
-
-    const nextTitle = headingMatch[1].trim();
-
-    if (/^(close reading|精读卡片|ai 精读)$/i.test(nextTitle)) {
-      continue;
-    }
-
-    pushSection();
-    currentTitle = nextTitle;
-    currentLines = [];
-    hasHeading = true;
-  }
-
-  pushSection();
-
-  return sections.length > 0
-    ? sections
-    : [{
-        key: `0-ai-${markdown.slice(0, 24)}`,
-        index: 1,
-        title: 'AI 精读',
-        content: markdown,
-      }];
+function toViewSections(markdown?: string): AnalysisSection[] {
+  return splitMarkdownSectionsInDocumentOrder(markdown).map((s, i) => ({
+    key: s.key,
+    index: i + 1,
+    title: s.title,
+    content: s.content,
+  }));
 }
 
-function formatDetailLevel(level?: CloseReadingDetailLevel) {
-  return level ? level.charAt(0).toUpperCase() + level.slice(1) : 'Standard';
+function formatOutputDepthLabel(depth?: OutputDepth, legacy?: CloseReadingDetailLevel) {
+  if (depth) {
+    return outputDepthLabels[depth];
+  }
+  if (legacy) {
+    return outputDepthLabels[legacyDetailLevelToOutputDepth(legacy)];
+  }
+  return '标准';
 }
 
 function buildCopyText(sentence: string, translation?: string, analysis?: string) {
@@ -202,13 +199,120 @@ function buildStructuredAnalysis(data?: SentenceAnalysis) {
   return sections.length > 0 ? sections.join('\n\n') : data.analysis;
 }
 
+type StructurePart = {
+  label: string;
+  content: string;
+  kind:
+    | 'subject'
+    | 'verb'
+    | 'object'
+    | 'complement'
+    | 'modifier'
+    | 'clause'
+    | 'adverbial'
+    | 'attributive'
+    | 'other';
+};
+
+function parseStructureParts(content: string): StructurePart[] {
+  const labelPattern =
+    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+
+  return content
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .map((line) => line.match(labelPattern))
+    .filter((match): match is RegExpMatchArray => Boolean(match))
+    .map((match) => {
+      const label = match[1];
+      const lowerLabel = label.toLowerCase();
+      const kind =
+        label === '主谓宾'
+          ? 'other'
+          : label === '主语' || lowerLabel === 'subject'
+          ? 'subject'
+          : label === '谓语' || lowerLabel === 'verb'
+            ? 'verb'
+            : label === '宾语' || lowerLabel === 'object'
+              ? 'object'
+              : label === '表语' || label === '宾补' || label === '补足语' || lowerLabel === 'complement'
+                ? 'complement'
+                : label === '定语' || lowerLabel === 'attributive'
+                  ? 'attributive'
+                  : label === '状语' || lowerLabel === 'adverbial'
+                    ? 'adverbial'
+                    : label === '同位语' || label === '非谓语' || lowerLabel === 'modifier'
+                      ? 'modifier'
+                      : label === '从句' || lowerLabel === 'clause'
+                        ? 'clause'
+                        : 'other';
+
+      return { label, content: match[2], kind };
+    });
+}
+
+function isStructureSection(title: string) {
+  return /句子主干|主谓宾|句子结构|语法结构|语法结构剖析|长难句分层|细节拆解|修饰成分|从句|非谓语|定语|状语|同位语|补足语|表语|宾语|谓语|主语/i.test(
+    title,
+  );
+}
+
+function isSynonymSection(title: string) {
+  return /同义替换/i.test(title);
+}
+
+function isWritingStyleSection(title: string) {
+  return /写作可迁移表达|句式模板|雅思写作仿写示范/.test(title);
+}
+
+function isPracticeSection(title: string) {
+  return /轮到你仿写|仿写练习|输出任务|练习[:：]|仿写[:：]/.test(title);
+}
+
+type SynonymRow = { original?: string; replacement?: string; meaningCn?: string };
+
+function parseSynonymRows(content: string): SynonymRow[] | null {
+  const rows: SynonymRow[] = [];
+  let cur: SynonymRow = {};
+
+  for (const line of content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+    const o = line.match(/^原文表达[:：]\s*(.+)$/i);
+    const r = line.match(/^可能替换[:：]\s*(.+)$/i);
+    const m = line.match(/^中文含义[:：]\s*(.+)$/i);
+    if (o) {
+      if (cur.original || cur.replacement || cur.meaningCn) {
+        rows.push({ ...cur });
+      }
+      cur = { original: o[1].trim() };
+    } else if (r) {
+      cur.replacement = r[1].trim();
+    } else if (m) {
+      cur.meaningCn = m[1].trim();
+      rows.push({ ...cur });
+      cur = {};
+    }
+  }
+  if (cur.original || cur.replacement || cur.meaningCn) {
+    rows.push(cur);
+  }
+
+  const complete = rows.filter((row) => row.original && row.replacement && row.meaningCn);
+  return complete.length > 0 ? complete : null;
+}
+
 export function DeepReadAnalysisCard({
   data,
   sentence,
   translation,
   analysis,
   detailLevel,
+  analysisMode,
+  analysisPurpose: propPurpose,
+  outputDepth: propDepth,
+  analysisVersion: propVersion,
   generatedAt,
+  editedAt,
+  editedManually,
   model,
   provider,
   isLoading = false,
@@ -224,6 +328,8 @@ export function DeepReadAnalysisCard({
   onRegenerate,
   onCancel,
   onRetry,
+  onSaveAnalysisEdit,
+  onClearCurrentAnalysis,
   children,
   className = '',
 }: DeepReadAnalysisCardProps) {
@@ -231,7 +337,14 @@ export function DeepReadAnalysisCard({
   const cardTranslation = translation ?? data?.translation;
   const cardAnalysis = analysis ?? buildStructuredAnalysis(data);
   const cardDetailLevel = detailLevel ?? data?.analysisDetailLevel;
+  const cardAnalysisMode = analysisMode ?? data?.analysisMode ?? 'close_reading';
+  const cardPurpose = propPurpose ?? data?.analysisPurpose ?? legacyModeToAnalysisPurpose(cardAnalysisMode);
+  const cardDepth = propDepth ?? data?.outputDepth ?? legacyDetailLevelToOutputDepth(cardDetailLevel);
+  const cardAnalysisVersion =
+    propVersion ?? (typeof data?.analysisVersion === 'string' ? data.analysisVersion : undefined);
   const cardGeneratedAt = generatedAt ?? data?.analysisGeneratedAt;
+  const cardEditedAt = editedAt ?? data?.analysisEditedAt;
+  const cardEditedManually = editedManually ?? data?.analysisEditedManually;
   const cardModel = model ?? data?.analysisModel;
   const cardProvider = provider ?? data?.analysisProvider;
   const isSaved = Boolean(autoSaved ?? data?.saved);
@@ -239,7 +352,11 @@ export function DeepReadAnalysisCard({
   const hasAnalysis = Boolean(cardAnalysis?.trim());
   const loadingText = isLoading ? '正在生成详细精读，可能需要更长时间' : '';
   const errorText = error ?? data?.generationError ?? null;
-  const baseSections = useMemo(() => splitMarkdownSections(cardAnalysis), [cardAnalysis]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftAnalysis, setDraftAnalysis] = useState(cardAnalysis ?? '');
+  const [editorHint, setEditorHint] = useState('');
+  const [localSaveStatus, setLocalSaveStatus] = useState('');
+  const baseSections = useMemo(() => toViewSections(cardAnalysis), [cardAnalysis]);
   const sections = useMemo(() => {
     const nextSections = [...baseSections];
 
@@ -258,7 +375,11 @@ export function DeepReadAnalysisCard({
       key: `${index}-${section.key}`,
     }));
   }, [baseSections, cardTranslation]);
-  const sectionKeys = useMemo(() => sections.map((section) => section.key), [sections]);
+  const analysisModules = useMemo(() => groupAnalysisViewSections(sections), [sections]);
+  const moduleKeys = useMemo(
+    () => analysisModules.map((mod) => `${mod.id}::${mod.firstIndex}`),
+    [analysisModules],
+  );
   const sectionStateKey = `${cardTranslation ?? ''}\n${cardAnalysis ?? ''}`;
   const [collapsedState, setCollapsedState] = useState<{ stateKey: string; keys: Set<string> }>({
     stateKey: sectionStateKey,
@@ -266,7 +387,7 @@ export function DeepReadAnalysisCard({
   });
   const collapsedKeys = collapsedState.stateKey === sectionStateKey ? collapsedState.keys : new Set<string>();
 
-  const allCollapsed = sectionKeys.length > 0 && sectionKeys.every((key) => collapsedKeys.has(key));
+  const allCollapsed = moduleKeys.length > 0 && moduleKeys.every((key) => collapsedKeys.has(key));
 
   const handleCardClick = () => {
     if (!data || !onSelect) {
@@ -322,24 +443,77 @@ export function DeepReadAnalysisCard({
   };
 
   const expandAll = () => setCollapsedState({ stateKey: sectionStateKey, keys: new Set() });
-  const collapseAll = () => setCollapsedState({ stateKey: sectionStateKey, keys: new Set(sectionKeys) });
+  const collapseAll = () => setCollapsedState({ stateKey: sectionStateKey, keys: new Set(moduleKeys) });
+
+  const startEditing = () => {
+    setDraftAnalysis(cardAnalysis ?? '');
+    setLocalSaveStatus('');
+    setEditorHint('');
+    setIsEditing(true);
+  };
+
+  const pasteAnalysis = async () => {
+    const text = await navigator.clipboard?.readText();
+    if (text) {
+      setDraftAnalysis(text);
+    }
+  };
+
+  const handleFormatDraft = () => {
+    setEditorHint('');
+    setDraftAnalysis(formatAnalysisMarkdown(draftAnalysis));
+  };
+
+  const applyRecommendedOrder = () => {
+    if (cardPurpose === 'custom_note') {
+      setEditorHint('自定义讲义不提供推荐重排。');
+      return;
+    }
+    const src = isEditing ? draftAnalysis : (cardAnalysis ?? '');
+    const next = reorderAnalysisMarkdownByPurpose(src, cardPurpose);
+    if (isEditing) {
+      setDraftAnalysis(next);
+      setEditorHint('已按当前分析目的重排（保存后写入句子库）。');
+      return;
+    }
+    onSaveAnalysisEdit?.(next);
+    setLocalSaveStatus('已按推荐顺序保存');
+    window.setTimeout(() => setLocalSaveStatus(''), 2800);
+  };
+
+  const clearEditor = () => {
+    setDraftAnalysis('');
+    setEditorHint('已清空编辑区；可尝试 Ctrl+Z 撤销。');
+  };
+
+  const saveEditedAnalysis = () => {
+    const nextAnalysis = draftAnalysis.trim();
+    if (!nextAnalysis) {
+      return;
+    }
+    onSaveAnalysisEdit?.(nextAnalysis);
+    setLocalSaveStatus('已保存修改');
+    setIsEditing(false);
+  };
 
   return (
     <section
+      data-interactive="true"
       onClick={handleCardClick}
-      className={`rounded-[20px] border border-white/70 bg-white/82 p-4 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/62 dark:shadow-black/20 ${onSelect ? 'cursor-pointer' : ''} ${className}`}
+      className={`rounded-[20px] border border-white/70 bg-white/80 p-4 shadow-[0_16px_42px_rgba(15,23,42,0.07)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/60 dark:shadow-black/20 ${onSelect ? 'cursor-pointer' : ''} ${className}`}
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
-            AI 精读（句子）
-          </p>
-          <h3 className="mt-1 text-base font-semibold leading-6 text-slate-950 dark:text-slate-50">
-            Close Reading
-          </h3>
+      <div className="mb-3 flex flex-col gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+            <h3 className="whitespace-nowrap text-base font-semibold leading-6 text-slate-950 dark:text-slate-50">
+              Close Reading
+            </h3>
+            <span className="status-chip shrink-0 px-2 py-0.5">Sentence Analysis</span>
+            {localSaveStatus ? <span className="ml-2 text-emerald-600 dark:text-emerald-300">{localSaveStatus}</span> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2">
-          <span className="status-chip">模式：{formatDetailLevel(cardDetailLevel)}</span>
+        <div className="flex flex-wrap gap-2">
+          <span className="status-chip">Purpose：{analysisPurposeLabels[cardPurpose]}</span>
+          <span className="status-chip">Depth：{formatOutputDepthLabel(cardDepth, cardDetailLevel)}</span>
+          <span className="status-chip opacity-90">兼容：{analysisModeLabels[cardAnalysisMode]}</span>
           {(cardProvider || cardModel) && (
             <span className="status-chip max-w-[180px] truncate">
               {[cardProvider, cardModel].filter(Boolean).join(' / ')}
@@ -348,13 +522,46 @@ export function DeepReadAnalysisCard({
         </div>
       </div>
 
-      <div className="mb-4 rounded-2xl border border-slate-200/60 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-        <p className="text-sm font-medium leading-6 text-slate-800 dark:text-slate-100">
+      <div className="mb-3 rounded-xl border border-slate-200/60 bg-slate-50/60 px-3 py-2 dark:border-white/10 dark:bg-white/[0.035]">
+        <p className="line-clamp-3 text-sm font-medium leading-6 text-slate-800 dark:text-slate-100">
           {cardSentence || '请选择一个句子进行精读分析。'}
         </p>
       </div>
 
-      {isLoading && (
+      {isEditing && (
+        <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <textarea
+            value={draftAnalysis}
+            onChange={(event) => setDraftAnalysis(event.target.value)}
+            rows={14}
+            className="form-control min-h-[320px] resize-y font-mono text-sm leading-6"
+            placeholder="粘贴或编辑 AI 精读 Markdown..."
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={pasteAnalysis} className="btn-secondary px-3 py-1.5 text-xs">
+              粘贴精读
+            </button>
+            <button type="button" onClick={handleFormatDraft} className="btn-accent px-3 py-1.5 text-xs">
+              一键排版
+            </button>
+            <button type="button" onClick={applyRecommendedOrder} className="btn-secondary px-3 py-1.5 text-xs">
+              按当前模式整理顺序
+            </button>
+            <button type="button" onClick={clearEditor} className="btn-secondary px-3 py-1.5 text-xs">
+              清空编辑器
+            </button>
+            <button type="button" onClick={saveEditedAnalysis} className="btn-success px-3 py-1.5 text-xs">
+              保存修改
+            </button>
+            <button type="button" onClick={() => setIsEditing(false)} className="btn-secondary px-3 py-1.5 text-xs">
+              取消编辑
+            </button>
+          </div>
+          {editorHint ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{editorHint}</p> : null}
+        </div>
+      )}
+
+      {!isEditing && isLoading && (
         <div className="rounded-2xl border border-sky-200/70 bg-sky-50/70 p-4 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/24 dark:text-sky-200">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -369,7 +576,7 @@ export function DeepReadAnalysisCard({
         </div>
       )}
 
-      {!isLoading && errorText && (
+      {!isEditing && !isLoading && errorText && (
         <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-4 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/24 dark:text-rose-200">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -387,42 +594,86 @@ export function DeepReadAnalysisCard({
         </div>
       )}
 
-      {!isLoading && !errorText && !hasAnalysis && !cardTranslation && (
+      {!isEditing && !isLoading && !errorText && !hasAnalysis && !cardTranslation && (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-white/15 dark:bg-white/[0.035]">
           <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
             暂无精读内容。点击“AI 精读”后，这里会按 section 展示分析卡片。
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
             <li>确认选中的是完整句子。</li>
-            <li>需要更完整解释时切换 detailed / exam。</li>
+            <li>需要更长输出时把 Depth 调到「深入」或「完整」。</li>
             <li>生成中可随时取消。</li>
           </ul>
         </div>
       )}
 
-      {!isLoading && !errorText && sections.length > 0 && (
-        <div className="rounded-[18px] border border-slate-200/60 bg-white/68 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10 dark:bg-white/[0.035]">
-          <div className="mb-2 flex items-center justify-end gap-2 px-1">
-            <button type="button" onClick={expandAll} className="btn-secondary px-3 py-1 text-xs">
-              全部展开
-            </button>
-            <button type="button" onClick={collapseAll} className="btn-secondary px-3 py-1 text-xs">
-              全部收起
-            </button>
+      {!isEditing && !isLoading && !errorText && sections.length > 0 && (
+        <div className="rounded-[18px] border border-slate-200/50 bg-white/60 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap gap-2">
+              {onSaveAnalysisEdit && hasAnalysis && !isLoading ? (
+                <button type="button" onClick={applyRecommendedOrder} className="btn-secondary px-3 py-1 text-xs">
+                  按当前模式整理顺序
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={expandAll} className="btn-secondary px-3 py-1 text-xs">
+                全部展开
+              </button>
+              <button type="button" onClick={collapseAll} className="btn-secondary px-3 py-1 text-xs">
+                全部收起
+              </button>
+            </div>
           </div>
           <div className="space-y-2.5">
-            {sections.map((section, index) => {
-              const isCollapsed = collapsedKeys.has(section.key);
-              const SectionIcon = sectionIcons[index] ?? Sparkles;
+            {analysisModules.map((mod) => {
+              const moduleKey = `${mod.id}::${mod.firstIndex}`;
+              const isCollapsed = collapsedKeys.has(moduleKey);
+              const ModuleIcon = moduleIcons[mod.id] ?? Layers3;
+              const subsectionCount = mod.subsections.length;
 
               return (
-                <AnalysisSectionCard
-                  key={section.key}
-                  section={section}
-                  icon={<SectionIcon className="h-4 w-4" />}
-                  isCollapsed={isCollapsed}
-                  onToggle={() => toggleSection(section.key)}
-                />
+                <section
+                  key={moduleKey}
+                  className="rounded-2xl border border-slate-200/55 bg-slate-50/45 p-1.5 dark:border-white/10 dark:bg-white/[0.04]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(moduleKey)}
+                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-white/70 dark:hover:bg-white/[0.06]"
+                  >
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 text-slate-600 shadow-sm shadow-slate-200/50 dark:bg-white/[0.08] dark:text-slate-200 dark:shadow-none">
+                      <ModuleIcon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-50">{mod.label}</span>
+                      <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {subsectionCount} 个小节 · 保序展示
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform dark:text-slate-500 ${isCollapsed ? '-rotate-90' : ''}`}
+                    />
+                  </button>
+                  {!isCollapsed && (
+                    <div className="space-y-2.5 px-1.5 pb-2 pt-0.5">
+                      {mod.subsections.map((section) => (
+                        <div
+                          key={section.key}
+                          className="rounded-xl border border-slate-200/40 bg-white/65 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/20"
+                        >
+                          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                            {section.title}
+                          </p>
+                          <div className="mt-2 overflow-x-auto text-sm leading-7">
+                            <SectionContent section={section} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
               );
             })}
           </div>
@@ -435,8 +686,14 @@ export function DeepReadAnalysisCard({
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void handleCopy()} className="btn-secondary px-3 py-1.5 text-xs">
             <Copy className="mr-1.5 h-3.5 w-3.5" />
-            复制
+            复制完整精读
           </button>
+          {onSaveAnalysisEdit && (
+            <button type="button" onClick={startEditing} className="btn-secondary px-3 py-1.5 text-xs">
+              <FileText className="mr-1.5 h-3.5 w-3.5" />
+              编辑精读
+            </button>
+          )}
           <button
             type="button"
             onClick={onSave}
@@ -456,10 +713,19 @@ export function DeepReadAnalysisCard({
               重新生成
             </button>
           )}
+          {onClearCurrentAnalysis && hasAnalysis && !isLoading ? (
+            <button type="button" onClick={onClearCurrentAnalysis} className="btn-danger px-3 py-1.5 text-xs">
+              清空当前精读
+            </button>
+          ) : null}
         </div>
         <div className="flex flex-wrap justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
           {cardGeneratedAt && <span>Generated: {new Date(cardGeneratedAt).toLocaleString('zh-CN')}</span>}
-          {cardDetailLevel && <span>Mode: {cardDetailLevel}</span>}
+          {cardEditedAt && <span>Edited: {new Date(cardEditedAt).toLocaleString('zh-CN')}</span>}
+          {cardEditedManually && <span>Manual edit</span>}
+          {cardPurpose ? <span>Purpose: {analysisPurposeLabels[cardPurpose]}</span> : null}
+          {cardDepth ? <span>Depth: {formatOutputDepthLabel(cardDepth, cardDetailLevel)}</span> : null}
+          <span>Version: {cardAnalysisVersion ?? APP_VERSION}</span>
           {(cardProvider || cardModel) && <span>Model: {[cardProvider, cardModel].filter(Boolean).join(' / ')}</span>}
           {allCollapsed && <span>Sections collapsed</span>}
         </div>
@@ -468,42 +734,118 @@ export function DeepReadAnalysisCard({
   );
 }
 
-function AnalysisSectionCard({
-  section,
-  icon,
-  isCollapsed,
-  onToggle,
-}: {
-  section: AnalysisSection;
-  icon: ReactNode;
-  isCollapsed: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <section className="rounded-2xl border border-slate-200/65 bg-slate-50/64 p-2 dark:border-white/10 dark:bg-white/[0.04]">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/70 dark:hover:bg-white/[0.055]"
-      >
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-700 dark:bg-sky-950/55 dark:text-sky-200">
-          {section.index}
-        </span>
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/75 text-slate-500 shadow-sm shadow-slate-200/40 dark:bg-white/[0.06] dark:text-slate-300 dark:shadow-none">
-          {icon}
-        </span>
-        <span className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-slate-50">
-          {section.title}
-        </span>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform dark:text-slate-500 ${isCollapsed ? '-rotate-90' : ''}`}
-        />
-      </button>
-      {!isCollapsed && (
-        <div className="mt-2 overflow-x-auto rounded-xl border border-white/70 bg-white/72 px-3 py-2.5 text-sm leading-6 dark:border-white/10 dark:bg-slate-950/18">
-          <MarkdownContent content={section.content} />
+const structurePartClasses: Record<StructurePart['kind'], string> = {
+  subject: 'border-sky-200/70 bg-sky-50/50 text-slate-900 dark:border-sky-900/35 dark:bg-sky-950/20 dark:text-slate-100',
+  verb: 'border-violet-200/70 bg-violet-50/50 text-slate-900 dark:border-violet-900/35 dark:bg-violet-950/20 dark:text-slate-100',
+  object: 'border-emerald-200/70 bg-emerald-50/50 text-slate-900 dark:border-emerald-900/35 dark:bg-emerald-950/20 dark:text-slate-100',
+  complement: 'border-cyan-200/70 bg-cyan-50/50 text-slate-900 dark:border-cyan-900/35 dark:bg-cyan-950/20 dark:text-slate-100',
+  modifier: 'border-amber-200/70 bg-amber-50/50 text-slate-900 dark:border-amber-900/35 dark:bg-amber-950/20 dark:text-slate-100',
+  clause: 'border-rose-200/70 bg-rose-50/50 text-slate-900 dark:border-rose-900/35 dark:bg-rose-950/20 dark:text-slate-100',
+  adverbial: 'border-yellow-200/80 bg-yellow-50/55 text-slate-900 dark:border-yellow-900/40 dark:bg-yellow-950/25 dark:text-slate-100',
+  attributive: 'border-slate-300/90 bg-slate-100/60 text-slate-900 dark:border-slate-600/80 dark:bg-slate-800/40 dark:text-slate-100',
+  other: 'border-slate-200 bg-slate-50/80 text-slate-900 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-100',
+};
+
+function stripSynonymLabeledLines(content: string): string {
+  return content
+    .split(/\r?\n/)
+    .filter((line) => !/^(原文表达|可能替换|中文含义)[:：]/i.test(line.trim()))
+    .join('\n')
+    .trim();
+}
+
+function SectionContent({ section }: { section: AnalysisSection }) {
+  const beautified = beautifySubheadingsInContent(section.content);
+
+  if (isPracticeSection(section.title)) {
+    return (
+      <div className="learn-practice-block">
+        <MarkdownContent content={beautified} />
+      </div>
+    );
+  }
+
+  if (isSynonymSection(section.title)) {
+    const rows = parseSynonymRows(beautified);
+    if (rows?.length) {
+      const rest = stripSynonymLabeledLines(beautified);
+      return (
+        <div className="space-y-3">
+          <div className="overflow-x-auto rounded-xl border border-emerald-200/60 bg-emerald-50/30 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+            <table className="min-w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-emerald-200/60 text-xs uppercase tracking-wide text-slate-600 dark:border-emerald-900/50 dark:text-slate-300">
+                  <th className="px-3 py-2 font-semibold">原文表达</th>
+                  <th className="px-3 py-2 font-semibold">可能替换</th>
+                  <th className="px-3 py-2 font-semibold">中文含义</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, idx) => (
+                  <tr key={`${row.original}-${idx}`} className="border-b border-emerald-100/80 last:border-0 dark:border-emerald-900/30">
+                    <td className="px-3 py-2 align-top text-slate-900 dark:text-slate-100">{row.original}</td>
+                    <td className="px-3 py-2 align-top text-slate-800 dark:text-slate-200">{row.replacement}</td>
+                    <td className="px-3 py-2 align-top text-slate-700 dark:text-slate-300">{row.meaningCn}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rest ? <MarkdownContent content={rest} /> : null}
         </div>
-      )}
-    </section>
+      );
+    }
+  }
+
+  if (isWritingStyleSection(section.title)) {
+    const bullets = parseBulletLearningItems(beautified);
+    if (bullets?.length) {
+      return (
+        <div className="learn-transfer-list">
+          {bullets.map((item, idx) => (
+            <div key={`${idx}-${item.slice(0, 24)}`} className="learn-transfer-item">
+              {item}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="rounded-xl border border-violet-200/60 bg-violet-50/25 px-1 py-1 dark:border-violet-900/45 dark:bg-violet-950/20">
+        <MarkdownContent content={beautified} />
+      </div>
+    );
+  }
+
+  const structureParts = isStructureSection(section.title) ? parseStructureParts(beautified) : [];
+
+  if (structureParts.length === 0) {
+    return <MarkdownContent content={beautified} />;
+  }
+
+  const structureLinePattern =
+    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+  const remainingContent = beautified
+    .split(/\r?\n/)
+    .filter((line) => !structureLinePattern.test(line.trim()))
+    .join('\n')
+    .trim();
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-2">
+        {structureParts.map((part, index) => (
+          <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-2.5 ${structurePartClasses[part.kind]}`}>
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] opacity-70">
+              {part.label}
+            </div>
+            <div className="mt-1 text-sm font-medium leading-6">
+              {part.content}
+            </div>
+          </div>
+        ))}
+      </div>
+      {remainingContent ? <MarkdownContent content={remainingContent} /> : null}
+    </div>
   );
 }
