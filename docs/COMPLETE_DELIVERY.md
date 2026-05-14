@@ -622,4 +622,24 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r10 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/pages/Reader.tsx` | Popover：`reader-term-popover-body` 随外层高度 flex 滚动；scroll 监听含 **`main` + `window` capture** 以修复「滚整页仍重锚」；resize `pointerCapture`；默认高宽与 `getTermPopoverDefaultDimensions` 对齐 r10；dock 文案 **保存到句子库 / 已在句子库 / 加入生词本 / 已在生词本**；dock `max` 约 480px |
+| `src/index.css` | dock 按钮 **min-h 36px**、gap、hover/active；popover body 去掉 `max-h-[260px]`；resize handle 加大；`reader-action-dock-inner` 背景 `bg-white/[0.82]` 以通过 Tailwind `@apply` |
+| `src/components/Layout.tsx` | 顶栏产品名 `text-2xl`，随 `html` 全局字号缩放 |
+| `src/pages/Settings.tsx` | 去掉 `narrow` 壳宽；标题区组合图标；说明区分 AI 保存与显示类即时持久化 |
+| `src/components/DeepReadAnalysisCard.tsx` | 底部 chip 精简；按钮 **保存到句子库** |
+| `src/pages/VocabularyDetail.tsx` | 词条操作按钮中文化 |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 v0.3.9-r10 |
+
+### 验证
+
+- `npm.cmd run lint`（含 2 条既有 `react-hooks/exhaustive-deps` **warning**）、`npm.cmd run build` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

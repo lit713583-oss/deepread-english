@@ -25,6 +25,7 @@ export function PageHeader({
   description,
   action,
   alignAction = 'start',
+  leadingIcon,
 }: {
   eyebrow: string;
   title: string;
@@ -32,13 +33,22 @@ export function PageHeader({
   action?: ReactNode;
   /** `center`：大屏下标题块与右侧操作区垂直居中对齐（如 Dashboard） */
   alignAction?: 'start' | 'center';
+  /** 可选：标题左侧图标或装饰（如 Settings） */
+  leadingIcon?: ReactNode;
 }) {
   return (
     <header className={alignAction === 'center' ? 'page-header page-header--action-center' : 'page-header'}>
-      <div>
-        <p className="page-kicker">{eyebrow}</p>
-        <h1 className="page-title mt-2">{title}</h1>
-        <p className="page-description">{description}</p>
+      <div className="flex min-w-0 gap-4">
+        {leadingIcon ? (
+          <div className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200/70 bg-white/80 text-slate-600 shadow-sm shadow-slate-200/40 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:shadow-none">
+            {leadingIcon}
+          </div>
+        ) : null}
+        <div className="min-w-0">
+          <p className="page-kicker">{eyebrow}</p>
+          <h1 className="page-title mt-2">{title}</h1>
+          <p className="page-description">{description}</p>
+        </div>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </header>

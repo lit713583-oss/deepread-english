@@ -1,6 +1,14 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
-## v0.3.9-r9 快速入口
+## v0.3.9-r10 快速入口
+
+- **AI 语境解释 popover**：默认宽度在 **420–560px** 间随视口 clamp、高度至 **min(480px, 72vh, viewport−80px)**；**header / footer 固定**，正文 `Markdown` 在卡片内滚动；**右下角 resize**（`sessionStorage` 记本轮宽高）；**手动拖拽**后 `manualPosition` 为真：滚动 **Reader 纸面、右侧栏、Layout 的 main 容器** 以及 **`window` 捕获阶段滚动** 时**只做 viewport 夹紧**，不重算到选词附近；**「重置位置」** 仅恢复自动锚点、**保留当前尺寸**；关闭 / 换句 / 换词清空手动位。
+- **Dock**：本句 / 选词分区；按钮约 **36–38px** 高、横向 `gap` 加大；**「保存到句子库」** / **「已在句子库」**（状态）；**「加入生词本」** / **「已在生词本」**（状态）；底部快捷键提示已对齐文案。
+- **Settings**：与 Dashboard 等一致的 **`PageShell` 宽度**；标题区 **Settings + Sliders** 组合图标；Display / Reading & AI **即时持久化**；**「保存 AI 设置」** 仅写 AI Provider；**「清除 AI 设置」** 独立危险按钮。
+- **Close Reading**：底部状态 **已自动保存 / 已更新句子库 / 手动编辑**；未入库时次要按钮 **「保存到句子库」**；已入库为 **「已在句子库」** 状态条。
+- **r9 能力保留**：popover `pointerup` 关闭规则、音标、Close Reading 默认收起、Articles 收起、Coach Markdown 等不变。
+
+## v0.3.9-r9 快速入口（历史）
 
 - **AI 语境解释 popover**：在句 dock、划词 dock、右侧 Close Reading、正文其他句子等处 **松开鼠标（pointerup）** 会关闭 popover；点 popover 内不关闭；Esc 仍为先 popover → 再清选词 → 再取消句。
 - **音标**：`explainTermInSentence` 强制 `## 音标` 等结构；保存与展示时解析 `/.../`、`[...]` 或「无稳定 IPA」；popover 头也会在 explanation 内 lazy 解析。

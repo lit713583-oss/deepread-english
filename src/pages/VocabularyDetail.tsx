@@ -259,15 +259,15 @@ export function VocabularyDetail() {
           </div>
 
           <div className="surface-card-compact space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">操作</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actions</p>
             <button type="button" className="btn-success w-full py-2 text-sm" onClick={() => updateStatus('mastered')}>
-              标记掌握
+              标为已掌握
             </button>
             <button type="button" className="btn-secondary w-full py-2 text-sm" onClick={() => updateStatus('learning')}>
-              继续学习
+              标为学习中
             </button>
             <button type="button" className="btn-secondary w-full py-2 text-sm" onClick={() => updateStatus('needs_review')}>
-              待复习
+              标记需复习
             </button>
             <button type="button" className="btn-danger mt-1 flex w-full items-center justify-center gap-2 py-2 text-sm" onClick={handleDelete}>
               <Trash2 className="h-4 w-4" />

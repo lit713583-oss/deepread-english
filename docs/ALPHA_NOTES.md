@@ -44,6 +44,21 @@
 
 ---
 
+## v0.3.9-r10 测试笔记（Popover 尺寸 / 手动位 / Resize + 全局显示 + Settings 重做 + Save 语义）
+
+- **原因**：r9 验收项：popover 偏小且滚动后位置被重算、dock 点击区过紧、Settings 缺全局字号与页面规范、各「保存」语义混淆。
+- **范围**：仅前端；`deepread.readerSettings` 增加/沿用 `globalFontSize`、`interfaceDensity`、`pageMargin` 的 DOM 应用（`html[data-app-*]`）；AI 语境卡片 `sessionStorage` 记住本轮调整后的宽高；不打 tag。
+
+### 待你验收
+
+- **Popover**：默认宽约 420–560px clamp、高约至 `72vh` 且不超过 `viewport - 80px`；header/footer 固定、正文区滚动；右下角 resize；拖拽后滚动正文/右栏/**Layout `main`（含 `window` scroll capture）**/window resize 仅做 viewport 夹紧、不回到词侧；「重置位置」恢复自动锚点、保留尺寸；关 popover / 换句 / 换词清空手动位。
+- **Dock**：按钮高度约 34–38px、分区 **本句 / 选词**；**保存到句子库 / 已在句子库**、**加入生词本 / 已在生词本** 状态与主操作区分清晰。
+- **Settings**：与常规页同宽 `PageShell`；标题组合图标；分组卡片；Display 与 Reading & AI 变更立即写入本地；「保存 AI 设置」/「清除 AI 设置」仅服务 Provider；About 含 Storage 说明。
+- **Close Reading 底部**：**已自动保存 / 已更新句子库 / 手动编辑**；未入库次要按钮 **「保存到句子库」**；已入库 **「已在句子库」** 状态条（去掉与已自动保存重复的「已写入句子库」chip）。
+- **Vocabulary 详情**：**标为已掌握 / 标为学习中 / 标记需复习 / 删除词条** 中文操作标签。
+
+---
+
 ## v0.3.9-r9 测试笔记（Popover Close + IPA + Collapsed Reading + Sidebar + Markdown）
 
 - **原因**：v0.3.9-r8 人工验收仍有问题（dock 点击不关 popover、音标多为「暂无」、Close Reading 默认过密、Articles 收起验收项、Coach 区 raw `**`）。

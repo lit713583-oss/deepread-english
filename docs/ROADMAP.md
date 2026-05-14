@@ -1,8 +1,16 @@
 # Roadmap
 
-## v0.3.9-r9（当前）：Popover Close + IPA Prompt + Collapsed Close Reading + Sidebar + Markdown Emphasis — 已完成
+## v0.3.9-r10（当前）：Popover Size + Manual Position + Resize + Global Display + Settings UI + Save Semantics — 已完成
 
-- Reader：AI 语境解释 popover 用 **`pointerup` 文档监听** 关闭，避免 action dock `preventDefault` 导致「点了 dock 不关 / 按钮无反馈」；点击 popover 内不关闭；关闭时同步清 `termPopoverPos`
+- Reader：AI 语境解释 popover **更大默认尺寸**（宽度 clamp 420–560px、高度至 `72vh` 且受 viewport 上限）；**flex 布局**固定 header/footer、内容区滚动；**右下角 resize**（`pointerCapture` + `user-select: none`）；**手动拖拽后** `manualPosition` 为真时：监听 **Reader 纸面、右栏、`main` 与 `window`（scroll `capture`）** 与 `resize`，**仅 clamp**、不重算到选词侧；尺寸 **sessionStorage** 会话内保持；**重置位置** 只恢复自动锚点、保留当前宽高
+- Dock：按钮约 **36–38px**、分区 **本句 / 选词**；句子 **「保存到句子库」** / **「已在句子库」**（状态）；选词 **「加入生词本」** / **「已在生词本」**（状态）；dock 最大宽约 **480px** 仍克制
+- Settings：**PageShell** 与常规页同宽；标题 **Settings + Sliders** 组合图标；**分组 setting-card**；**Global Font Size / Interface Density / Page Margin** 与 Reader 正文字号分离；**Display + Reading & AI** 通过 `persistReaderDisplayPreferences` **立即持久化**；**保存 AI 设置** 仅写 `deepread.aiSettings`；**清除 AI 设置** 独立危险样式
+- Close Reading：底部 chip **已自动保存 / 已更新句子库 / 手动编辑**；未入库时次要按钮 **「保存到句子库」**；已入库 **「已在句子库」** 状态条
+- 全局样式：`index.css` 中 `html[data-app-font-scale|app-density|app-page-margin]` 控制 rem、卡片 padding、非 Reader 与 `reader-paper` 左右留白
+
+## v0.3.9-r9：Popover Close + IPA Prompt + Collapsed Close Reading + Sidebar + Markdown Emphasis — 已完成
+
+- Reader：AI 语境解释 popover 用 **`pointerup` 文档监听** 关闭，避免 action dock `preventDefault` 导致「点了 dock 不关 / 按钮无反馈」；点击 popover 内不关闭；关闭时同步清空 popover 布局状态
 - Term：`createTermPrompt` 强化六段 Markdown 与音标节；`parsePhoneticFromAiContent` 解析 `## 音标` 与 `/.../`、`[...]`、「无稳定 IPA」；popover 头 `termPopoverPhoneticDisplay` 支持从 explanation **lazy** 解析
 - Close Reading：`DeepReadAnalysisCard` 一级模块默认收起、换句 `key` 重置；模块 header 边框对比略增强；雅思 / 仿写 / 同义表等补 **MarkdownContent**
 - Reader UI：dock **max-width** 收敛（约 360px）、内层更薄；左侧 Articles **collapse** 状态 `deepread.readerLeftSidebarCollapsed` 与拖拽宽度并存（r8 起已具备，r9 对齐验收）

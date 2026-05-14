@@ -13,7 +13,7 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 - Sentence Bank for saved English sentences and AI analysis
 - Review Center for basic vocabulary and sentence review
 - Backup & Export for JSON backup, JSON import, vocabulary CSV export, and sentence Markdown export
-- Settings for AI Provider, API Key, base URL, model, and basic display preferences
+- Settings for AI Provider, global display density, page margins, and reader typography preferences
 
 ## Local Development
 

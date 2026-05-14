@@ -1,9 +1,27 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Database,
+  Info,
+  KeyRound,
+  Palette,
+  Settings as SettingsIcon,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { PageHeader, PageShell } from '../components/PageLayout';
+import { persistReaderDisplayPreferences } from '../lib/displaySettings';
 import { storage } from '../lib/storage';
 import { syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
 import { APP_LAST_UPDATED, APP_VERSION } from '../lib/version';
-import type { AiProvider, AiSettings, AnalysisPurpose, OutputDepth, Settings as ReaderSettings } from '../types';
+import type {
+  AiProvider,
+  AiSettings,
+  AnalysisPurpose,
+  GlobalFontSize,
+  InterfaceDensity,
+  OutputDepth,
+  PageMarginPreset,
+  Settings as ReaderSettings,
+} from '../types';
 
 const providerOptions: Array<{ value: AiProvider; label: string }> = [
   { value: 'openai', label: 'OpenAI' },
@@ -12,36 +30,87 @@ const providerOptions: Array<{ value: AiProvider; label: string }> = [
   { value: 'custom', label: 'Custom OpenAI-Compatible' },
 ];
 
+const globalFontLabels: Array<{ value: GlobalFontSize; label: string }> = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+  { value: 'extraLarge', label: 'Extra Large' },
+];
+
+const densityLabels: Array<{ value: InterfaceDensity; label: string }> = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'compact', label: 'Compact' },
+  { value: 'spacious', label: 'Spacious' },
+];
+
+const pageMarginLabels: Array<{ value: PageMarginPreset; label: string }> = [
+  { value: 'narrow', label: 'Narrow' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'wide', label: 'Wide' },
+];
+
+function applyDisplayAndReading(next: ReaderSettings) {
+  persistReaderDisplayPreferences(next);
+}
+
 export function Settings() {
   const [readerSettings, setReaderSettings] = useState<ReaderSettings>(() => storage.getReaderSettings());
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => storage.getAiSettings());
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [aiSavedFlash, setAiSavedFlash] = useState(false);
+  const [autoSavedFlash, setAutoSavedFlash] = useState(false);
+  const autoSaveTimerRef = useRef<number | null>(null);
 
-  const showSavedMessage = () => {
-    setSavedSuccess(true);
-    window.setTimeout(() => setSavedSuccess(false), 2500);
-  };
+  const flashAutoSaved = useCallback(() => {
+    setAutoSavedFlash(true);
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      setAutoSavedFlash(false);
+      autoSaveTimerRef.current = null;
+    }, 1600);
+  }, []);
 
-  const handleSave = () => {
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const patchReaderSettings = useCallback(
+    (patch: Partial<ReaderSettings>) => {
+      setReaderSettings((prev) => {
+        const next = { ...prev, ...patch };
+        applyDisplayAndReading(next);
+        flashAutoSaved();
+        return next;
+      });
+    },
+    [flashAutoSaved],
+  );
+
+  const handleSaveAi = () => {
     storage.saveAiSettings(aiSettings);
-    storage.saveReaderSettings(readerSettings);
     window.dispatchEvent(new Event('deepread:settings-saved'));
-    showSavedMessage();
+    setAiSavedFlash(true);
+    window.setTimeout(() => setAiSavedFlash(false), 2800);
   };
 
   const handleClearAiSettings = () => {
-    if (!window.confirm('确定清除 AI Provider 设置和本地 API Key 吗？')) {
+    if (!window.confirm('确定清除 AI Provider 配置与本地保存的 API Key 吗？')) {
       return;
     }
-
     storage.clearAiSettings();
     setAiSettings(storage.getDefaultAiSettings('openai'));
-    showSavedMessage();
+    window.dispatchEvent(new Event('deepread:settings-saved'));
+    setAiSavedFlash(true);
+    window.setTimeout(() => setAiSavedFlash(false), 2800);
   };
 
   const handleProviderChange = (provider: AiProvider) => {
     const defaults = storage.getDefaultAiSettings(provider);
-
     setAiSettings((currentSettings) => ({
       ...defaults,
       apiKey: currentSettings.apiKey,
@@ -49,148 +118,194 @@ export function Settings() {
   };
 
   return (
-    <PageShell narrow>
+    <PageShell>
       <PageHeader
         eyebrow="Preferences"
         title="Settings"
-        description="Customize your learning experience"
+        description="AI Provider 需点击「保存 AI 设置」写入本机；显示、阅读与界面疏密等修改后立即生效并自动持久化。"
+        leadingIcon={
+          <span className="relative flex h-full w-full items-center justify-center" aria-hidden>
+            <SettingsIcon className="h-6 w-6" />
+            <SlidersHorizontal className="pointer-events-none absolute bottom-0.5 right-0.5 h-3.5 w-3.5 opacity-55" />
+          </span>
+        }
       />
 
-        {savedSuccess && (
-          <div className="message-success">
-            设置已保存
-          </div>
-        )}
+      {aiSavedFlash ? (
+        <div className="message-success">AI 设置已保存或已清除。</div>
+      ) : null}
 
-        <section className="surface-card">
-          <h3 className="section-title mb-4">
-            🔑 AI Provider
-          </h3>
-          <div className="space-y-3">
-            <div>
-              <label className="form-label">
-                Provider
-              </label>
-              <select
-                value={aiSettings.provider}
-                onChange={(event) => handleProviderChange(event.target.value as AiProvider)}
-                className="form-control"
-              >
-                {providerOptions.map((providerOption) => (
-                  <option key={providerOption.value} value={providerOption.value}>
-                    {providerOption.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="form-label">
-                API Key
-              </label>
-              <input
-                type="password"
-                value={aiSettings.apiKey}
-                onChange={(event) =>
-                  setAiSettings((currentSettings) => ({
-                    ...currentSettings,
-                    apiKey: event.target.value,
-                  }))
-                }
-                placeholder="Enter your provider API key"
-                className="form-control"
-              />
-            </div>
-
-            <div>
-              <label className="form-label">
-                Base URL
-              </label>
-              <input
-                type="url"
-                value={aiSettings.baseUrl}
-                onChange={(event) =>
-                  setAiSettings((currentSettings) => ({
-                    ...currentSettings,
-                    baseUrl: event.target.value,
-                  }))
-                }
-                placeholder="https://api.example.com/v1"
-                className="form-control"
-              />
-            </div>
-
-            <div>
-              <label className="form-label">
-                Model
-              </label>
-              <input
-                type="text"
-                value={aiSettings.model}
-                onChange={(event) =>
-                  setAiSettings((currentSettings) => ({
-                    ...currentSettings,
-                    model: event.target.value,
-                  }))
-                }
-                placeholder="Model name"
-                className="form-control"
-              />
-            </div>
-
-            <input
-              type="hidden"
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <KeyRound className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <h2 className="setting-card-title">AI Provider</h2>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label className="form-label" htmlFor="settings-provider">
+              Provider
+            </label>
+            <select
+              id="settings-provider"
               value={aiSettings.provider}
-              readOnly
+              onChange={(event) => handleProviderChange(event.target.value as AiProvider)}
+              className="form-control"
+            >
+              {providerOptions.map((providerOption) => (
+                <option key={providerOption.value} value={providerOption.value}>
+                  {providerOption.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label" htmlFor="settings-api-key">
+              API Key
+            </label>
+            <input
+              id="settings-api-key"
+              type="password"
+              value={aiSettings.apiKey}
+              onChange={(event) =>
+                setAiSettings((currentSettings) => ({
+                  ...currentSettings,
+                  apiKey: event.target.value,
+                }))
+              }
+              placeholder="在此粘贴提供商 API Key"
+              className="form-control"
+              autoComplete="off"
             />
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleSave}
-                className="btn-primary flex-1"
-              >
-                💾 Save Settings
-              </button>
-              <button
-                type="button"
-                onClick={handleClearAiSettings}
-                className="btn-danger flex-1"
-              >
-                🗑️ Clear
-              </button>
-            </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              BYOK local MVP: your provider settings are stored only in this browser and used with OpenAI-compatible chat completions.
+            <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              仅保存在本浏览器；不会上传至 DeepRead 服务器。
             </p>
           </div>
-        </section>
 
-        <section className="surface-card">
-          <h3 className="section-title mb-6">
-            Display Settings
-          </h3>
-
-          <div className="mb-6">
-            <label className="form-label">
-              Font Size
+          <div>
+            <label className="form-label" htmlFor="settings-base-url">
+              Base URL
             </label>
-            <div className="flex gap-4">
+            <input
+              id="settings-base-url"
+              type="url"
+              value={aiSettings.baseUrl}
+              onChange={(event) =>
+                setAiSettings((currentSettings) => ({
+                  ...currentSettings,
+                  baseUrl: event.target.value,
+                }))
+              }
+              placeholder="https://api.example.com/v1"
+              className="form-control"
+            />
+          </div>
+
+          <div>
+            <label className="form-label" htmlFor="settings-model">
+              Model
+            </label>
+            <input
+              id="settings-model"
+              type="text"
+              value={aiSettings.model}
+              onChange={(event) =>
+                setAiSettings((currentSettings) => ({
+                  ...currentSettings,
+                  model: event.target.value,
+                }))
+              }
+              placeholder="模型名称"
+              className="form-control"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+            <button type="button" onClick={handleSaveAi} className="btn-primary sm:flex-1">
+              保存 AI 设置
+            </button>
+            <button type="button" onClick={handleClearAiSettings} className="btn-danger sm:w-auto sm:px-6">
+              清除 AI 设置
+            </button>
+          </div>
+          <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+            BYOK：使用与 OpenAI 兼容的 Chat Completions 接口；修改后请点击「保存 AI 设置」才会写入本地。
+          </p>
+        </div>
+      </section>
+
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <Palette className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h2 className="setting-card-title">Display</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {autoSavedFlash ? (
+                <span className="font-medium text-emerald-700 dark:text-emerald-300">已保存到本机</span>
+              ) : (
+                <span>自动保存：更改后立即生效并写入本地。</span>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="form-label">Global Font Size（全局 UI 字号）</label>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+              影响导航、按钮、卡片、表单等整体界面；正文另见下方 Reader Font Size。
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {globalFontLabels.map(({ value, label }) => (
+                <label key={value} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="globalFontSize"
+                    value={value}
+                    checked={readerSettings.globalFontSize === value}
+                    onChange={() => patchReaderSettings({ globalFontSize: value })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Interface Density（界面疏密）</label>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">粗略调整卡片内边距与页面区块间距。</p>
+            <div className="flex flex-wrap gap-3">
+              {densityLabels.map(({ value, label }) => (
+                <label key={value} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="interfaceDensity"
+                    value={value}
+                    checked={readerSettings.interfaceDensity === value}
+                    onChange={() => patchReaderSettings({ interfaceDensity: value })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Reader Font Size（阅读区正文）</label>
+            <div className="flex flex-wrap gap-3">
               {(['small', 'medium', 'large', 'extraLarge'] as const).map((size) => (
-                <label key={size} className="flex items-center">
+                <label key={size} className="flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
                     name="fontSize"
                     value={size}
                     checked={readerSettings.fontSize === size}
-                    onChange={(event) =>
-                      setReaderSettings((currentSettings) => ({
-                        ...currentSettings,
-                        fontSize: event.target.value as ReaderSettings['fontSize'],
-                      }))
-                    }
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                    onChange={() => patchReaderSettings({ fontSize: size })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
                   />
-                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
+                  <span className="text-sm text-slate-700 dark:text-slate-300">
                     {size === 'extraLarge' ? 'Extra Large' : size}
                   </span>
                 </label>
@@ -198,109 +313,126 @@ export function Settings() {
             </div>
           </div>
 
-          <div className="mb-6">
-            <label className="form-label">
-              Line Height
-            </label>
-            <div className="flex gap-4">
+          <div>
+            <label className="form-label">Reader Line Height</label>
+            <div className="flex flex-wrap gap-3">
               {(['comfortable', 'spacious'] as const).map((lineHeightOption) => (
-                <label key={lineHeightOption} className="flex items-center">
+                <label key={lineHeightOption} className="flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
                     name="lineHeight"
                     value={lineHeightOption}
                     checked={readerSettings.lineHeight === lineHeightOption}
-                    onChange={(event) =>
-                      setReaderSettings((currentSettings) => ({
-                        ...currentSettings,
-                        lineHeight: event.target.value as ReaderSettings['lineHeight'],
-                      }))
-                    }
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                    onChange={() => patchReaderSettings({ lineHeight: lineHeightOption })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
                   />
-                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
-                    {lineHeightOption}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="mb-6">
-            <label className="form-label">
-              Theme
-            </label>
-            <div className="flex gap-4">
-              {(['light', 'dark', 'auto'] as const).map((themeOption) => (
-                <label key={themeOption} className="flex items-center">
-                  <input
-                    type="radio"
-                    name="theme"
-                    value={themeOption}
-                    checked={readerSettings.theme === themeOption}
-                    onChange={(event) =>
-                      setReaderSettings((currentSettings) => ({
-                        ...currentSettings,
-                        theme: event.target.value as ReaderSettings['theme'],
-                      }))
-                    }
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
-                  />
-                  <span className="ml-2 text-slate-700 dark:text-slate-300 capitalize">
-                    {themeOption === 'auto' ? 'System' : themeOption}
-                  </span>
+                  <span className="text-sm capitalize text-slate-700 dark:text-slate-300">{lineHeightOption}</span>
                 </label>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="form-label">
-              Translation Mode
-            </label>
-            <div className="flex gap-4 mb-6">
+            <label className="form-label">Page Margin（页面左右留白）</label>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">主要作用于非 Reader 页面与阅读纸宽度留白。</p>
+            <div className="flex flex-wrap gap-3">
+              {pageMarginLabels.map(({ value, label }) => (
+                <label key={value} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="pageMargin"
+                    value={value}
+                    checked={readerSettings.pageMargin === value}
+                    onChange={() => patchReaderSettings({ pageMargin: value })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Theme</label>
+            <div className="flex flex-wrap gap-3">
+              {(['light', 'dark', 'auto'] as const).map((themeOption) => (
+                <label key={themeOption} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={themeOption}
+                    checked={readerSettings.theme === themeOption}
+                    onChange={() => patchReaderSettings({ theme: themeOption })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
+                  />
+                  <span className="text-sm text-slate-700 dark:text-slate-300">
+                    {themeOption === 'auto' ? 'System' : themeOption}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <SlidersHorizontal className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h2 className="setting-card-title">Reading &amp; AI</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {autoSavedFlash ? (
+                <span className="font-medium text-emerald-700 dark:text-emerald-300">已保存到本机</span>
+              ) : (
+                <span>自动保存：影响 Reader 中的翻译、精读与列表分页等。</span>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <label className="form-label">Translation Mode（翻译 / 查词偏好）</label>
+            <div className="flex flex-wrap gap-3">
               {(['ai', 'local'] as const).map((mode) => (
-                <label key={mode} className="flex items-center">
+                <label key={mode} className="flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
                     name="translationMode"
                     value={mode}
                     checked={readerSettings.translationMode === mode}
-                    onChange={(event) =>
-                      setReaderSettings((currentSettings) => ({
-                        ...currentSettings,
-                        translationMode: event.target.value as ReaderSettings['translationMode'],
-                      }))
-                    }
-                    className="w-4 h-4 text-blue-600 dark:text-blue-400 cursor-pointer"
+                    onChange={() => patchReaderSettings({ translationMode: mode })}
+                    className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
                   />
-                  <span className="ml-2 text-slate-700 dark:text-slate-300 uppercase">
-                    {mode}
-                  </span>
+                  <span className="text-sm uppercase text-slate-700 dark:text-slate-300">{mode}</span>
                 </label>
               ))}
             </div>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">AI：在线模型；Local：本地词典提示（BYOK 仍可用于精读）。</p>
+          </div>
 
-            <label className="form-label">
-              分析目的（Analysis Purpose）
+          <div>
+            <label className="form-label" htmlFor="settings-analysis-purpose">
+              Analysis Purpose（分析目的）
             </label>
-            <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
-              决定下一次 AI 精读的重点方向；与旧版 Close Reading Mode 字段同步。
-            </p>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">决定下一次 AI 精读侧重点；与旧版 Close Reading Mode 字段同步。</p>
             <select
+              id="settings-analysis-purpose"
               value={readerSettings.analysisPurpose}
               onChange={(event) => {
                 const purpose = event.target.value as AnalysisPurpose;
                 setReaderSettings((currentSettings) => {
-                  const merged: ReaderSettings = {
+                  const next: ReaderSettings = {
                     ...currentSettings,
                     analysisPurpose: purpose,
                     ...syncLegacyFieldsFromPurposeDepth(purpose, currentSettings.outputDepth),
                   };
-                  return merged;
+                  applyDisplayAndReading(next);
+                  flashAutoSaved();
+                  return next;
                 });
               }}
-              className="form-control mb-6"
+              className="form-control"
             >
               <option value="comprehension">精读理解</option>
               <option value="grammar">长难句语法</option>
@@ -309,134 +441,105 @@ export function Settings() {
               <option value="ielts_reading_writing_coach">雅思读写迁移</option>
               <option value="custom_note">自定义讲义</option>
             </select>
+          </div>
 
-            <label className="form-label">
-              输出深度（Output Depth）
+          <div>
+            <label className="form-label" htmlFor="settings-output-depth">
+              Output Depth（输出深度）
             </label>
-            <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
-              控制输出长度与颗粒度；与旧版 Detail Level 字段同步。
-            </p>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">控制输出长度；与旧版 Detail Level 同步。</p>
             <select
+              id="settings-output-depth"
               value={readerSettings.outputDepth}
               onChange={(event) => {
                 const depth = event.target.value as OutputDepth;
                 setReaderSettings((currentSettings) => {
-                  const merged: ReaderSettings = {
+                  const next: ReaderSettings = {
                     ...currentSettings,
                     outputDepth: depth,
                     ...syncLegacyFieldsFromPurposeDepth(currentSettings.analysisPurpose, depth),
                   };
-                  return merged;
+                  applyDisplayAndReading(next);
+                  flashAutoSaved();
+                  return next;
                 });
               }}
-              className="form-control mb-6"
+              className="form-control"
             >
               <option value="quick">快速</option>
               <option value="standard">标准</option>
               <option value="deep">深入</option>
               <option value="full">完整（token 更高）</option>
             </select>
-            {readerSettings.outputDepth === 'full' && (
-              <p className="-mt-4 mb-6 text-sm text-amber-700 dark:text-amber-300">
-                「完整」深度会鼓励模型输出更长内容，可能明显增加 token 消耗。
-              </p>
-            )}
-            <label className="form-label">
-              Words per Vocabulary Page: {readerSettings.wordsPerPage}
+            {readerSettings.outputDepth === 'full' ? (
+              <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">「完整」深度会鼓励更长输出，token 消耗明显更高。</p>
+            ) : null}
+          </div>
+
+          <div>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-slate-800 dark:border-slate-600 dark:text-slate-200"
+                checked={readerSettings.closeReadingDefaultCollapsed}
+                onChange={(event) => patchReaderSettings({ closeReadingDefaultCollapsed: event.target.checked })}
+              />
+              <span>
+                <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">精读卡片默认折叠小节</span>
+                <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">首次展开前按模块折叠，减少长文干扰。</span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <label className="form-label" htmlFor="settings-words-per-page">
+              Vocabulary：每页词条数 {readerSettings.wordsPerPage}
             </label>
             <input
+              id="settings-words-per-page"
               type="range"
               min="5"
               max="50"
               step="5"
               value={readerSettings.wordsPerPage}
               onChange={(event) =>
-                setReaderSettings((currentSettings) => ({
-                  ...currentSettings,
-                  wordsPerPage: Number.parseInt(event.target.value, 10),
-                }))
+                patchReaderSettings({ wordsPerPage: Number.parseInt(event.target.value, 10) })
               }
-              className="w-full h-2 bg-gray-200 dark:bg-gray-600 rounded-lg appearance-none cursor-pointer accent-blue-600 dark:accent-blue-400"
+              className="mt-1 w-full cursor-pointer accent-slate-700 dark:accent-slate-300"
             />
-            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-2">
+            <div className="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
               <span>5</span>
               <span>50</span>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="surface-card">
-          <h3 className="section-title mb-6">
-            Learning Preferences
-          </h3>
-
-          <div className="space-y-4">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                defaultChecked
-                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
-              />
-              <div>
-                <p className="text-slate-900 dark:text-slate-50 font-medium">
-                  Show Pronunciation
-                </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Display phonetic pronunciation for vocabulary words
-                </p>
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                defaultChecked
-                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
-              />
-              <div>
-                <p className="text-slate-900 dark:text-slate-50 font-medium">
-                  Highlight New Words
-                </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Automatically highlight vocabulary words in articles
-                </p>
-              </div>
-            </label>
-
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                defaultChecked={false}
-                className="w-4 h-4 text-blue-600 dark:text-blue-400 rounded cursor-pointer mt-1"
-              />
-              <div>
-                <p className="text-slate-900 dark:text-slate-50 font-medium">
-                  Daily Reminders
-                </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Send notifications for daily practice
-                </p>
-              </div>
-            </label>
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <Info className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <h2 className="setting-card-title">About</h2>
+        </div>
+        <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2 dark:border-white/10">
+            <span className="text-slate-500 dark:text-slate-400">Version</span>
+            <span className="font-mono font-medium text-slate-900 dark:text-slate-50">{APP_VERSION}</span>
           </div>
-        </section>
-
-        <section className="surface-card">
-          <h3 className="section-title mb-4">
-            About
-          </h3>
-
-          <div className="space-y-2 text-sm text-slate-500 dark:text-slate-400">
-            <div className="flex justify-between">
-              <span>Version</span>
-              <span className="font-mono text-slate-800 dark:text-slate-100">{APP_VERSION}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Last Updated</span>
-              <span className="font-mono text-slate-800 dark:text-slate-100">{APP_LAST_UPDATED}</span>
-            </div>
+          <div className="flex justify-between gap-4 border-b border-slate-200/70 pb-2 dark:border-white/10">
+            <span className="text-slate-500 dark:text-slate-400">Last Updated</span>
+            <span className="font-mono font-medium text-slate-900 dark:text-slate-50">{APP_LAST_UPDATED}</span>
           </div>
-        </section>
+          <div className="flex gap-3 rounded-xl border border-slate-200/60 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+            <Database className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+            <p className="leading-6">
+              <span className="font-medium text-slate-800 dark:text-slate-100">Storage</span>
+              ：文章、句子库、生词、笔记、词条标注与 AI 配置等均保存在本机{' '}
+              <code className="rounded bg-white/80 px-1 py-0.5 text-xs dark:bg-black/30">localStorage</code>
+              。清除站点数据会一并删除，请定期使用 Backup 导出。
+            </p>
+          </div>
+        </div>
+      </section>
     </PageShell>
   );
 }

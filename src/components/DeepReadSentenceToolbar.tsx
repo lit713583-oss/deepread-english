@@ -9,6 +9,8 @@ export interface DeepReadToolbarAction {
   disabled?: boolean;
   loading?: boolean;
   color?: 'blue' | 'purple' | 'amber' | 'green' | 'rose';
+  /** 已达成状态：只展示，不可点击，样式弱化 */
+  variant?: 'action' | 'status';
 }
 
 interface DeepReadSentenceToolbarProps {

@@ -52,10 +52,26 @@ export type AnalysisPurpose =
 
 export type OutputDepth = 'quick' | 'standard' | 'deep' | 'full';
 
+/** 全局 UI 字号（html rem 基准）；正文另见 fontSize */
+export type GlobalFontSize = 'small' | 'medium' | 'large' | 'extraLarge';
+
+export type InterfaceDensity = 'comfortable' | 'compact' | 'spacious';
+
+export type PageMarginPreset = 'narrow' | 'normal' | 'wide';
+
 export type Settings = {
+  /** 阅读区正文字号 */
   fontSize: 'small' | 'medium' | 'large' | 'extraLarge';
   lineHeight: 'comfortable' | 'spacious';
   theme: 'light' | 'dark' | 'auto';
+  /** 全局 UI 字号 */
+  globalFontSize: GlobalFontSize;
+  /** 界面疏密（卡片 padding、按钮高度等） */
+  interfaceDensity: InterfaceDensity;
+  /** 非 Reader 页与阅读区左右留白 */
+  pageMargin: PageMarginPreset;
+  /** 精读卡片章节默认是否折叠（首次展开前） */
+  closeReadingDefaultCollapsed: boolean;
   translationMode: 'ai' | 'local';
   /** v0.3.8+：分析目的（与 closeReadingMode 同步） */
   analysisPurpose: AnalysisPurpose;

@@ -2,10 +2,11 @@ import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Archive, BookOpen, DatabaseBackup, Home, Library, RotateCcw, Settings as SettingsIcon } from 'lucide-react';
 import { storage } from '../lib/storage';
+import { applyReaderDisplayToDocument, READER_DISPLAY_CHANGED_EVENT } from '../lib/displaySettings';
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
-  const [theme, setTheme] = useState(() => storage.getReaderSettings().theme);
+  const [readerUi, setReaderUi] = useState(() => storage.getReaderSettings());
 
   const isActive = (path: string) =>
     path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`);
@@ -20,15 +21,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   useEffect(() => {
-    const syncTheme = () => setTheme(storage.getReaderSettings().theme);
-    window.addEventListener('deepread:settings-saved', syncTheme);
-    return () => window.removeEventListener('deepread:settings-saved', syncTheme);
+    const sync = () => {
+      const next = storage.getReaderSettings();
+      setReaderUi(next);
+      applyReaderDisplayToDocument(next);
+    };
+    sync();
+    window.addEventListener('deepread:settings-saved', sync);
+    window.addEventListener(READER_DISPLAY_CHANGED_EVENT, sync);
+    return () => {
+      window.removeEventListener('deepread:settings-saved', sync);
+      window.removeEventListener(READER_DISPLAY_CHANGED_EVENT, sync);
+    };
   }, []);
 
   useEffect(() => {
     const applyTheme = () => {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const shouldUseDark = theme === 'dark' || (theme === 'auto' && prefersDark);
+      const shouldUseDark = readerUi.theme === 'dark' || (readerUi.theme === 'auto' && prefersDark);
       document.documentElement.classList.toggle('dark', shouldUseDark);
     };
 
@@ -36,14 +46,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     mediaQuery.addEventListener('change', applyTheme);
     return () => mediaQuery.removeEventListener('change', applyTheme);
-  }, [theme]);
+  }, [readerUi.theme]);
 
   return (
     <div className="flex h-screen flex-col bg-stone-100 text-slate-900 dark:bg-[#151718] dark:text-slate-100">
       <header className="border-b border-white/60 bg-stone-50/70 backdrop-blur-xl dark:border-white/10 dark:bg-[#191c1f]/75">
         <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-6 px-6 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <h1 className="whitespace-nowrap text-[22px] font-semibold tracking-tight text-slate-950 dark:text-slate-50">
+            <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
               DeepRead English
             </h1>
             <p className="hidden rounded-full border border-white/70 bg-white/50 px-2.5 py-1 text-xs text-slate-500 shadow-sm shadow-slate-200/40 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400 dark:shadow-none md:block">

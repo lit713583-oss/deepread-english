@@ -70,7 +70,8 @@ interface DeepReadAnalysisCardProps {
   isLoading?: boolean;
   error?: string | null;
   autoSaved?: boolean;
-  autoSaveLabel?: string;
+  /** 句子库同步提示（来自 Reader 自动保存流程） */
+  bankSyncHint?: 'idle' | 'created' | 'updated';
   isSelected?: boolean;
   onSelect?: (id: string, text: string) => void;
   onDeselect?: () => void;
@@ -456,7 +457,7 @@ export function DeepReadAnalysisCard({
   isLoading = false,
   error = null,
   autoSaved,
-  autoSaveLabel,
+  bankSyncHint = 'idle',
   isSelected = false,
   onSelect,
   onDeselect,
@@ -470,6 +471,7 @@ export function DeepReadAnalysisCard({
   onClearCurrentAnalysis,
   children,
   className = '',
+  defaultExpanded = false,
 }: DeepReadAnalysisCardProps) {
   const cardSentence = sentence ?? data?.text ?? '';
   const cardTranslation = translation ?? data?.translation;
@@ -486,7 +488,6 @@ export function DeepReadAnalysisCard({
   const cardModel = model ?? data?.analysisModel;
   const cardProvider = provider ?? data?.analysisProvider;
   const isSaved = Boolean(autoSaved ?? data?.saved);
-  const saveLabel = autoSaveLabel ?? (isSaved ? '已自动保存' : '保存到句子库');
   const hasAnalysis = Boolean(cardAnalysis?.trim());
   const loadingText = isLoading ? '正在生成详细精读，可能需要更长时间' : '';
   const errorText = error ?? data?.generationError ?? null;
@@ -528,10 +529,13 @@ export function DeepReadAnalysisCard({
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
-      setCollapsedState({ stateKey: sectionStateKey, keys: new Set(moduleKeys) });
+      setCollapsedState({
+        stateKey: sectionStateKey,
+        keys: defaultExpanded ? new Set() : new Set(moduleKeys),
+      });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [sectionStateKey, moduleKeySig, moduleKeys]);
+  }, [sectionStateKey, moduleKeySig, moduleKeys, defaultExpanded]);
 
   const collapsedKeys = collapsedState.stateKey === sectionStateKey ? collapsedState.keys : new Set(moduleKeys);
 
@@ -830,7 +834,13 @@ export function DeepReadAnalysisCard({
 
       {children ? <div className="mt-4">{children}</div> : null}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3 text-xs text-slate-600 dark:border-white/10 dark:text-slate-400">
+        {isSaved ? <span className="status-chip">已自动保存</span> : null}
+        {bankSyncHint === 'updated' ? <span className="status-chip">已更新句子库</span> : null}
+        {cardEditedManually ? <span className="status-chip">手动编辑</span> : null}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void handleCopy()} className="btn-secondary px-3 py-1.5 text-xs">
             <Copy className="mr-1.5 h-3.5 w-3.5" />
@@ -842,15 +852,18 @@ export function DeepReadAnalysisCard({
               编辑精读
             </button>
           )}
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={!onSave || isSaved}
-            className={`${isSaved ? 'btn-success' : 'btn-secondary'} px-3 py-1.5 text-xs`}
-          >
-            {isSaved ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <BookMarked className="mr-1.5 h-3.5 w-3.5" />}
-            {saveLabel}
-          </button>
+          {!isSaved && onSave ? (
+            <button type="button" onClick={onSave} className="btn-secondary px-3 py-1.5 text-xs">
+              <BookMarked className="mr-1.5 h-3.5 w-3.5" />
+              保存到句子库
+            </button>
+          ) : null}
+          {isSaved ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/70 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              已在句子库
+            </span>
+          ) : null}
           <button type="button" onClick={() => void handleShare()} className="btn-secondary px-3 py-1.5 text-xs">
             <Share2 className="mr-1.5 h-3.5 w-3.5" />
             分享

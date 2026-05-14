@@ -26,6 +26,7 @@ import type {
 } from '../types';
 import { resolveReaderPurposeDepth, syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
 import { APP_VERSION } from '../lib/version';
+import { READER_DISPLAY_CHANGED_EVENT } from '../lib/displaySettings';
 
 type SentenceItem = {
   id: string;
@@ -102,6 +103,84 @@ type TermPopoverState = {
 };
 
 const READER_LEFT_SIDEBAR_COLLAPSED_KEY = 'deepread.readerLeftSidebarCollapsed';
+const TERM_POPOVER_SESSION_SIZE_KEY = 'deepread.termPopoverSessionSize';
+
+type TermPopoverLayout = { top: number; left: number; width: number; height: number };
+
+function getTermPopoverSizeLimits() {
+  if (typeof window === 'undefined') {
+    return { minW: 380, minH: 320, maxW: 640, maxH: 800 };
+  }
+  return {
+    minW: 380,
+    minH: 320,
+    maxW: Math.min(640, window.innerWidth - 32),
+    maxH: window.innerHeight - 80,
+  };
+}
+
+function readTermPopoverSessionSize(): Pick<TermPopoverLayout, 'width' | 'height'> | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = sessionStorage.getItem(TERM_POPOVER_SESSION_SIZE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as { width?: unknown; height?: unknown };
+    if (typeof parsed.width !== 'number' || typeof parsed.height !== 'number') {
+      return null;
+    }
+    const limits = getTermPopoverSizeLimits();
+    if (
+      parsed.width < limits.minW ||
+      parsed.width > limits.maxW ||
+      parsed.height < limits.minH ||
+      parsed.height > limits.maxH
+    ) {
+      return null;
+    }
+    return { width: parsed.width, height: parsed.height };
+  } catch {
+    return null;
+  }
+}
+
+function writeTermPopoverSessionSize(size: Pick<TermPopoverLayout, 'width' | 'height'>): void {
+  try {
+    sessionStorage.setItem(TERM_POPOVER_SESSION_SIZE_KEY, JSON.stringify(size));
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function getTermPopoverDefaultDimensions(): Pick<TermPopoverLayout, 'width' | 'height'> {
+  if (typeof window === 'undefined') {
+    return { width: 460, height: 480 };
+  }
+  const fromSession = readTermPopoverSessionSize();
+  if (fromSession) {
+    return fromSession;
+  }
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const maxAllowedW = Math.min(560, vw - 32);
+  const width = Math.max(420, Math.min(maxAllowedW, 460));
+  const maxContentH = Math.min(480, vh * 0.72, vh - 80);
+  const height = Math.max(320, Math.min(maxContentH, getTermPopoverSizeLimits().maxH));
+  return { width, height };
+}
+
+function clampTermPopoverLayout(layout: TermPopoverLayout): TermPopoverLayout {
+  const { minW, minH, maxW, maxH } = getTermPopoverSizeLimits();
+  const w = Math.min(maxW, Math.max(minW, layout.width));
+  const h = Math.min(maxH, Math.max(minH, layout.height));
+  const pad = 8;
+  const left = Math.max(pad, Math.min(layout.left, window.innerWidth - w - pad));
+  const top = Math.max(pad, Math.min(layout.top, window.innerHeight - h - pad));
+  return { top, left, width: w, height: h };
+}
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
 type ClearSelectedTermReason =
@@ -435,20 +514,31 @@ function InlineSentenceToolbar({
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.stopPropagation()}
     >
-      {actions.map((action) => (
-        <button
-          key={action.id}
-          type="button"
-          onClick={() => void handleActionClick(action)}
-          disabled={action.disabled || Boolean(loadingAction)}
-          className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
-        >
-          <span className="reader-inline-toolbar-icon">
-            {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
+      {actions.map((action) =>
+        action.variant === 'status' ? (
+          <span
+            key={action.id}
+            role="status"
+            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'} reader-inline-toolbar-button--status`}
+          >
+            <span className="reader-inline-toolbar-icon">{action.icon}</span>
+            <span>{action.label}</span>
           </span>
-          <span>{action.label}</span>
-        </button>
-      ))}
+        ) : (
+          <button
+            key={action.id}
+            type="button"
+            onClick={() => void handleActionClick(action)}
+            disabled={action.disabled || Boolean(loadingAction)}
+            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
+          >
+            <span className="reader-inline-toolbar-icon">
+              {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
+            </span>
+            <span>{action.label}</span>
+          </button>
+        ),
+      )}
       <button
         type="button"
         onClick={onClose}
@@ -500,20 +590,31 @@ function InlineTermToolbar({
           {truncateTermPreview(term)}
         </span>
       )}
-      {actions.map((action) => (
-        <button
-          key={action.id}
-          type="button"
-          onClick={() => void handleActionClick(action)}
-          disabled={action.disabled || Boolean(loadingAction)}
-          className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
-        >
-          <span className="reader-inline-toolbar-icon">
-            {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
+      {actions.map((action) =>
+        action.variant === 'status' ? (
+          <span
+            key={action.id}
+            role="status"
+            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'} reader-inline-toolbar-button--status`}
+          >
+            <span className="reader-inline-toolbar-icon">{action.icon}</span>
+            <span>{action.label}</span>
           </span>
-          <span>{action.label}</span>
-        </button>
-      ))}
+        ) : (
+          <button
+            key={action.id}
+            type="button"
+            onClick={() => void handleActionClick(action)}
+            disabled={action.disabled || Boolean(loadingAction)}
+            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
+          >
+            <span className="reader-inline-toolbar-icon">
+              {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
+            </span>
+            <span>{action.label}</span>
+          </button>
+        ),
+      )}
       <button
         type="button"
         onClick={onClose}
@@ -529,24 +630,28 @@ function InlineTermToolbar({
 
 function TermExplanationPopover({
   popover,
-  position,
+  layout,
   isExplainingTerm,
+  termAlreadyInVocabulary,
   onCopy,
   onSaveTerm,
   onRegenerate,
   onClose,
   onResetPosition,
   onDragStart,
+  onResizeStart,
 }: {
   popover: TermPopoverState;
-  position: { top: number; left: number; width: number };
+  layout: TermPopoverLayout;
   isExplainingTerm: boolean;
+  termAlreadyInVocabulary: boolean;
   onCopy: () => void;
   onSaveTerm: () => void;
   onRegenerate: () => void;
   onClose: () => void;
   onResetPosition: () => void;
   onDragStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizeStart: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
   const phonetic = termPopoverPhoneticDisplay(popover);
 
@@ -554,23 +659,24 @@ function TermExplanationPopover({
     <div
       data-term-popover="true"
       data-interactive="true"
-      className="reader-term-popover"
+      className="reader-term-popover reader-term-popover--framed relative"
       style={{
         position: 'fixed',
-        top: position.top,
-        left: position.left,
-        width: position.width,
+        top: layout.top,
+        left: layout.left,
+        width: layout.width,
+        height: layout.height,
         zIndex: 70,
       }}
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
       <div className="reader-term-popover-head" onPointerDown={onDragStart} title="拖拽移动">
-        <div className="min-w-0">
-          <p className="reader-term-popover-kicker">
-            {popover.source === 'ai' ? 'AI 语境解释' : '本地查词'}
-          </p>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+            <span className="reader-term-popover-title">
+              {popover.source === 'ai' ? 'AI 语境解释' : '本地查词'}
+            </span>
             <div className="reader-term-popover-chip" title={popover.term}>
               {truncateTermPreview(popover.term)}
             </div>
@@ -578,11 +684,11 @@ function TermExplanationPopover({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <GripHorizontal className="h-4 w-4 text-slate-400" />
-          <button type="button" onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
+          <GripHorizontal className="pointer-events-none h-4 w-4 text-slate-400" aria-hidden />
+          <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
-          <button type="button" onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
+          <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -593,27 +699,41 @@ function TermExplanationPopover({
       <div className="reader-term-popover-body calm-scrollbar">
         <MarkdownContent content={popover.explanation} />
       </div>
-      {(popover.provider || popover.model || popover.generatedAt) && (
-        <div className="reader-term-popover-meta">
-          {popover.provider ? <span>{popover.provider}</span> : null}
-          {popover.model ? <span>{popover.model}</span> : null}
-          {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
+      <div className="reader-term-popover-footer">
+        {(popover.provider || popover.model || popover.generatedAt) && (
+          <div className="reader-term-popover-meta">
+            {popover.provider ? <span>{popover.provider}</span> : null}
+            {popover.model ? <span>{popover.model}</span> : null}
+            {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
+          </div>
+        )}
+        <div className="reader-term-popover-actions">
+          <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
+            <Copy className="mr-1.5 h-3.5 w-3.5" />
+            复制解释
+          </button>
+          {termAlreadyInVocabulary ? (
+            <span className="reader-term-popover-vocab-status" role="status">
+              已在生词本
+            </span>
+          ) : (
+            <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-1.5 text-xs">
+              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+              加入生词本
+            </button>
+          )}
+          <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            {isExplainingTerm ? '生成中...' : '重新生成'}
+          </button>
         </div>
-      )}
-      <div className="reader-term-popover-actions">
-        <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
-          <Copy className="mr-1.5 h-3.5 w-3.5" />
-          复制解释
-        </button>
-        <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-1.5 text-xs">
-          <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-          加入生词
-        </button>
-        <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-          {isExplainingTerm ? '生成中...' : '重新生成'}
-        </button>
       </div>
+      <button
+        type="button"
+        className="reader-term-popover-resize"
+        aria-label="拖拽调整卡片大小"
+        onPointerDown={onResizeStart}
+      />
     </div>
   );
 }
@@ -631,8 +751,9 @@ export function Reader() {
   const [hoveredSentenceId, setHoveredSentenceId] = useState<string | null>(null);
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
   const [termPopover, setTermPopover] = useState<TermPopoverState | null>(null);
-  const [termPopoverPos, setTermPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [termPopoverLayout, setTermPopoverLayout] = useState<TermPopoverLayout | null>(null);
   const [isTermPopoverManual, setIsTermPopoverManual] = useState(false);
+  const [vocabRev, setVocabRev] = useState(0);
   const [selectedTermText, setSelectedTermText] = useState('');
   const [selectedTermSentenceId, setSelectedTermSentenceId] = useState<string | null>(null);
   const [selectedTermRange, setSelectedTermRange] = useState<TextRange | null>(null);
@@ -661,6 +782,26 @@ export function Reader() {
   const termSelectionAnchorEndIndexRef = useRef<number | null>(null);
   const lastHoveredTokenRef = useRef<string | null>(null);
   const readerPaperRef = useRef<HTMLDivElement | null>(null);
+  const readerRightPanelRef = useRef<HTMLDivElement | null>(null);
+  const termPopoverLayoutRef = useRef<TermPopoverLayout | null>(null);
+  const isTermPopoverManualRef = useRef(false);
+  const lastTermPopoverKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    termPopoverLayoutRef.current = termPopoverLayout;
+  }, [termPopoverLayout]);
+
+  useEffect(() => {
+    isTermPopoverManualRef.current = isTermPopoverManual;
+  }, [isTermPopoverManual]);
+
+  useEffect(() => {
+    const syncReaderSettingsFromStorage = () => {
+      setReaderSettings(storage.getReaderSettings());
+    };
+    window.addEventListener(READER_DISPLAY_CHANGED_EVENT, syncReaderSettingsFromStorage);
+    return () => window.removeEventListener(READER_DISPLAY_CHANGED_EVENT, syncReaderSettingsFromStorage);
+  }, []);
 
   const selectedDoc = useMemo(() => {
     return articles.find((article) => article.id === selectedDocId) ?? articles[0] ?? null;
@@ -950,8 +1091,11 @@ export function Reader() {
 
   const closeTermPopover = useCallback(() => {
     setTermPopover(null);
-    setTermPopoverPos(null);
+    setTermPopoverLayout(null);
+    termPopoverLayoutRef.current = null;
     setIsTermPopoverManual(false);
+    isTermPopoverManualRef.current = false;
+    lastTermPopoverKeyRef.current = null;
   }, []);
 
   const closeTermLayer = useCallback((reason: ClearSelectedTermReason) => {
@@ -1060,14 +1204,19 @@ export function Reader() {
     setSelectedReaderNoteId(null);
   };
 
-  const updateTermPopoverPosition = useCallback((range?: TextRange | null) => {
+  const updateTermPopoverPosition = useCallback((range?: TextRange | null, options?: { preserveSize?: boolean }) => {
     if (typeof window === 'undefined') {
       return;
     }
 
     const pad = 12;
-    const width = Math.min(380, window.innerWidth - pad * 2);
-    const height = 420;
+    const { width, height } =
+      options?.preserveSize && termPopoverLayoutRef.current
+        ? {
+            width: termPopoverLayoutRef.current.width,
+            height: termPopoverLayoutRef.current.height,
+          }
+        : getTermPopoverDefaultDimensions();
     const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
     const anchorRect = anchor?.getBoundingClientRect();
     const dockRect = document.querySelector<HTMLElement>('.reader-action-dock-inner')?.getBoundingClientRect();
@@ -1138,16 +1287,27 @@ export function Reader() {
     ].map((pos) => ({ left: clampLeft(pos.left), top: clampTop(pos.top) }));
 
     const picked = candidates.find(valid) ?? candidates[0]!;
-    setTermPopoverPos({ top: picked.top, left: picked.left, width });
+    const next = clampTermPopoverLayout({ top: picked.top, left: picked.left, width, height });
+    setTermPopoverLayout(next);
+    termPopoverLayoutRef.current = next;
   }, []);
 
-  const openTermPopover = useCallback((popover: TermPopoverState, range?: TextRange | null) => {
-    setTermPopover(popover);
-    if (!isTermPopoverManual) {
-      updateTermPopoverPosition(range ?? selectedTermRangeRef.current);
-      window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current));
-    }
-  }, [isTermPopoverManual, updateTermPopoverPosition]);
+  const openTermPopover = useCallback(
+    (popover: TermPopoverState, range?: TextRange | null) => {
+      const key = `${popover.term}\u0001${popover.sentence ?? ''}`;
+      if (lastTermPopoverKeyRef.current !== null && lastTermPopoverKeyRef.current !== key) {
+        isTermPopoverManualRef.current = false;
+        setIsTermPopoverManual(false);
+      }
+      lastTermPopoverKeyRef.current = key;
+      setTermPopover(popover);
+      if (!isTermPopoverManualRef.current) {
+        updateTermPopoverPosition(range ?? selectedTermRangeRef.current);
+        window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current));
+      }
+    },
+    [updateTermPopoverPosition],
+  );
 
   const resetReaderSelection = useCallback(() => {
     activeAnalyzeControllerRef.current?.abort();
@@ -1190,23 +1350,25 @@ export function Reader() {
     if (target?.closest('button')) {
       return;
     }
-    if (!termPopoverPos) {
+    const layout = termPopoverLayoutRef.current;
+    if (!layout) {
       return;
     }
 
     event.preventDefault();
+    isTermPopoverManualRef.current = true;
+    setIsTermPopoverManual(true);
     const startX = event.clientX;
     const startY = event.clientY;
-    const startPos = termPopoverPos;
-    const width = termPopoverPos.width;
-    const height = 420;
+    const startPos = { ...layout };
     const pad = 8;
 
     const handleMove = (moveEvent: PointerEvent) => {
-      const nextLeft = Math.max(pad, Math.min(startPos.left + moveEvent.clientX - startX, window.innerWidth - width - pad));
-      const nextTop = Math.max(pad, Math.min(startPos.top + moveEvent.clientY - startY, window.innerHeight - height - pad));
-      setIsTermPopoverManual(true);
-      setTermPopoverPos({ ...startPos, left: nextLeft, top: nextTop });
+      const w = startPos.width;
+      const h = startPos.height;
+      const nextLeft = Math.max(pad, Math.min(startPos.left + moveEvent.clientX - startX, window.innerWidth - w - pad));
+      const nextTop = Math.max(pad, Math.min(startPos.top + moveEvent.clientY - startY, window.innerHeight - h - pad));
+      setTermPopoverLayout((prev) => (prev ? { ...prev, left: nextLeft, top: nextTop } : prev));
     };
 
     const handleUp = () => {
@@ -1216,11 +1378,79 @@ export function Reader() {
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-  }, [termPopoverPos]);
+  }, []);
+
+  const handleTermPopoverResizeStart = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const layout = termPopoverLayoutRef.current;
+    if (!layout) {
+      return;
+    }
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startW = layout.width;
+    const startH = layout.height;
+    const resizeHandle = event.currentTarget;
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'nwse-resize';
+    try {
+      resizeHandle.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const limits = getTermPopoverSizeLimits();
+      const dw = moveEvent.clientX - startX;
+      const dh = moveEvent.clientY - startY;
+      const nextW = Math.min(limits.maxW, Math.max(limits.minW, startW + dw));
+      const nextH = Math.min(limits.maxH, Math.max(limits.minH, startH + dh));
+      isTermPopoverManualRef.current = true;
+      setIsTermPopoverManual(true);
+      setTermPopoverLayout((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        let { left, top } = prev;
+        const pad = 8;
+        if (left + nextW > window.innerWidth - pad) {
+          left = window.innerWidth - pad - nextW;
+        }
+        if (top + nextH > window.innerHeight - pad) {
+          top = window.innerHeight - pad - nextH;
+        }
+        left = Math.max(pad, left);
+        top = Math.max(pad, top);
+        return { left, top, width: nextW, height: nextH };
+      });
+    };
+
+    const handleUp = (upEvent: PointerEvent) => {
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      try {
+        resizeHandle.releasePointerCapture(upEvent.pointerId);
+      } catch {
+        /* ignore */
+      }
+      const cur = termPopoverLayoutRef.current;
+      if (cur) {
+        writeTermPopoverSessionSize({ width: cur.width, height: cur.height });
+      }
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+  }, []);
 
   const resetTermPopoverPosition = useCallback(() => {
+    isTermPopoverManualRef.current = false;
     setIsTermPopoverManual(false);
-    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange);
+    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange, { preserveSize: true });
   }, [selectedTermRange, updateTermPopoverPosition]);
 
   const openTermAnnotation = useCallback((sentence: SentenceItem, annotation: TermAnnotation) => {
@@ -1663,7 +1893,7 @@ export function Reader() {
       saved: true,
     });
     setAutoSaveStatus(panelState.analysis ? 'updated' : 'created');
-    showNotice(panelState.analysis ? '已更新句子库' : '已保存句子');
+    showNotice(panelState.analysis ? '已更新句子库' : '已保存到句子库');
   }, [activeSentence, panelState, readerSettings, upsertSentenceNote]);
 
   const handleSaveEditedAnalysis = useCallback((analysis: string) => {
@@ -1807,6 +2037,7 @@ export function Reader() {
       message: '已加入生词本，可在 Vocabulary 页面查看。',
     });
     showNotice('已加入生词本');
+    setVocabRev((n) => n + 1);
   }, [activeSentence, selectedDoc, selectedTermText, termExplanation]);
 
   const handleMarkImportant = useCallback(() => {
@@ -2320,99 +2551,123 @@ export function Reader() {
         : 18;
   const readerLineHeight = readerSettings.lineHeight === 'spacious' ? 2 : 1.75;
   const sidePanelFontSizePx = Math.min(readerFontSizePx - 2, 18);
-  const hasCurrentAnalysis = Boolean(
-    activeSentence?.savedNote?.analysis || (panelState.type === 'sentence' && panelState.analysis),
-  );
   const hasCurrentSentenceContent = Boolean(
     activeSentence?.savedNote ||
     (panelState.type === 'sentence' && (panelState.translation || panelState.localTranslationHint || panelState.analysis)),
   );
-  const sentenceToolbarActions = useMemo<DeepReadToolbarAction[]>(() => [
-    {
-      id: 'translate',
-      label: '翻译',
-      icon: <Languages className="h-4 w-4" />,
-      onClick: () => void handleTranslate(),
-      disabled: isTranslating || isAnalyzing,
-      color: 'blue',
-    },
-    {
-      id: 'analysis',
-      label: isAnalyzing ? '取消精读' : 'AI 精读',
-      icon: <Sparkles className="h-4 w-4" />,
-      onClick: () => {
-        if (isAnalyzing) {
-          handleCancelAnalyze();
-          return;
-        }
-        void handleAnalyze();
+  const sentenceInSentenceBank = Boolean(activeSentence?.savedNote);
+  const selectedTermInVocabulary = useMemo(() => {
+    const t = selectedTermText.trim().toLowerCase();
+    if (!t) {
+      return false;
+    }
+    return storage.getVocabulary().some((w) => w.word.trim().toLowerCase() === t);
+  }, [selectedTermText, vocabRev]);
+  const termPopoverTermInVocabulary = useMemo(() => {
+    if (!termPopover) {
+      return false;
+    }
+    const t = termPopover.term.trim().toLowerCase();
+    if (!t) {
+      return false;
+    }
+    return storage.getVocabulary().some((w) => w.word.trim().toLowerCase() === t);
+  }, [termPopover, vocabRev]);
+  const sentenceToolbarActions = useMemo<DeepReadToolbarAction[]>(() => {
+    const saveVariant: DeepReadToolbarAction['variant'] = sentenceInSentenceBank ? 'status' : 'action';
+    return [
+      {
+        id: 'translate',
+        label: '翻译',
+        icon: <Languages className="h-4 w-4" />,
+        onClick: () => void handleTranslate(),
+        disabled: isTranslating || isAnalyzing,
+        color: 'blue',
       },
-      disabled: isTranslating,
-      color: 'purple',
-    },
-    {
-      id: 'save-sentence',
-      label: hasCurrentAnalysis ? '已保存' : hasCurrentSentenceContent ? '保存句子' : '保存句子',
-      icon: hasCurrentAnalysis ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />,
-      onClick: handleSaveSentenceNote,
-      disabled: hasCurrentAnalysis || panelState.type !== 'sentence',
-      color: 'green',
-    },
-  ], [
+      {
+        id: 'analysis',
+        label: isAnalyzing ? '取消精读' : 'AI 精读',
+        icon: <Sparkles className="h-4 w-4" />,
+        onClick: () => {
+          if (isAnalyzing) {
+            handleCancelAnalyze();
+            return;
+          }
+          void handleAnalyze();
+        },
+        disabled: isTranslating,
+        color: 'purple',
+      },
+      {
+        id: 'save-sentence',
+        variant: saveVariant,
+        label: sentenceInSentenceBank ? '已在句子库' : '保存到句子库',
+        icon: sentenceInSentenceBank ? <Check className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />,
+        onClick: handleSaveSentenceNote,
+        disabled: saveVariant === 'action' && (panelState.type !== 'sentence' || !hasCurrentSentenceContent),
+        color: 'green',
+      },
+    ];
+  }, [
     handleAnalyze,
     handleCancelAnalyze,
     handleSaveSentenceNote,
     handleTranslate,
-    hasCurrentAnalysis,
     hasCurrentSentenceContent,
     isAnalyzing,
     isTranslating,
-    panelState,
+    panelState.type,
+    sentenceInSentenceBank,
   ]);
-  const termToolbarActions = useMemo<DeepReadToolbarAction[]>(() => [
-    {
-      id: 'local',
-      label: '本地查词',
-      icon: <Search className="h-4 w-4" />,
-      onClick: handleLocalLookupTerm,
-      color: 'blue',
-    },
-    {
-      id: 'term-ai',
-      label: 'AI 语境解释',
-      icon: <Sparkles className="h-4 w-4" />,
-      onClick: () => void handleExplainTerm(),
-      disabled: isExplainingTerm,
-      color: 'purple',
-    },
-    {
-      id: 'vocab',
-      label: '加入生词',
-      icon: <BookOpen className="h-4 w-4" />,
-      onClick: () => handleAddTerm(),
-      color: 'green',
-    },
-    {
-      id: 'mark',
-      label: '标记重点',
-      icon: <Highlighter className="h-4 w-4" />,
-      onClick: handleMarkImportant,
-      color: 'amber',
-    },
-    {
-      id: 'note',
-      label: '添加笔记',
-      icon: <MessageSquare className="h-4 w-4" />,
-      onClick: () => handleOpenNoteDraft(),
-      color: 'rose',
-    },
-  ], [
+  const termToolbarActions = useMemo<DeepReadToolbarAction[]>(() => {
+    const vocabVariant: DeepReadToolbarAction['variant'] = selectedTermInVocabulary ? 'status' : 'action';
+    return [
+      {
+        id: 'local',
+        label: '本地查词',
+        icon: <Search className="h-4 w-4" />,
+        onClick: handleLocalLookupTerm,
+        color: 'blue',
+      },
+      {
+        id: 'term-ai',
+        label: 'AI 语境解释',
+        icon: <Sparkles className="h-4 w-4" />,
+        onClick: () => void handleExplainTerm(),
+        disabled: isExplainingTerm,
+        color: 'purple',
+      },
+      {
+        id: 'vocab',
+        variant: vocabVariant,
+        label: selectedTermInVocabulary ? '已在生词本' : '加入生词本',
+        icon: <BookOpen className="h-4 w-4" />,
+        onClick: () => handleAddTerm(),
+        color: 'green',
+      },
+      {
+        id: 'mark',
+        label: '标记重点',
+        icon: <Highlighter className="h-4 w-4" />,
+        onClick: handleMarkImportant,
+        color: 'amber',
+      },
+      {
+        id: 'note',
+        label: '添加笔记',
+        icon: <MessageSquare className="h-4 w-4" />,
+        onClick: () => handleOpenNoteDraft(),
+        color: 'rose',
+      },
+    ];
+  }, [
     handleAddTerm,
     handleExplainTerm,
     handleLocalLookupTerm,
     handleMarkImportant,
     handleOpenNoteDraft,
     isExplainingTerm,
+    selectedTermInVocabulary,
   ]);
 
   const [readerDockPos, setReaderDockPos] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -2431,7 +2686,7 @@ export function Reader() {
 
     const pad = 8;
     const gap = 14;
-    const dockMaxW = Math.min(360, window.innerWidth - pad * 2);
+    const dockMaxW = Math.min(480, window.innerWidth - pad * 2);
     const clampLeftDock = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - dockMaxW - pad));
 
     const sr = anchor.getBoundingClientRect();
@@ -2440,9 +2695,9 @@ export function Reader() {
       selectedTermSentenceId === activeSentence.id &&
       Boolean(selectedTermText.trim());
 
-    const estSentenceBlock = 88;
-    const estTermBlock = 108;
-    const innerGap = 10;
+    const estSentenceBlock = 118;
+    const estTermBlock = 152;
+    const innerGap = 12;
     const dockH = estSentenceBlock + (hasTermSelection ? innerGap + estTermBlock : 0);
 
     const fitsBelow = sr.bottom + gap + dockH <= window.innerHeight - pad;
@@ -2522,12 +2777,27 @@ export function Reader() {
       return;
     }
     const range = selectedTermRangeRef.current ?? selectedTermRange;
-    const handler = () => updateTermPopoverPosition(range);
+    const handler = () => {
+      if (isTermPopoverManualRef.current) {
+        setTermPopoverLayout((prev) => (prev ? clampTermPopoverLayout(prev) : prev));
+      } else {
+        updateTermPopoverPosition(range);
+      }
+    };
     const paper = readerPaperRef.current;
-    paper?.addEventListener('scroll', handler, { passive: true });
+    const rightPanel = readerRightPanelRef.current;
+    const layoutMain = paper?.closest('main');
+    const scrollOpts: AddEventListenerOptions = { passive: true, capture: true };
+    paper?.addEventListener('scroll', handler, scrollOpts);
+    rightPanel?.addEventListener('scroll', handler, scrollOpts);
+    layoutMain?.addEventListener('scroll', handler, scrollOpts);
+    window.addEventListener('scroll', handler, scrollOpts);
     window.addEventListener('resize', handler);
     return () => {
-      paper?.removeEventListener('scroll', handler);
+      paper?.removeEventListener('scroll', handler, scrollOpts);
+      rightPanel?.removeEventListener('scroll', handler, scrollOpts);
+      layoutMain?.removeEventListener('scroll', handler, scrollOpts);
+      window.removeEventListener('scroll', handler, scrollOpts);
       window.removeEventListener('resize', handler);
     };
   }, [selectedTermRange, termPopover, updateTermPopoverPosition]);
@@ -2855,7 +3125,7 @@ export function Reader() {
               Reader Tools
             </h3>
             <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-              T 翻译 · A 精读 · S 保存 · B 标重点 · N 笔记 · W 解释词 · V 加生词 · Esc 取消
+              T 翻译 · A 精读 · S 保存到句子库 · B 标重点 · N 笔记 · W 解释词 · V 加入生词本 · Esc 取消
             </p>
           </div>
 
@@ -3010,7 +3280,7 @@ export function Reader() {
                     className="btn-success w-full py-1.5"
                   >
                     <BookOpen className="mr-2 h-4 w-4 opacity-70" />
-                    加入生词/短语
+                    整句加入生词本
                   </button>
                 </div>
               </div>
@@ -3150,14 +3420,8 @@ export function Reader() {
               model={panelState.analysisModel}
               provider={panelState.analysisProvider}
               autoSaved={panelState.saved}
-              autoSaveLabel={
-                autoSaveStatus === 'created'
-                  ? '已自动保存'
-                  : autoSaveStatus === 'updated'
-                    ? '已更新句子库'
-                    : panelState.saved
-                      ? '已自动保存'
-                      : '保存到句子库'
+              bankSyncHint={
+                autoSaveStatus === 'updated' ? 'updated' : autoSaveStatus === 'created' ? 'created' : 'idle'
               }
               onSave={panelState.saved ? undefined : handleSaveSentenceNote}
               onRegenerate={panelState.analysis ? () => void handleAnalyze({ force: true }) : undefined}
@@ -3225,7 +3489,7 @@ export function Reader() {
           {panelState.type === 'added' && (
             <div className="message-success p-3">
               <p className="text-sm font-medium">
-                保存成功
+                已加入生词本
               </p>
               <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">
                 "{panelState.text}"
@@ -3252,12 +3516,12 @@ export function Reader() {
             >
               <div className="pointer-events-auto reader-action-dock-inner">
                 <div className="reader-action-dock__zone reader-action-dock__zone--sentence">
-                  <p className="reader-dock-zone-label">句子</p>
+                  <p className="reader-dock-zone-label">本句</p>
                   <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
                 </div>
                 {selectedTermSentenceId === activeSentence.id && selectedTermText.trim() && selectedTermRange ? (
                   <div className="reader-action-dock__zone reader-action-dock__zone--term">
-                    <p className="reader-dock-zone-label">划词</p>
+                    <p className="reader-dock-zone-label">选词</p>
                     <div className="reader-dock-term-chip" title={selectedTermText}>
                       {selectedTermText.length > 72 ? `${selectedTermText.slice(0, 72)}…` : selectedTermText}
                     </div>
@@ -3275,18 +3539,20 @@ export function Reader() {
           )
         : null}
 
-      {termPopover && termPopoverPos
+      {termPopover && termPopoverLayout
         ? createPortal(
             <TermExplanationPopover
               popover={termPopover}
-              position={termPopoverPos}
+              layout={termPopoverLayout}
               isExplainingTerm={isExplainingTerm}
+              termAlreadyInVocabulary={termPopoverTermInVocabulary}
               onCopy={handleCopyTermExplanation}
               onSaveTerm={handleSaveTermFromPopover}
               onRegenerate={handleRegenerateTermExplanation}
               onClose={closeTermPopover}
               onResetPosition={resetTermPopoverPosition}
               onDragStart={handleTermPopoverDragStart}
+              onResizeStart={handleTermPopoverResizeStart}
             />,
             document.body,
           )

@@ -48,6 +48,15 @@ src/pages/
 
 ## v0.3.9 精读展示层级与 Reader 工具条
 
+### v0.3.9-r10 Popover 尺寸 / 手动位 / Resize + 全局显示 + Settings + Save 语义
+
+- **尺寸**：`getTermPopoverDefaultDimensions` 宽度在 **420–560px**（随视口 clamp）、高度 **≤72vh** 且 **≤viewport−80px**；`reader-term-popover-body` 去掉固定 `max-h`，由外层 `flex` + `style` 宽高撑满，保证「学习卡」体量。
+- **手动位**：`isTermPopoverManual` + ref；拖拽与 resize 均置 `manualPosition`；`useEffect` 监听 `readerPaper`、`readerRightPanel`、`paper.closest('main')` 的 scroll，以及 **`window` `scroll`（`capture: true`）** 与 `resize`：手动时仅 `clampTermPopoverLayout`。
+- **Resize**：右下角 handle；`pointer` 移动过程 `body.userSelect=none`；`setPointerCapture`；`writeTermPopoverSessionSize` 在 `pointerup` 写入 `sessionStorage`。
+- **Dock 文案**：句子 **保存到句子库 / 已在句子库**；选词 **加入生词本 / 已在生词本**（popover 同步）。
+- **Settings**：`PageShell` 与常规页同宽；`persistReaderDisplayPreferences` → `html[data-app-font-scale|data-app-density|data-app-page-margin]`；`Layout` 顶栏标题改为 `text-2xl` 以随根字号缩放。
+- **Close Reading**：底部 chip 去掉与「已自动保存」重复的「已写入句子库」行；次要按钮文案 **保存到句子库**。
+
 ### v0.3.9-r9 Popover 关闭、音标解析、默认收起、Markdown 强调
 
 - **Popover 关闭**：在 `termPopover` 打开期间，`document` 监听 **`pointerup`（冒泡）**：若 `event.target` 不在 `[data-term-popover="true"]` 内则 `closeTermPopover()`。这样句 dock / 划词 dock 的 `mousedown preventDefault` 不再抢先于「关闭」逻辑，按钮的 **click** 仍能触发。popover 根节点仍 `stopPropagation` mousedown/click 以免误触底层。

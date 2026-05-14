@@ -30,6 +30,10 @@ const DEFAULT_READER_SETTINGS: Settings = {
   fontSize: 'medium',
   lineHeight: 'comfortable',
   theme: 'auto',
+  globalFontSize: 'medium',
+  interfaceDensity: 'comfortable',
+  pageMargin: 'normal',
+  closeReadingDefaultCollapsed: true,
   translationMode: 'ai',
   analysisPurpose: 'comprehension',
   outputDepth: 'deep',
@@ -314,10 +318,39 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
   const syncedLegacyMode = analysisPurposeToLegacyMode(analysisPurpose);
   const syncedLegacyDetail = outputDepthToLegacyDetailLevel(outputDepth);
 
+  const globalFontSize =
+    settings?.globalFontSize === 'small' ||
+    settings?.globalFontSize === 'medium' ||
+    settings?.globalFontSize === 'large' ||
+    settings?.globalFontSize === 'extraLarge'
+      ? settings.globalFontSize
+      : DEFAULT_READER_SETTINGS.globalFontSize;
+
+  const interfaceDensity =
+    settings?.interfaceDensity === 'comfortable' ||
+    settings?.interfaceDensity === 'compact' ||
+    settings?.interfaceDensity === 'spacious'
+      ? settings.interfaceDensity
+      : DEFAULT_READER_SETTINGS.interfaceDensity;
+
+  const pageMargin =
+    settings?.pageMargin === 'narrow' || settings?.pageMargin === 'wide'
+      ? settings.pageMargin
+      : DEFAULT_READER_SETTINGS.pageMargin;
+
+  const closeReadingDefaultCollapsed =
+    typeof settings?.closeReadingDefaultCollapsed === 'boolean'
+      ? settings.closeReadingDefaultCollapsed
+      : DEFAULT_READER_SETTINGS.closeReadingDefaultCollapsed;
+
   return {
     fontSize,
     lineHeight,
     theme,
+    globalFontSize,
+    interfaceDensity,
+    pageMargin,
+    closeReadingDefaultCollapsed,
     translationMode,
     analysisPurpose,
     outputDepth,
