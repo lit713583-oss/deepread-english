@@ -29,7 +29,6 @@ import {
   formatAnalysisMarkdown,
   normalizeInput,
   normalizeRawAnalysisForParsing,
-  parseBracketOutlineSections,
   parseRawAnalysisToViewSections,
   reorderAnalysisMarkdownByPurpose,
   splitMarkdownSectionsInDocumentOrder,
@@ -136,16 +135,10 @@ function toViewSections(markdown?: string): AnalysisSection[] {
     return [];
   }
 
-  const bracketSecs = parseBracketOutlineSections(markdown);
-  let source: Array<{ key: string; index: number; title: string; content: string }>;
-
-  if (bracketSecs && bracketSecs.length >= 2) {
-    source = bracketSecs;
-  } else {
-    const rawParsed = parseRawAnalysisToViewSections(markdown);
-    const prepped = normalizeInput(normalizeRawAnalysisForParsing(markdown));
-    source = rawParsed.length > 0 ? rawParsed : splitMarkdownSectionsInDocumentOrder(prepped);
-  }
+  const rawParsed = parseRawAnalysisToViewSections(markdown);
+  const prepped = normalizeInput(normalizeRawAnalysisForParsing(markdown));
+  const source: Array<{ key: string; index: number; title: string; content: string }> =
+    rawParsed.length > 0 ? rawParsed : splitMarkdownSectionsInDocumentOrder(prepped);
 
   return source.map((s, i) => ({
     key: s.key,

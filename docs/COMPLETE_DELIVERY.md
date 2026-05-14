@@ -539,4 +539,26 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r6 追加交付（集中修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/types/index.ts` | 新增 `TermAnnotation`，保存文章 / 句子 / range / AI 解释 / provider / model |
+| `src/lib/storage.ts` | 新增 `deepread.termAnnotations` 读写与 upsert；兼容缺 range 的旧式 selectedText fallback |
+| `src/pages/Reader.tsx` | AI 语境解释成功后写入 annotation；正文淡紫持久标注；点击已标注 term 直接复用旧解释；空白 / Esc 关闭 term 层；dock 间距提升 |
+| `src/lib/analysisFormatter.ts` | 新增 direct parser pipeline：`normalizeRawAnalysisInput`、`detectOutlineBlocks`、`buildHierarchicalAnalysisTree`、`mapTreeToViewSections` |
+| `src/components/DeepReadAnalysisCard.tsx` | 展示层直接走 direct parser；不再优先依赖 bracket-only shortcut；保存原始中文稿即可分层 |
+| `src/index.css` | Reader dock 独立 UI 层强化；saved term annotation 视觉态；Dashboard overview 顶部统一 |
+| `src/pages/Dashboard.tsx` | 顶部结构改为 overview，导入按钮、Stats、Featured、Recent 同宽同节奏 |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 v0.3.9-r6 与新存储 key |
+
+### 验证
+
+- `npm.cmd run lint` 已通过。
+- `npm.cmd run build` 已通过；Vite 仍提示 chunk size warning（非失败）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

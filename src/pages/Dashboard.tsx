@@ -1,35 +1,36 @@
 import { Link } from 'react-router-dom';
 import { PageSection, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
 import { mockDocuments, mockVocabulary } from '../mocks/data';
+import { storage } from '../lib/storage';
 
 export function Dashboard() {
-  const recentVocabulary = mockVocabulary.slice(0, 5);
+  const articles = storage.initializeArticles(mockDocuments);
+  const vocabulary = storage.getVocabulary();
+  const featuredArticles = articles.length > 0 ? articles : mockDocuments;
+  const recentVocabulary = (vocabulary.length > 0 ? vocabulary : mockVocabulary).slice(0, 5);
 
   return (
     <PageShell className="dashboard-home">
       <div className="dashboard-page">
-        <section className="dashboard-hero">
-          <div className="dashboard-hero-grid">
+        <section className="dashboard-overview">
+          <div className="dashboard-overview-head">
             <div className="min-w-0">
-              <p className="page-kicker">Desktop close reading</p>
-              <h1 className="page-title mt-2">Welcome to DeepRead English</h1>
-              <p className="page-description mt-2 max-w-2xl">
-                Improve your English reading skills with curated articles and interactive learning tools
+              <h1 className="page-title">DeepRead English</h1>
+              <p className="page-description">
+                Your close reading workspace for articles, sentence analysis, vocabulary, and review.
               </p>
             </div>
-            <div className="dashboard-hero__actions">
-              <Link to="/import" className="btn-primary whitespace-nowrap">
-                导入文章
-              </Link>
-            </div>
+            <Link to="/import" className="btn-primary dashboard-import-action whitespace-nowrap">
+              导入文章
+            </Link>
           </div>
-        </section>
 
-        <StatsGrid>
-          <StatCard value={mockDocuments.length} label="Articles Available" />
-          <StatCard value={mockVocabulary.length} label="Words Saved" />
-          <StatCard value={12} label="Total Reading Time (hours)" />
-        </StatsGrid>
+          <StatsGrid>
+            <StatCard value={featuredArticles.length} label="Articles Available" />
+            <StatCard value={vocabulary.length || mockVocabulary.length} label="Words Saved" />
+            <StatCard value={12} label="Total Reading Time (hours)" />
+          </StatsGrid>
+        </section>
 
         <PageSection
           title="Featured Articles"
@@ -40,7 +41,7 @@ export function Dashboard() {
           }
         >
           <div className="dashboard-card-grid">
-            {mockDocuments.map((doc) => (
+            {featuredArticles.map((doc) => (
               <Link
                 key={doc.id}
                 to={`/reader?doc=${doc.id}`}

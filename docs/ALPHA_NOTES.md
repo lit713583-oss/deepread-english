@@ -44,6 +44,33 @@
 
 ---
 
+## v0.3.9-r6 测试笔记（Reader UX + Term Annotation + Direct Parser Rescue）
+
+- **原因**：v0.3.9-r5 人工验收仍未通过（dock 视觉弱、AI 语境查词无法形成正文持久标注与复用、Close Reading 原始中文稿保存后仍可能单层）。
+- **范围**：集中修复 Reader dock、term annotation 缓存 / 标注 / 复用、Close Reading direct parser；顺带确认 Vocabulary 详情跳转与 Dashboard 顶部对齐。
+
+### 本轮修复点
+
+- Reader dock 改为更明确的独立 action dock，Sentence Actions / Term Actions 分区；term chip 截断；空白点击关闭 term 层；Esc 先清 term 再清句子。
+- 新增 `TermAnnotation` 与 `deepread.termAnnotations`；AI 语境解释成功后按 article + sentence + range 保存；正文显示淡紫 saved annotation；再次点击直接打开旧解释。
+- Close Reading 新增 direct parser pipeline，不要求先点「规范化为 Markdown」；原始【原句】【1. 句子主干】等中文精读文本保存后应直接多模块展示。
+- Vocabulary 主区域 / 查看详情路由、展开 / 删除 / 状态防误跳；详情页音标优先级与“暂无音标”。
+- Dashboard 顶部改为统一 overview，减少孤立 Hero 卡感。
+
+### 剩余观察
+
+- 多个 annotation 与重点 / 笔记重叠时，视觉层级是否足够清楚。
+- 极长中文讲义标题、非标准标题或混合编号是否仍会落入「其他」。
+- Vite build 仍有 chunk size warning，当前不影响构建结果。
+
+### 待你验收
+
+- AI 解释是否真正不重复请求，可通过网络面板或 API 消耗观察。
+- 直接粘贴原始中文精读文本后的模块归类是否符合教学习惯。
+- Dashboard overview 在常用窗口宽度下是否仍自然。
+
+---
+
 ## v0.3.9-r5 测试笔记（Dock 视觉 + 直接解析 + Vocabulary 路由 + Dashboard）
 
 - **原因**：v0.3.9-r4 人工验收仍未通过（停靠栏视觉偏厚重、原始【】讲义保存后右侧仍单分层、词条详情路由未生效、Dashboard Hero 仍像孤立标题）。

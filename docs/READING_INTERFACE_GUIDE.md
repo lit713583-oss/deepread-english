@@ -74,6 +74,14 @@ src/pages/
 - **精读**：`parseBracketOutlineSections` 按独占行 `【标题】` 切段（≥2 段才启用）；`normalizeRawAnalysisForParsing` 处理「标题与正文同一行」；`analysisHierarchy` 分组前标题与 formatter 同样剥离 `【】` 与 `1.` 前缀，避免整段落入「其他」。
 - **Reader**：dock 仅视觉 polish，类名见 `index.css`（`reader-action-dock-inner`、`reader-dock-zone-label` 等）。
 
+### v0.3.9-r6 Direct Parser + Term Annotation Cache
+
+- **Direct parser pipeline**：`parseRawAnalysisToViewSections` 现在直接调用 `normalizeRawAnalysisInput` → `detectOutlineBlocks` → `buildHierarchicalAnalysisTree` → `mapTreeToViewSections`。支持 `【原句】`、`【1. 句子主干】`、`【一、...】`、`1. xxx`、`三、xxx`、`**句子结构**`、`xxx：` 等标题；保存编辑区原始中文精读文本后，右侧立即按模块 / section 展示。
+- **Markdown 规范化定位**：「规范化为 Markdown」仍保留，但只是辅助整理按钮；展示层不依赖用户先点击它。
+- **Term annotation storage**：AI 语境解释成功后写入 `deepread.termAnnotations`。优先匹配 `sourceArticleId + sentenceId + startOffset + endOffset`，旧数据可用 `selectedText` / Vocabulary AI 内容 fallback。
+- **Reader 状态层级**：`reader-inline-selected-term` 表示临时选中；`reader-inline-term-annotation` 表示已保存 AI annotation；`reader-inline-note` / `reader-inline-user-note` 保留重点和笔记态。点击已保存 annotation 直接打开旧 AI 内容，不重新请求。
+- **Dock 交互**：统一 dock 分为 Sentence Actions 与 Term Actions；空白点击关闭 term 层，Esc 先清 term 再清句子。
+
 ### v0.3.9-r4 直接解析与停靠栏
 
 - **精读**：`DeepReadAnalysisCard` 的 `toViewSections` 引入直接解析路径；编辑区按钮「**规范化为 Markdown**」= 原 `formatAnalysisMarkdown`，可选。

@@ -384,3 +384,12 @@ src/App.tsx                      # 已更新：添加新路由
 - **Vocabulary**：卡片可点击区域进入 `/vocabulary/:id`；「查看详情」Link；展开与次要操作 `stopPropagation`；侧栏 Vocabulary 在详情页保持激活。
 - **Dashboard**：统一 `dashboard-page` 容器宽度；Hero 与 Stats、Featured、Recent 同左缘与 View All 对齐。
 - **版本**：`APP_VERSION` = `0.3.9-r5`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r5`）。
+
+## v0.3.9-r6 Reader UX + Term Annotation + Direct Parser Rescue（简要）
+
+- **Reader dock**：保留单一 `reader-action-dock`，锚定 active sentence 下方（空间不足上翻），间距提升到约 16px；白底 / 玻璃 / 边框 / 阴影更明确；Sentence Actions 与 Term Actions 分区，term chip 截断并带 title。
+- **AI 语境查词缓存**：新增 `TermAnnotation` 与 `deepread.termAnnotations`；AI 解释成功后按 `sourceArticleId + sentenceId + startOffset + endOffset` 持久保存，正文以淡紫底 + 小点标注；再次点击已标注 term 直接复用旧解释，旧 vocabulary AI 内容可 fallback。
+- **点击与 Esc**：点击空白关闭 term 层但保留 active sentence 与已保存 annotation；Esc 先清 selected term，再取消 active sentence。
+- **Close Reading direct parser**：新增 `normalizeRawAnalysisInput` → `detectOutlineBlocks` → `buildHierarchicalAnalysisTree` → `mapTreeToViewSections`；保存原始中文精读稿后直接分层展示，「规范化为 Markdown」仅为可选整理工具。
+- **Vocabulary / Dashboard**：Vocabulary 主卡与「查看详情」进入 `/vocabulary/:id`，展开 / 删除 / 状态不跳转；Dashboard 顶部改为统一 overview 区，Hero、导入按钮、Stats、Featured、Recent 共用同一宽度节奏。
+- **版本**：`APP_VERSION` = `0.3.9-r6`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r6`）。

@@ -483,6 +483,25 @@ export type AnalysisViewSection = {
   content: string;
 };
 
+type OutlineBlock = {
+  title: string;
+  canonicalTitle: string;
+  displayTitle: string;
+  level: number;
+  bodyLines: string[];
+  order: number;
+};
+
+type AnalysisTreeNode = {
+  title: string;
+  canonicalTitle: string;
+  displayTitle: string;
+  level: number;
+  content: string;
+  children: AnalysisTreeNode[];
+  order: number;
+};
+
 /** 粘贴讲义体预处理：【标题】与正文挤在同一行时拆行，便于解析 */
 export function normalizeRawAnalysisForParsing(text: string): string {
   let s = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -539,6 +558,144 @@ export function parseBracketOutlineSections(raw: string): AnalysisViewSection[] 
   }));
 }
 
+export function normalizeRawAnalysisInput(text: string): string {
+  return normalizeInput(normalizeRawAnalysisForParsing(text))
+    .replace(/^[\t ]+/gm, '')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function headingLevelFromRaw(rawLine: string, canonicalTitle: string): number {
+  const trimmed = rawLine.trim();
+  if (/^#{1,2}\s/.test(trimmed) || /^【/.test(trimmed) || canonicalTitle === '原句') {
+    return 1;
+  }
+  if (/^#{3}\s/.test(trimmed) || /^\*\*.+\*\*[:：]?\s*$/.test(trimmed)) {
+    return 2;
+  }
+  if (/[:：]\s*$/.test(trimmed)) {
+    return 3;
+  }
+  return 2;
+}
+
+export function detectOutlineBlocks(raw: string): OutlineBlock[] {
+  const normalized = normalizeRawAnalysisInput(raw);
+  const blocks = detectBlocks(normalized);
+  const outline: OutlineBlock[] = [];
+  let current: OutlineBlock | null = null;
+  let order = 0;
+
+  const pushContent = (content: string) => {
+    if (!content.trim()) {
+      return;
+    }
+    if (!current) {
+      order += 1;
+      current = {
+        title: '精读笔记',
+        canonicalTitle: '精读笔记',
+        displayTitle: '精读笔记',
+        level: 1,
+        bodyLines: [],
+        order,
+      };
+      outline.push(current);
+    }
+    current.bodyLines.push(content);
+  };
+
+  for (const block of blocks) {
+    if (block.type === 'heading') {
+      const detected = detectHeading(block.rawLine);
+      if (!detected) {
+        pushContent(block.rawLine);
+        continue;
+      }
+      const canonicalTitle = mapTitleToCanonical(detected.inner);
+      order += 1;
+      current = {
+        title: detected.inner,
+        canonicalTitle,
+        displayTitle: buildDisplayHeading(detected.displayInner, canonicalTitle),
+        level: headingLevelFromRaw(block.rawLine, canonicalTitle),
+        bodyLines: [],
+        order,
+      };
+      outline.push(current);
+      continue;
+    }
+
+    pushContent(blockToString(block));
+  }
+
+  return outline;
+}
+
+export function buildHierarchicalAnalysisTree(blocks: OutlineBlock[]): AnalysisTreeNode[] {
+  const roots: AnalysisTreeNode[] = [];
+  const stack: AnalysisTreeNode[] = [];
+
+  for (const block of blocks) {
+    const node: AnalysisTreeNode = {
+      title: block.title,
+      canonicalTitle: block.canonicalTitle,
+      displayTitle: block.displayTitle,
+      level: block.level,
+      content: beautifySubheadingsInContent(block.bodyLines.join('\n\n').trim()),
+      children: [],
+      order: block.order,
+    };
+
+    while (stack.length && stack[stack.length - 1]!.level >= node.level) {
+      stack.pop();
+    }
+
+    const parent = stack[stack.length - 1];
+    if (parent) {
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+    stack.push(node);
+  }
+
+  return roots;
+}
+
+function treeNodeToSections(nodes: AnalysisTreeNode[], depth = 0): AnalysisViewSection[] {
+  const sections: AnalysisViewSection[] = [];
+
+  for (const node of nodes) {
+    const childContent = node.children
+      .map((child) => {
+        const heading = `${'#'.repeat(Math.min(4, depth + 3))} ${child.displayTitle}`;
+        const nested = treeNodeToSections(child.children, depth + 1)
+          .map((section) => `${'#'.repeat(Math.min(5, depth + 4))} ${section.title}\n${section.content}`.trim())
+          .join('\n\n');
+        return [heading, child.content, nested].filter(Boolean).join('\n\n');
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    const content = [node.content, childContent].filter(Boolean).join('\n\n').trim();
+
+    sections.push({
+      key: `direct-${node.order}-${node.canonicalTitle}-${node.displayTitle.slice(0, 18)}`,
+      index: sections.length + 1,
+      title: node.displayTitle || node.canonicalTitle || node.title,
+      content,
+    });
+  }
+
+  return sections;
+}
+
+export function mapTreeToViewSections(tree: AnalysisTreeNode[]): AnalysisViewSection[] {
+  return treeNodeToSections(tree).map((section, index) => ({
+    ...section,
+    index: index + 1,
+  }));
+}
+
 /**
  * 从原始精读文本直接解析小节（【原句】、# / ##、1. xxx、**标题** 等），不依赖先「规范化为 Markdown」。
  * 与 `formatAnalysisMarkdown` 共用 `detectBlocks` + `createSections` 管线，保文档顺序。
@@ -548,19 +705,15 @@ export function parseRawAnalysisToViewSections(markdown?: string): AnalysisViewS
     return [];
   }
 
-  const normalized = normalizeInput(normalizeRawAnalysisForParsing(markdown));
-  const blocks = detectBlocks(normalized);
-  const sections = createSections(blocks);
-  if (sections.length === 0) {
-    return [];
+  const outlineBlocks = detectOutlineBlocks(markdown);
+  const tree = buildHierarchicalAnalysisTree(outlineBlocks);
+  const directSections = mapTreeToViewSections(tree);
+
+  if (directSections.length > 0) {
+    return directSections;
   }
 
-  return sections.map((sec, i) => ({
-    key: `${sec.originalIndex}-${sec.canonicalKey}-${i}`,
-    index: i + 1,
-    title: (sec.displayHeading || sec.normalizedTitle || sec.originalTitle).trim() || 'Section',
-    content: sec.content.trim(),
-  }));
+  return [];
 }
 
 export function splitMarkdownSectionsInDocumentOrder(markdown?: string): AnalysisViewSection[] {

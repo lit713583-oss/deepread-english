@@ -115,10 +115,48 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-### v0.3.9-r5（手动测试 — 结果不填）
+### v0.3.9-r5 人工验收补充
 
-- [ ] Reader 停靠栏视觉：轻玻璃、细阴影、两行分区（Sentence / Term）、chip 可读；dark mode 对比度；整体不厚重、不与右侧 Close Reading 抢视觉。
-- [ ] Reader 停靠栏行为：仍锚定激活句下/上、不挡正文、不压 active sentence；Esc / 选词保留等行为与 r4 一致。
-- [ ] Close Reading：编辑区粘贴验收用例全文（含【原句】…【9. 轮到你仿写】），**保存且不点**「规范化为 Markdown」，右侧须 **多个一级模块/小节**，顺序与原文一致、无明显丢段；加粗小标题、列表、结构卡、同义替换、仿写区层级可辨。
-- [ ] Vocabulary：点击卡片主体进入 `/vocabulary/:id`；点击「查看详情」进入详情；点击「展开」仅展开；删除 / 状态不误跳转；详情含音标与 Markdown；无 id 的旧数据仍能打开详情（兼容策略）；找不到 id 时空态与返回。
-- [ ] Dashboard：Hero 与 Stats / Featured / Recently 同宽、左缘与「View All」右缘对齐；窄屏下 Hero 按钮换行自然。
+- [ ] Reader dock 视觉清晰、位置舒适
+  - 结果：未通过
+  - 问题：当前悬浮停靠条太不明显，视觉吃力，位置不舒服，操作感不自然。
+
+- [ ] AI 语境查词后原文有可复用标记
+  - 结果：未通过
+  - 问题：AI 语境解释完成后，文章中没有对该词/词组形成持久标注。
+
+- [ ] 再次点击已解释词/词组可直接显示旧解释
+  - 结果：未通过
+  - 问题：再次点击同一个词仍然像新查询，无法复用已保存内容，容易浪费 token。
+
+- [ ] 点击空白自然取消当前划词
+  - 结果：未通过
+  - 问题：取消逻辑不够自然，用户需要更明确的空白点击取消。
+
+- [ ] Close Reading 直接解析原始中文精读文本
+  - 结果：未通过
+  - 问题：不点击“规范化为 Markdown”，直接保存原始【原句】【1. 句子主干】文本后，右侧仍然只分一层。
+
+---
+
+### v0.3.9-r6 手动测试项（结果不填）
+
+- [ ] Reader：点击句子后 unified action dock 固定在 active sentence 下方；空间不足时上翻；与正文保持明显安全距离，不遮挡文字。
+- [ ] Reader：dock 视觉为独立 UI 层，Sentence Actions 与 Term Actions 分区清楚，按钮高度 / 圆角 / 边框 / 阴影统一。
+- [ ] Reader：选择 active sentence 中的单词或词组后，Term Actions 显示 term chip；长词组截断且 hover title 可见。
+- [ ] Reader：点击“AI 语境解释”后生成解释，并在正文对应 term 上出现持久 saved annotation 标记。
+- [ ] Reader：刷新页面后，已保存 term annotation 仍恢复显示。
+- [ ] Reader：再次点击已标注词 / 词组时直接显示旧 AI 解释，不重新发起 AI 请求。
+- [ ] Reader：同一句里保存多个 term annotation 后，每个都能单独点击查看对应解释。
+- [ ] Reader：selected term、saved term annotation、重点 / 笔记三种视觉状态不互相覆盖到不可辨认。
+- [ ] Reader：点击阅读区空白处关闭 term panel / term actions，但保留 active sentence 与已保存 annotation。
+- [ ] Reader：Esc 第一次清除 selected term 与 term panel，第二次再取消 active sentence。
+- [ ] Close Reading：编辑精读中直接粘贴原始中文精读文本（含【原句】【1. 句子主干】…【9. 轮到你仿写】），不点“规范化为 Markdown”，保存后右侧立即多模块 / 多 section。
+- [ ] Close Reading：`【一、...】`、`【（一）...】`、`1. xxx`、`2、xxx`、`三、xxx`、`**句子结构**`、`xxx：` 等标题可被直接识别。
+- [ ] Close Reading：行首 `**xxx**` 有明显视觉变化，结构类内容能形成结构卡片或子标题。
+- [ ] Close Reading：同义替换能表格 / 成组展示；写作迁移 / 句式模板 / 仿写示范与普通段落有区别。
+- [ ] Close Reading：“轮到你仿写”显示为单独练习区，不混在普通正文里。
+- [ ] Vocabulary：点击词条主区域进入 `/vocabulary/:id`。
+- [ ] Vocabulary：点击“查看详情”进入详情页；点击“展开 / 收起”只展开或收起，不跳转。
+- [ ] Vocabulary：删除 / 状态切换不会触发详情页跳转；详情页无音标时显示“暂无音标”。
+- [ ] Dashboard：首页顶部标题区、导入按钮、Stats、Featured Articles、Recently Added Words 左右边界与间距统一。

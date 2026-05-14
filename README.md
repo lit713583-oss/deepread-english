@@ -6,7 +6,7 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 
 - Dashboard overview with quick access to reading and import flows
 - Article import by pasted text, with title, source, category, paragraphs, and word count
-- Reader with article switching, sentence activation, dual floating toolbars for sentence-level vs phrase-level actions, mock translation, AI close reading with grouped close-reading panels, vocabulary saving, and sentence note saving
+- Reader with article switching, a unified sentence action dock, persistent AI term annotations, mock translation, AI close reading with grouped close-reading panels, vocabulary saving, and sentence note saving
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
 - Vocabulary manager with search, sorting, filtering, delete, clear, and local status
 - Sentence Bank for saved English sentences and AI analysis
@@ -69,6 +69,7 @@ Main keys:
 - `deepread.articles`
 - `deepread.vocabulary`
 - `deepread.sentenceNotes`
+- `deepread.termAnnotations`
 - `deepread.currentArticleId`
 - `deepread.aiSettings`
 

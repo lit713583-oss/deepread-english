@@ -1,4 +1,4 @@
-import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, WordEntry } from '../types';
+import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, TermAnnotation, WordEntry } from '../types';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 import {
   analysisPurposeToLegacyMode,
@@ -15,6 +15,7 @@ const STORAGE_KEYS = {
   aiSettings: 'deepread.aiSettings',
   sentenceNotes: 'deepread.sentenceNotes',
   readerNotes: 'deepread.readerNotes',
+  termAnnotations: 'deepread.termAnnotations',
   readerSettings: 'deepread.readerSettings',
   readerLayout: 'deepread.readerLayout',
   closeReadingConfirmations: 'deepread.closeReadingConfirmations',
@@ -218,6 +219,27 @@ function normalizeReaderNote(note: Partial<ReaderNote>): ReaderNote {
     endOffset: typeof note.endOffset === 'number' ? note.endOffset : undefined,
     createdAt: note.createdAt ?? new Date().toISOString(),
     updatedAt: note.updatedAt,
+  };
+}
+
+function normalizeTermAnnotation(annotation: Partial<TermAnnotation>): TermAnnotation {
+  const selectedText = annotation.selectedText ?? '';
+  const now = new Date().toISOString();
+
+  return {
+    id: annotation.id ?? `term_annotation_${Date.now()}`,
+    sourceArticleId: annotation.sourceArticleId ?? '',
+    sourceArticleTitle: annotation.sourceArticleTitle,
+    sentenceId: annotation.sentenceId,
+    sentence: annotation.sentence ?? '',
+    selectedText,
+    startOffset: typeof annotation.startOffset === 'number' ? annotation.startOffset : undefined,
+    endOffset: typeof annotation.endOffset === 'number' ? annotation.endOffset : undefined,
+    aiExplanation: annotation.aiExplanation ?? '',
+    provider: annotation.provider,
+    model: annotation.model,
+    createdAt: annotation.createdAt ?? now,
+    updatedAt: annotation.updatedAt,
   };
 }
 
@@ -436,6 +458,47 @@ export const storage = {
 
   clearReaderNotes(): void {
     storage.saveReaderNotes([]);
+  },
+
+  getTermAnnotations(): TermAnnotation[] {
+    return readArray<Partial<TermAnnotation>>(STORAGE_KEYS.termAnnotations)
+      .map(normalizeTermAnnotation)
+      .filter((annotation) => annotation.sourceArticleId.trim().length > 0 && annotation.selectedText.trim().length > 0);
+  },
+
+  saveTermAnnotations(annotations: TermAnnotation[]): void {
+    writeJson(STORAGE_KEYS.termAnnotations, annotations.map(normalizeTermAnnotation));
+  },
+
+  upsertTermAnnotation(annotation: TermAnnotation): TermAnnotation {
+    const normalized = normalizeTermAnnotation(annotation);
+    const annotations = storage.getTermAnnotations();
+    const existing = annotations.find((item) => {
+      const exactRange =
+        typeof item.startOffset === 'number' &&
+        typeof item.endOffset === 'number' &&
+        typeof normalized.startOffset === 'number' &&
+        typeof normalized.endOffset === 'number' &&
+        item.startOffset === normalized.startOffset &&
+        item.endOffset === normalized.endOffset;
+
+      return (
+        item.sourceArticleId === normalized.sourceArticleId &&
+        item.sentenceId === normalized.sentenceId &&
+        (exactRange || item.selectedText.trim().toLowerCase() === normalized.selectedText.trim().toLowerCase())
+      );
+    });
+
+    const next = existing
+      ? annotations.map((item) => (item.id === existing.id ? { ...existing, ...normalized, id: existing.id, updatedAt: new Date().toISOString() } : item))
+      : [normalized, ...annotations];
+
+    storage.saveTermAnnotations(next);
+    return existing ? next.find((item) => item.id === existing.id)! : normalized;
+  },
+
+  clearTermAnnotations(): void {
+    storage.saveTermAnnotations([]);
   },
 
   getCloseReadingConfirmations(): CloseReadingConfirmations {

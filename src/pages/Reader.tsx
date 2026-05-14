@@ -23,6 +23,7 @@ import type {
   ReaderNote,
   SentenceNote,
   Settings,
+  TermAnnotation,
 } from '../types';
 import { resolveReaderPurposeDepth, syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
 import { APP_VERSION } from '../lib/version';
@@ -81,6 +82,11 @@ type NoteDraft = {
   note: string;
   editingId?: string;
 } | null;
+
+type TermAnnotationRange = {
+  annotation: TermAnnotation;
+  range: TextRange;
+};
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
 type ClearSelectedTermReason =
@@ -406,6 +412,20 @@ function getReaderNoteRanges(sentence: string, notes: ReaderNote[]) {
   });
 }
 
+function getTermAnnotationRanges(sentence: string, annotations: TermAnnotation[]): TermAnnotationRange[] {
+  return annotations.flatMap((annotation) => {
+    const hasStoredRange =
+      typeof annotation.startOffset === 'number' &&
+      typeof annotation.endOffset === 'number' &&
+      annotation.endOffset > annotation.startOffset;
+    const ranges = hasStoredRange
+      ? [{ start: annotation.startOffset!, end: annotation.endOffset! }]
+      : findTextRanges(sentence, annotation.selectedText);
+
+    return ranges.map((range) => ({ annotation, range }));
+  });
+}
+
 function truncateTermPreview(term: string) {
   return term.length > 34 ? `${term.slice(0, 34)}...` : term;
 }
@@ -539,6 +559,7 @@ export function Reader() {
   });
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
   const [readerNotes, setReaderNotes] = useState<ReaderNote[]>(() => storage.getReaderNotes());
+  const [termAnnotations, setTermAnnotations] = useState<TermAnnotation[]>(() => storage.getTermAnnotations());
   const [activeSentenceId, setActiveSentenceId] = useState<string | null>(null);
   const [hoveredSentenceId, setHoveredSentenceId] = useState<string | null>(null);
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
@@ -670,6 +691,20 @@ export function Reader() {
   const selectedReaderNote = useMemo(() => {
     return readerNotes.find((note) => note.id === selectedReaderNoteId) ?? null;
   }, [readerNotes, selectedReaderNoteId]);
+
+  const termAnnotationsBySentenceId = useMemo(() => {
+    const annotations = new Map<string, TermAnnotation[]>();
+
+    for (const annotation of termAnnotations) {
+      if (!annotation.sentenceId) {
+        continue;
+      }
+
+      annotations.set(annotation.sentenceId, [...(annotations.get(annotation.sentenceId) ?? []), annotation]);
+    }
+
+    return annotations;
+  }, [termAnnotations]);
 
   const upsertSentenceNote = useCallback((params: {
     sentence: SentenceItem;
@@ -808,6 +843,42 @@ export function Reader() {
     setTermSelectionAnchorEndIndex(null);
   }, []);
 
+  const restoreSentencePanel = useCallback((sentence: SentenceItem) => {
+    if (sentence.savedNote) {
+      setPanelState({
+        type: 'sentence',
+        text: sentence.text,
+        translation: sentence.savedNote.translation,
+        localTranslationHint: sentence.savedNote.localTranslationHint,
+        analysis: sentence.savedNote.analysis,
+        analysisPurpose: sentence.savedNote.analysisPurpose,
+        outputDepth: sentence.savedNote.outputDepth,
+        analysisVersion: sentence.savedNote.analysisVersion,
+        analysisDetailLevel: sentence.savedNote.analysisDetailLevel,
+        analysisMode: sentence.savedNote.analysisMode,
+        analysisGeneratedAt: sentence.savedNote.analysisGeneratedAt,
+        analysisEditedAt: sentence.savedNote.analysisEditedAt,
+        analysisEditedManually: sentence.savedNote.analysisEditedManually,
+        analysisModel: sentence.savedNote.analysisModel,
+        analysisProvider: sentence.savedNote.analysisProvider,
+        saved: Boolean(sentence.savedNote.analysis),
+      });
+      return;
+    }
+
+    setPanelState({ type: 'sentence', text: sentence.text, saved: false });
+  }, []);
+
+  const closeTermLayer = useCallback((reason: ClearSelectedTermReason) => {
+    clearSelectedTerm(reason);
+    setTermExplanation('');
+    if (activeSentence) {
+      restoreSentencePanel(activeSentence);
+    } else {
+      setPanelState({ type: 'idle' });
+    }
+  }, [activeSentence, clearSelectedTerm, restoreSentencePanel]);
+
   const showTermToolsForSelection = useCallback((term?: string) => {
     const targetTerm = term?.trim() || selectedTermText.trim();
 
@@ -843,31 +914,8 @@ export function Reader() {
     setActiveSentenceId(sentence.id);
     setNotice('');
     setAutoSaveStatus('idle');
-
-    if (sentence.savedNote) {
-      setPanelState({
-        type: 'sentence',
-        text: sentence.text,
-        translation: sentence.savedNote.translation,
-        localTranslationHint: sentence.savedNote.localTranslationHint,
-        analysis: sentence.savedNote.analysis,
-        analysisPurpose: sentence.savedNote.analysisPurpose,
-        outputDepth: sentence.savedNote.outputDepth,
-        analysisVersion: sentence.savedNote.analysisVersion,
-        analysisDetailLevel: sentence.savedNote.analysisDetailLevel,
-        analysisMode: sentence.savedNote.analysisMode,
-        analysisGeneratedAt: sentence.savedNote.analysisGeneratedAt,
-        analysisEditedAt: sentence.savedNote.analysisEditedAt,
-        analysisEditedManually: sentence.savedNote.analysisEditedManually,
-        analysisModel: sentence.savedNote.analysisModel,
-        analysisProvider: sentence.savedNote.analysisProvider,
-        saved: Boolean(sentence.savedNote.analysis),
-      });
-      return;
-    }
-
-    setPanelState({ type: 'sentence', text: sentence.text, saved: false });
-  }, []);
+    restoreSentencePanel(sentence);
+  }, [restoreSentencePanel]);
 
   const handleArticleChange = (articleId: string) => {
     activeAnalyzeControllerRef.current?.abort();
@@ -923,6 +971,34 @@ export function Reader() {
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
   };
+
+  const openTermAnnotation = useCallback((sentence: SentenceItem, annotation: TermAnnotation) => {
+    activateSentence(sentence);
+    const range =
+      typeof annotation.startOffset === 'number' && typeof annotation.endOffset === 'number'
+        ? { start: annotation.startOffset, end: annotation.endOffset }
+        : findTextRanges(sentence.text, annotation.selectedText)[0];
+
+    if (range) {
+      setStableTermSelection(sentence, range);
+    } else {
+      setSelectedTermText(annotation.selectedText);
+      selectedTermSentenceIdRef.current = sentence.id;
+      setSelectedTermSentenceId(sentence.id);
+      setSelectedTermRange(null);
+      selectedTermRangeRef.current = null;
+    }
+
+    setSelectedReaderNoteId(null);
+    setNoteDraft(null);
+    setTermExplanation(annotation.aiExplanation);
+    setPanelState({
+      type: 'term',
+      term: annotation.selectedText,
+      explanation: annotation.aiExplanation,
+      source: 'ai',
+    });
+  }, [activateSentence, setStableTermSelection]);
 
   const handleTermPointerDown = (sentence: SentenceItem, token: SentenceToken, event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault();
@@ -1601,23 +1677,50 @@ export function Reader() {
     showNotice('重点标记已删除');
   }, []);
 
-  const findExistingTermExplanation = useCallback((term: string) => {
+  const findExistingTermAnnotation = useCallback((term: string, range?: TextRange | null) => {
+    if (!activeSentence || !selectedDoc) {
+      return null;
+    }
+
+    const normalizedTerm = term.trim().toLowerCase();
+    const annotations = storage.getTermAnnotations();
+    return annotations.find((annotation) => {
+      const exactRange =
+        range &&
+        typeof annotation.startOffset === 'number' &&
+        typeof annotation.endOffset === 'number' &&
+        annotation.startOffset === range.start &&
+        annotation.endOffset === range.end;
+
+      return (
+        annotation.sourceArticleId === selectedDoc.id &&
+        annotation.sentenceId === activeSentence.id &&
+        (exactRange || annotation.selectedText.trim().toLowerCase() === normalizedTerm) &&
+        annotation.aiExplanation.trim().length > 0
+      );
+    }) ?? null;
+  }, [activeSentence, selectedDoc]);
+
+  const findExistingTermExplanation = useCallback((term: string, range?: TextRange | null) => {
+    const existingAnnotation = findExistingTermAnnotation(term, range);
+    if (existingAnnotation) {
+      return existingAnnotation.aiExplanation;
+    }
+
     if (!activeSentence || !selectedDoc) {
       return '';
     }
 
     const normalizedTerm = term.trim().toLowerCase();
-    const existingEntry = storage.getVocabulary().find((word) => {
-      return (
-        word.word.trim().toLowerCase() === normalizedTerm &&
-        word.articleId === selectedDoc.id &&
-        word.sourceText === activeSentence.text &&
-        (word.contextualMeaning || word.aiExplanation)
-      );
-    });
+    const existingEntry = storage.getVocabulary().find((word) => (
+      word.word.trim().toLowerCase() === normalizedTerm &&
+      word.articleId === selectedDoc.id &&
+      word.sourceText === activeSentence.text &&
+      (word.contextualMeaning || word.aiExplanation)
+    ));
 
     return existingEntry?.contextualMeaning ?? existingEntry?.aiExplanation ?? '';
-  }, [activeSentence, selectedDoc]);
+  }, [activeSentence, findExistingTermAnnotation, selectedDoc]);
 
   const handleLocalLookupTerm = useCallback(() => {
     const term = selectedTermText.trim();
@@ -1649,8 +1752,27 @@ export function Reader() {
       return;
     }
 
-    const existingExplanation = findExistingTermExplanation(term);
+    const range = selectedTermRangeRef.current ?? selectedTermRange;
+    const existingExplanation = findExistingTermExplanation(term, range);
     if (existingExplanation) {
+      if (selectedDoc && range && !findExistingTermAnnotation(term, range)) {
+        const aiSettings = storage.getAiSettings();
+        storage.upsertTermAnnotation({
+          id: `term_annotation_${Date.now()}`,
+          sourceArticleId: selectedDoc.id,
+          sourceArticleTitle: selectedDoc.title,
+          sentenceId: activeSentence.id,
+          sentence: activeSentence.text,
+          selectedText: term,
+          startOffset: range.start,
+          endOffset: range.end,
+          aiExplanation: existingExplanation,
+          provider: aiSettings.provider,
+          model: aiSettings.model,
+          createdAt: new Date().toISOString(),
+        });
+        setTermAnnotations(storage.getTermAnnotations());
+      }
       setTermExplanation(existingExplanation);
       setPanelState({
         type: 'term',
@@ -1671,6 +1793,25 @@ export function Reader() {
 
     try {
       const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
+      const aiSettings = storage.getAiSettings();
+      const savedAnnotation = storage.upsertTermAnnotation({
+        id: `term_annotation_${Date.now()}`,
+        sourceArticleId: selectedDoc?.id ?? '',
+        sourceArticleTitle: selectedDoc?.title,
+        sentenceId: activeSentence.id,
+        sentence: activeSentence.text,
+        selectedText: term,
+        startOffset: range?.start,
+        endOffset: range?.end,
+        aiExplanation: explanation,
+        provider: aiSettings.provider,
+        model: aiSettings.model,
+        createdAt: new Date().toISOString(),
+      });
+      setTermAnnotations(storage.getTermAnnotations());
+      if (range) {
+        setStableTermSelection(activeSentence, { start: savedAnnotation.startOffset ?? range.start, end: savedAnnotation.endOffset ?? range.end });
+      }
       setTermExplanation(explanation);
       setPanelState({
         type: 'term',
@@ -1687,7 +1828,7 @@ export function Reader() {
     } finally {
       setIsExplainingTerm(false);
     }
-  }, [activeSentence, findExistingTermExplanation, isExplainingTerm, selectedDoc, selectedTermText]);
+  }, [activeSentence, findExistingTermAnnotation, findExistingTermExplanation, isExplainingTerm, selectedDoc, selectedTermRange, selectedTermText, setStableTermSelection]);
 
   const handleOpenTermTools = useCallback(() => {
     if (!selectedTermText.trim()) {
@@ -1715,11 +1856,8 @@ export function Reader() {
   }, [clearSelectedTerm]);
 
   const handleClearTermFromDock = useCallback(() => {
-    clearSelectedTerm('cancel-button');
-    if (panelState.type === 'term' && activeSentence) {
-      activateSentence(activeSentence);
-    }
-  }, [activateSentence, activeSentence, clearSelectedTerm, panelState.type]);
+    closeTermLayer('cancel-button');
+  }, [closeTermLayer]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1732,10 +1870,7 @@ export function Reader() {
 
       if (event.key === 'Escape') {
         if (selectedTermText.trim() && selectedTermSentenceId && activeSentence && selectedTermSentenceId === activeSentence.id) {
-          clearSelectedTerm('esc');
-          if (panelState.type === 'term') {
-            activateSentence(activeSentence);
-          }
+          closeTermLayer('esc');
           return;
         }
         handleCancelActiveSentence();
@@ -1788,6 +1923,7 @@ export function Reader() {
     activateSentence,
     activeSentence,
     clearSelectedTerm,
+    closeTermLayer,
     handleAddTerm,
     handleAnalyze,
     handleCancelActiveSentence,
@@ -1921,7 +2057,7 @@ export function Reader() {
     }
 
     const pad = 8;
-    const gap = 12;
+    const gap = 16;
     const dockMaxW = Math.min(520, window.innerWidth - pad * 2);
     const clampLeftDock = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - dockMaxW - pad));
 
@@ -2089,7 +2225,7 @@ export function Reader() {
         className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 px-8 py-10 dark:border-white/10"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) {
-            clearSelectedTerm('reader-empty-area');
+            closeTermLayer('reader-empty-area');
           }
         }}
       >
@@ -2122,7 +2258,15 @@ export function Reader() {
                         ? noteDraft.range
                         : null;
                     const noteRanges = isActive ? activeSentenceNoteRanges : [];
-                    const sentenceTokens = isActive ? activeSentenceTokens : [];
+                    const sentenceTermAnnotationRanges = getTermAnnotationRanges(
+                      sentence.text,
+                      termAnnotationsBySentenceId.get(sentence.id) ?? [],
+                    );
+                    const sentenceTokens = isActive || sentenceTermAnnotationRanges.length > 0
+                      ? isActive
+                        ? activeSentenceTokens
+                        : tokenizeSentence(sentence.text)
+                      : [];
 
                     return (
                       <span
@@ -2132,7 +2276,7 @@ export function Reader() {
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseDown={(event) => {
                           if (event.target === event.currentTarget) {
-                            clearSelectedTerm('reader-empty-area');
+                            closeTermLayer('reader-empty-area');
                           }
                         }}
                         onPointerMove={(event) => {
@@ -2160,11 +2304,12 @@ export function Reader() {
                                   : ''
                         }`}
                       >
-                        {isActive ? sentenceTokens.map((token) => {
+                        {sentenceTokens.length > 0 ? sentenceTokens.map((token) => {
                           const tokenRange = { start: token.start, end: token.end };
                           const matchingNotes = noteRanges
                             .filter(({ range }) => rangesOverlap(tokenRange, range))
                             .map(({ note }) => note);
+                          const matchingAnnotation = sentenceTermAnnotationRanges.find(({ range }) => rangesOverlap(tokenRange, range))?.annotation;
                           const boldNote = matchingNotes.find((note) => note.styleType === 'bold');
                           const userNote = matchingNotes.find((note) => note.styleType === 'note');
                           const isSelectedTerm = Boolean(selectedRange && rangesOverlap(tokenRange, selectedRange));
@@ -2172,6 +2317,7 @@ export function Reader() {
                           const tokenClassName = [
                             'reader-token',
                             token.type === 'word' ? 'reader-token-word' : '',
+                            matchingAnnotation ? 'reader-inline-term-annotation' : '',
                             boldNote ? 'reader-inline-note' : '',
                             userNote ? 'reader-inline-user-note' : '',
                             isSelectedTerm ? 'reader-inline-selected-term' : '',
@@ -2186,6 +2332,13 @@ export function Reader() {
                               data-reader-note-id={noteId}
                               className={tokenClassName}
                               onPointerDown={(event) => {
+                                if (matchingAnnotation) {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  openTermAnnotation(sentence, matchingAnnotation);
+                                  return;
+                                }
+
                                 if (noteId) {
                                   event.preventDefault();
                                   event.stopPropagation();
@@ -2208,6 +2361,12 @@ export function Reader() {
                               }}
                               onDoubleClick={(event) => handleTermDoubleClick(sentence, token, event)}
                               onClick={(event) => {
+                                if (matchingAnnotation) {
+                                  event.stopPropagation();
+                                  openTermAnnotation(sentence, matchingAnnotation);
+                                  return;
+                                }
+
                                 if (noteId) {
                                   event.stopPropagation();
                                   activateSentence(sentence);

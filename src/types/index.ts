@@ -118,6 +118,22 @@ export type ReaderNote = {
   updatedAt?: string;
 };
 
+export type TermAnnotation = {
+  id: string;
+  sourceArticleId: string;
+  sourceArticleTitle?: string;
+  sentenceId?: string;
+  sentence: string;
+  selectedText: string;
+  startOffset?: number;
+  endOffset?: number;
+  aiExplanation: string;
+  provider?: string;
+  model?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export type ReaderLayoutSettings = {
   leftWidth: number;
   rightWidth: number;

@@ -1,5 +1,13 @@
 # Roadmap
 
+## v0.3.9-r6（当前）：Reader UX + Term Annotation + Direct Parser Rescue — 已完成
+
+- Reader：单一 action dock 作为更明确的独立 UI 层；Sentence Actions / Term Actions 分区；active sentence 上下翻面与约 16px 安全距离；空白点击与 Esc 语义调整
+- Term Annotation：新增持久缓存 `deepread.termAnnotations`；AI 语境解释按 article + sentence + range 保存；正文 saved term 视觉标注；再次点击已标注词组直接打开旧解释，不重复请求
+- Close Reading：新增直接解析管线 `normalizeRawAnalysisInput` → `detectOutlineBlocks` → `buildHierarchicalAnalysisTree` → `mapTreeToViewSections`；原始中文精读文本保存后立即多模块 / 多 section 展示，不依赖「规范化为 Markdown」
+- Vocabulary：确认主区域 / 查看详情进入 `/vocabulary/:id`，展开 / 删除 / 状态切换不误跳转；详情页展示音标、词典、AI、来源、时间
+- Dashboard：去掉孤立 Hero 卡感，改为统一 overview 区，标题、导入、Stats、Featured、Recent 同一内容宽度与间距
+
 ## v0.3.9-r5（当前）：人工验收修复 — 已完成
 
 - Reader：合并停靠栏 **仅视觉 polish**（轻玻璃、细边框阴影、统一 gap/按钮高度、Sentence / Term 两行轻分区、中性 pill）；**不改**句锚定位与交互逻辑
