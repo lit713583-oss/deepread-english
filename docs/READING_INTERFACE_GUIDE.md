@@ -50,25 +50,28 @@ src/pages/
 
 ### 模块分组（保序）
 
-- `splitMarkdownSectionsInDocumentOrder` 仍按文档顺序产出 `##` 小节列表。
-- `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：**原句 / 核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写 / 其他**（与常见中文讲义【1. 句子主干】…【9. 轮到你仿写】对应）；**仅最外层**使用可折叠模块头，模块内为带标题的小节卡片。
-- 小节内容仍走 `beautifySubheadingsInContent` + `SectionContent`：结构类标题优先解析为语法卡片；同义替换识别为表格；写作迁移类在检测到多行 `-` / `*` 列表时可栅格卡片化；练习类标题走虚线「练习区」样式。
+- **展示解析（v0.3.9-r4+）**：`parseRawAnalysisToViewSections`（`analysisFormatter.ts`）对原始 `analysis` 走 `normalizeInput` → `detectBlocks` → `createSections`，识别【原句】、`#` / `##`、`1. xxx`、`**标题**`、`xxx：` 等讲义标题，**无需先**「规范化为 Markdown」。
+- **兼容**：若极端情况下解析为空，仍回退 `splitMarkdownSectionsInDocumentOrder`（仅 `##` 切分）。
+- `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：**原句 / 核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写 / 其他**；一级 accordion，模块内为 `subsection` 卡片。
+- 小节内容仍走 `beautifySubheadingsInContent` + `SectionContent`：结构类、同义替换表、写作列表、练习区等差异化渲染。
 
-### 句子工具条 vs 划词工具条
+### Reader 句子 + 划词停靠栏（v0.3.9-r4+）
 
-- 句子级：`InlineSentenceToolbar`，锚定在**当前激活句**附近（视口不足时翻转到句上方）。
-- 词组级：`InlineTermToolbar`，以选区 **首行顶边** 为「上方」锚点、**末行底边** 为「下方」锚点；与选区保持约 **10px** 间隙，**不得压住选区高亮**；与句子条若垂直重叠则尝试另一侧或挪位；`z-index` 划词条高于句子条。
-- 二者经 `createPortal` 挂到 `document.body`；外层 `pointer-events-none`、工具条 `pointer-events-auto`，减少对正文点击的阻挡。
+- 单一 `reader-action-dock`：`InlineSentenceToolbar` 与（有选词时）`InlineTermToolbar` 同列停靠在**激活句**下/上方，与句身保持约 **12px** 间距；划词区顶部 **`reader-dock-term-chip`** 展示当前选文；**Esc** 优先清除选词（若右栏为划词面板则 `activateSentence` 恢复句面板）。
+- `createPortal` + `pointer-events-none` / 内层 `pointer-events-auto` 不变。
+
+### 历史：句子工具条 vs 划词工具条（v0.3.9–r3）
+
+- ~~词组级工具条贴近选区 union / 行盒避让~~（r4 起改为句锚停靠栏，见上节）。
 
 ### v0.3.9-r2 标题映射补充
 
 - `analysisFormatter` 增补 **容易误读**、**题型风险** 等同义标题，归入「雅思阅读」模块展示。
 
-### v0.3.9-r3 展示与工具条补充
+### v0.3.9-r4 直接解析与停靠栏
 
-- **划词条**：`computeTermSelectionLayout` 汇总各行 `ClientRect`；`updateFloatingToolbarPositions` 以候选队列（首行上 → 末行下 → 右 → 左 → 句下）调用 `tryPosition`，凡与任一选区行 rect 或句子条带相交则丢弃该候选。
-- **小节卡片**：`close-read-subsection-title` / `close-read-subsection-body` 包裹 `SectionContent`；`MarkdownContent` 加强 `strong`、`h3`/`h4`、`blockquote`、列表间距。
-- **类型化小节**：`SectionContent` 对摘要 / 雅思（`定位词：` 等标签行分块）/ 写作（示范标题拆卡）/ 仿写占位 / 结构卡「解释」行等分支渲染；失败路径仍回退到 `MarkdownContent`。
+- **精读**：`DeepReadAnalysisCard` 的 `toViewSections` 默认调用 `parseRawAnalysisToViewSections`；编辑区按钮「**规范化为 Markdown**」= 原 `formatAnalysisMarkdown`，可选。
+- **Reader**：合并停靠栏样式类 `reader-action-dock`、`reader-dock-term-chip`（`index.css`）。
 
 ---
 

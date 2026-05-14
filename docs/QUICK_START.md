@@ -367,3 +367,12 @@ src/App.tsx                      # 已更新：添加新路由
 - **Vocabulary 音标**：优先 `phonetic` → `ipa` → `pronunciation` → 本地词典 `phonetic`；折叠 / 展开均展示；无则「暂无音标」；可选 `audioUrl` 预留扬声器位（无 TTS）。
 - **Dashboard**：`PageShell` 增加 `dashboard-home`；`PageHeader` 支持 `alignAction="center"`；统计与文章卡片统一 `gap-5` 栅格；区块标题与 View All 对齐。
 - **版本**：`APP_VERSION` = `0.3.9-r3`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r3`）。
+
+## v0.3.9-r4 验收修复（简要）
+
+- **Reader 停靠栏**：句子 + 划词合并为单一 dock，锚定激活句 **下/上** 方，与句身留白；划词区 **chip** 展示选文；与选区 rect 冲突时尝试另一垂直侧；**Esc** 先清选词并必要时恢复句右栏。
+- **Close Reading 直接分层**：`parseRawAnalysisToViewSections` 复用 `detectBlocks` + `createSections`，粘贴【原句】…【9. 轮到你仿写】不经「规范化为 Markdown」即可展示；编辑按钮更名为「规范化为 Markdown」。
+- **Vocabulary 详情页**：路由 `/vocabulary/:id`，学习卡式主从栏；状态变更写 `updatedAt`。
+- **Dashboard Hero**：`dashboard-hero` 玻璃卡片 + `dashboard-stack-inner` 垂直节奏。
+- **Markdown**：`strong` 增加浅色底与字重强调。
+- **版本**：`APP_VERSION` = `0.3.9-r4`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步）。

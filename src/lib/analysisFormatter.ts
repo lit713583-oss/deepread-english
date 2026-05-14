@@ -481,6 +481,30 @@ export type AnalysisViewSection = {
   content: string;
 };
 
+/**
+ * 从原始精读文本直接解析小节（【原句】、# / ##、1. xxx、**标题** 等），不依赖先「规范化为 Markdown」。
+ * 与 `formatAnalysisMarkdown` 共用 `detectBlocks` + `createSections` 管线，保文档顺序。
+ */
+export function parseRawAnalysisToViewSections(markdown?: string): AnalysisViewSection[] {
+  if (!markdown?.trim()) {
+    return [];
+  }
+
+  const normalized = normalizeInput(markdown);
+  const blocks = detectBlocks(normalized);
+  const sections = createSections(blocks);
+  if (sections.length === 0) {
+    return [];
+  }
+
+  return sections.map((sec, i) => ({
+    key: `${sec.originalIndex}-${sec.canonicalKey}-${i}`,
+    index: i + 1,
+    title: (sec.displayHeading || sec.normalizedTitle || sec.originalTitle).trim() || 'Section',
+    content: sec.content.trim(),
+  }));
+}
+
 export function splitMarkdownSectionsInDocumentOrder(markdown?: string): AnalysisViewSection[] {
   if (!markdown?.trim()) {
     return [];

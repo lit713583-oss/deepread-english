@@ -27,6 +27,7 @@ import type { AnalysisModuleGroupId } from '../lib/analysisHierarchy';
 import {
   beautifySubheadingsInContent,
   formatAnalysisMarkdown,
+  parseRawAnalysisToViewSections,
   reorderAnalysisMarkdownByPurpose,
   splitMarkdownSectionsInDocumentOrder,
 } from '../lib/analysisFormatter';
@@ -128,7 +129,10 @@ const outputDepthLabels: Record<OutputDepth, string> = {
 };
 
 function toViewSections(markdown?: string): AnalysisSection[] {
-  return splitMarkdownSectionsInDocumentOrder(markdown).map((s, i) => ({
+  const rawParsed = parseRawAnalysisToViewSections(markdown);
+  const fallback = splitMarkdownSectionsInDocumentOrder(markdown);
+  const source = rawParsed.length > 0 ? rawParsed : fallback;
+  return source.map((s, i) => ({
     key: s.key,
     index: i + 1,
     title: s.title,
@@ -647,14 +651,14 @@ export function DeepReadAnalysisCard({
             onChange={(event) => setDraftAnalysis(event.target.value)}
             rows={14}
             className="form-control min-h-[320px] resize-y font-mono text-sm leading-6"
-            placeholder="粘贴或编辑 AI 精读 Markdown..."
+            placeholder="可粘贴【原句】【1. 句子主干】…讲义体或 Markdown；保存后右侧即按标题分层展示，也可用「规范化为 Markdown」整理格式。"
           />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={pasteAnalysis} className="btn-secondary px-3 py-1.5 text-xs">
               粘贴精读
             </button>
             <button type="button" onClick={handleFormatDraft} className="btn-accent px-3 py-1.5 text-xs">
-              一键排版
+              规范化为 Markdown
             </button>
             <button type="button" onClick={applyRecommendedOrder} className="btn-secondary px-3 py-1.5 text-xs">
               按当前模式整理顺序

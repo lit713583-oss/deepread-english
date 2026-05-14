@@ -32,7 +32,7 @@ export function MarkdownContent({ content }: { content: string }) {
             </blockquote>
           ),
           strong: ({ children }) => (
-            <strong className="rounded px-1 py-0.5 font-extrabold text-slate-950 underline decoration-amber-400/80 decoration-2 underline-offset-[3px] dark:text-amber-50 dark:decoration-amber-400/50">
+            <strong className="rounded px-1 py-0.5 font-extrabold text-slate-950 bg-amber-100/70 underline decoration-amber-500/70 decoration-2 underline-offset-[3px] dark:bg-amber-400/18 dark:text-amber-50 dark:decoration-amber-300/60">
               {children}
             </strong>
           ),

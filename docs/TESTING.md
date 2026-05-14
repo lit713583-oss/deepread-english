@@ -75,14 +75,34 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-## v0.3.9-r3（手动测试 — 结果不填）
+### v0.3.9-r3 人工验收补充
 
-- [ ] Reader：单行划词 — Term Tools 与正文间距约 12px，不遮挡选区高亮；点击工具条按钮后选区仍保留。
-- [ ] Reader：跨两行 / 多行划词 — Term Tools 不与任一行的选区矩形重叠；窗口压矮时条翻到下方或侧向仍不压字。
-- [ ] Reader：Term Tools 与 Sentence Tools 同时出现时互不遮挡或可接受避让。
-- [ ] Close Reading：一级模块仍清晰；小节为卡片标题 + 正文；「句子主干」类为结构卡；「核心意思 / 大意」为摘要卡样式；细节区 `**短标题**` 行呈现为局部小标题；雅思小节含「定位词 / 同义替换…」标签行时可分块；写作迁移含「示范 1…」时可分卡；仿写区有虚线框与底部占位提示。
-- [ ] Close Reading：一键排版与「按当前模式整理顺序」后内容不丢、不乱序。
-- [ ] Vocabulary：有 `phonetic` / `ipa` / `pronunciation` 或本地词典音标时折叠 / 展开均可见；无音标时显示「暂无音标」且不报错；展开态 Markdown 仍正常。
-- [ ] Dashboard：标题区与「导入文章」垂直居中；统计栅格与 Featured / Recent 左右边界与 gutter 一致；两处 View All 靠右对齐。
+- [ ] 跨两行划词时 Term Tools 不遮挡文字
+  - 结果：未通过
+  - 问题：跨两行选择词组时，Term Tools 仍会压住第一行文字；鼠标上移时工具条也不会动态避让。
 
-（本轮修复说明见 `docs/QUICK_START.md`、`docs/COMPLETE_DELIVERY.md`、`docs/ALPHA_NOTES.md`。）
+- [ ] Close Reading 层级自动识别
+  - 结果：未通过
+  - 问题：当前仍依赖“一键排版”概念，无法根据直接粘贴的精读文本自动形成稳定层级。
+
+- [ ] Vocabulary 词条详情页
+  - 结果：未通过
+  - 问题：Vocabulary 只能展开卡片，不能打开独立词条详情页，不利于查看完整解释和复习。
+
+- [ ] Dashboard 首页对齐
+  - 结果：未通过
+  - 问题：首页标题区域仍然突兀，顶部标题、导入按钮、统计卡片、内容卡片没有形成统一视觉容器。
+
+---
+
+## v0.3.9-r4（手动测试 — 结果不填）
+
+- [ ] Reader：激活句后，句子与划词操作合并为 **停靠栏**，出现在句下方或上方；位置稳定、不随鼠标移动；划词区可见 **选中文本 chip**。
+- [ ] Reader：跨行划词时停靠栏不遮挡选区任一行；不与激活句正文重叠。
+- [ ] Reader：点击查词 / AI 解释 / 生词 / 重点 / 笔记后选词高亮仍保留；**Esc** 先清除选词（若右侧为划词面板则回到句面板）；句工具条「取消」仍取消整句激活。
+- [ ] Close Reading：粘贴含【原句】【1. 句子主干】…【9. 轮到你仿写】的**原始**文本并保存，**不点**「规范化为 Markdown」，右侧仍能一级模块 + 小节分层；点「规范化为 Markdown」后格式更规整且不丢序。
+- [ ] Close Reading：`strong` / 小标题在正文中与正文区分明显。
+- [ ] Vocabulary：从列表进入 **`/vocabulary/:id`** 详情页；音标与 Markdown 正常；状态切换与删除后列表一致。
+- [ ] Dashboard：Hero 卡片与下方 Stats / Featured / Recent 左缘与 gutter 统一；导入按钮与标题区对齐自然。
+
+（本轮说明见 `docs/QUICK_START.md`、`docs/COMPLETE_DELIVERY.md`。）

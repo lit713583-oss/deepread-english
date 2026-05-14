@@ -3,6 +3,7 @@ import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { Reader } from './pages/Reader';
 import { Vocabulary } from './pages/Vocabulary';
+import { VocabularyDetail } from './pages/VocabularyDetail';
 import { Settings } from './pages/Settings';
 import { ImportArticle } from './pages/ImportArticle';
 import { SentenceBank } from './pages/SentenceBank';
@@ -20,6 +21,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/reader" element={<Reader />} />
           <Route path="/import" element={<ImportArticle />} />
+          <Route path="/vocabulary/:id" element={<VocabularyDetail />} />
           <Route path="/vocabulary" element={<Vocabulary />} />
           <Route path="/sentences" element={<SentenceBank />} />
           <Route path="/review" element={<Review />} />

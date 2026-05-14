@@ -1,6 +1,13 @@
 # Roadmap
 
-## v0.3.9-r3（当前）：人工验收修复 — 已完成
+## v0.3.9-r4（当前）：人工验收修复 — 已完成
+
+- Reader：句子 + 划词 **合并停靠栏**，锚定在激活句下方（不足则上方），与句身保持间距；划词区展示选中文本 chip；Esc 先清选词再取消句；不与选区 rect 重叠的兜底翻转
+- Close Reading：展示层 **`parseRawAnalysisToViewSections`** 直接解析原始 `analysis`（`detectBlocks` + `createSections`），【原句】/ `#` / `1.` / `**` 等标题即分层，**不依赖**先点「规范化为 Markdown」；编辑按钮「一键排版」更名为「规范化为 Markdown」
+- Vocabulary：新增路由 **`/vocabulary/:id`** 词条详情页（音标、本地 / AI Markdown、来源、操作）；列表标题区可点进详情，「查看详情」+ 保留展开
+- Dashboard：Hero **玻璃卡片** + `dashboard-stack-inner` 与 Stats / Featured / Recent 统一节奏与栅格
+
+## v0.3.9-r3：人工验收修复 — 已完成
 
 - Reader：Term Tools 基于选区 `getClientRects()` 行盒检测，候选位（首行上 / 末行下 / 左右 / 句下）依次尝试，**不与任一行选区 rect 相交**、不与句子条带重叠；宿主 `pointer-events-none`、条内 `pointer-events-auto`
 - Close Reading：`DeepReadAnalysisCard` 小节 `section-card` 层级；摘要卡 / 雅思分块 / 写作示范分卡 / 仿写占位区；结构卡支持「解释」行；`MarkdownContent` 强化 `strong` / `h3`–`h4` / 列表与引用层级
@@ -24,7 +31,7 @@
 
 **已知限制**
 
-- 超长讲义仍建议在编辑模式下用「一键排版」；展示层只做语义分组，不替代用户 Markdown 结构决策
+- 超长讲义可在编辑模式下用「**规范化为 Markdown**」整理格式；右侧默认已按 `parseRawAnalysisToViewSections` 对原始文本分层展示。
 
 **下一步（建议）**
 

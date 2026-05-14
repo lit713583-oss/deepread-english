@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Volume2 } from 'lucide-react';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
-import { lookupLocalTermDetailed } from '../lib/localDictionary';
+import { buildWordLocalBundle } from '../lib/vocabularyHelpers';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import type { WordEntry } from '../types';
@@ -30,30 +31,6 @@ function formatDate(date: WordEntry['addedAt']): string {
 
 function getWordAiContent(word: WordEntry): string {
   return word.contextualMeaning ?? word.aiExplanation ?? '';
-}
-
-function getWordLocalData(word: WordEntry) {
-  const lookup = lookupLocalTermDetailed(word.word);
-  const entry = lookup.entry;
-
-  const phonetic =
-    word.phonetic?.trim() ||
-    word.ipa?.trim() ||
-    word.pronunciation?.trim() ||
-    entry?.phonetic?.trim() ||
-    '';
-
-  return {
-    lookup,
-    lemma: word.lemma ?? entry?.lemma,
-    phonetic: phonetic || undefined,
-    partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
-    meaningCn: word.meaningCn ?? entry?.meaningCn ?? word.definition,
-    meaningEn: word.meaningEn ?? entry?.meaningEn,
-    collocations: word.collocations ?? entry?.collocations ?? [],
-    examples: word.examples.length ? word.examples : entry?.examples ?? [],
-    synonyms: word.synonyms ?? entry?.synonyms ?? [],
-  };
 }
 
 function getDifficultyChipClass(difficulty: WordEntry['difficulty']): string {
@@ -211,7 +188,9 @@ export function Vocabulary() {
   };
 
   const updateWordStatus = (id: string, status: NonNullable<WordEntry['status']>) => {
-    const nextVocabulary = vocabulary.map((word) => (word.id === id ? { ...word, status } : word));
+    const nextVocabulary = vocabulary.map((word) =>
+      word.id === id ? { ...word, status, updatedAt: new Date().toISOString() } : word,
+    );
     storage.saveVocabulary(nextVocabulary);
     setVocabulary(nextVocabulary);
     setMessage(status === 'mastered' ? '已标记为掌握' : '已标记为继续学习');
@@ -297,7 +276,7 @@ export function Vocabulary() {
             {filteredAndSortedWords.map((word) => {
               const wordAiContent = getWordAiContent(word);
               const isExpanded = expandedWordIds.has(word.id);
-              const localData = getWordLocalData(word);
+              const localData = buildWordLocalBundle(word);
               const sourceTitle =
                 word.sourceArticleTitle ?? (word.articleId ? articleTitleById.get(word.articleId) ?? word.articleId : '未记录');
               const excerpt = buildVocabCollapsedExcerpt(word);
@@ -306,7 +285,10 @@ export function Vocabulary() {
 
               return (
                 <div key={word.id} className="vocab-learn-card text-left">
-                  <button type="button" onClick={() => toggleExpandedWord(word.id)} className="w-full text-left">
+                  <Link
+                    to={`/vocabulary/${word.id}`}
+                    className="block w-full text-left transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.04]"
+                  >
                     <div className="vocab-learn-card-head">
                       <div className="min-w-0 flex-1">
                         <h3 className="break-words text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
@@ -338,12 +320,20 @@ export function Vocabulary() {
                     <div className="px-4 pb-1">
                       <p className="vocab-learn-card-excerpt">{excerpt}</p>
                     </div>
-                    <div className="flex items-center justify-end border-t border-slate-200/50 px-4 py-2.5 dark:border-white/10">
+                  </Link>
+                  <div className="flex items-center justify-between gap-3 border-t border-slate-200/50 px-4 py-2.5 dark:border-white/10">
+                    <Link
+                      to={`/vocabulary/${word.id}`}
+                      className="text-xs font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
+                    >
+                      查看详情
+                    </Link>
+                    <button type="button" onClick={() => toggleExpandedWord(word.id)} className="shrink-0">
                       <span className="rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200">
                         {isExpanded ? '收起' : '展开'}
                       </span>
-                    </div>
-                  </button>
+                    </button>
+                  </div>
 
                   {isExpanded && (
                     <div className="space-y-5 border-t border-slate-200/60 bg-white/40 px-4 py-5 dark:border-white/10 dark:bg-white/[0.03]">

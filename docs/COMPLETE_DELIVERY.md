@@ -497,4 +497,26 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r4 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/lib/analysisFormatter.ts` | 新增 `parseRawAnalysisToViewSections`，原始文本直接分层 |
+| `src/components/DeepReadAnalysisCard.tsx` | `toViewSections` 优先走直接解析；「规范化为 Markdown」按钮文案 |
+| `src/pages/Reader.tsx` | 合并 `readerDockPos` 停靠栏；Esc / 取消选词与右栏联动 |
+| `src/pages/VocabularyDetail.tsx` | 词条详情页 |
+| `src/pages/Vocabulary.tsx` + `src/lib/vocabularyHelpers.ts` | 列表进详情、`buildWordLocalBundle` 复用 |
+| `src/App.tsx` | 路由 `/vocabulary/:id` |
+| `src/pages/Dashboard.tsx` + `src/index.css` | Hero 与 stack 对齐 |
+| `src/types/index.ts` | `WordEntry.updatedAt` 可选 |
+| `src/lib/version.ts`、`package.json` | `0.3.9-r4` |
+
+### 验证
+
+- `npm.cmd run lint`、`npm.cmd run build` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

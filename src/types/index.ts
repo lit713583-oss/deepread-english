@@ -35,6 +35,8 @@ export type WordEntry = {
   sourceText?: string;
   contextualMeaning?: string;
   aiExplanation?: string;
+  /** 状态变更等更新时间，旧数据可无 */
+  updatedAt?: string | Date;
   /** 预留：未来朗读/发音链接；无则不展示图标 */
   audioUrl?: string;
   status?: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
