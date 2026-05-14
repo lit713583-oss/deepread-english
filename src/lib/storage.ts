@@ -1,4 +1,4 @@
-import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, TermAnnotation, WordEntry } from '../types';
+import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, TermAnnotation, WordEntry, WritingPracticeReview } from '../types';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 import {
   analysisPurposeToLegacyMode,
@@ -16,6 +16,7 @@ const STORAGE_KEYS = {
   sentenceNotes: 'deepread.sentenceNotes',
   readerNotes: 'deepread.readerNotes',
   termAnnotations: 'deepread.termAnnotations',
+  writingPracticeReviews: 'deepread.writingPracticeReviews',
   readerSettings: 'deepread.readerSettings',
   readerLayout: 'deepread.readerLayout',
   closeReadingConfirmations: 'deepread.closeReadingConfirmations',
@@ -240,6 +241,24 @@ function normalizeTermAnnotation(annotation: Partial<TermAnnotation>): TermAnnot
     model: annotation.model,
     createdAt: annotation.createdAt ?? now,
     updatedAt: annotation.updatedAt,
+  };
+}
+
+function normalizeWritingPracticeReview(review: Partial<WritingPracticeReview>): WritingPracticeReview {
+  const now = new Date().toISOString();
+
+  return {
+    id: review.id ?? `writing_practice_${Date.now()}`,
+    articleId: review.articleId,
+    sentenceId: review.sentenceId,
+    sectionTitle: review.sectionTitle ?? '轮到你仿写',
+    prompt: review.prompt ?? '',
+    userAnswer: review.userAnswer ?? '',
+    review: review.review ?? '',
+    provider: review.provider,
+    model: review.model,
+    createdAt: review.createdAt ?? now,
+    updatedAt: review.updatedAt,
   };
 }
 
@@ -499,6 +518,37 @@ export const storage = {
 
   clearTermAnnotations(): void {
     storage.saveTermAnnotations([]);
+  },
+
+  getWritingPracticeReviews(): WritingPracticeReview[] {
+    return readArray<Partial<WritingPracticeReview>>(STORAGE_KEYS.writingPracticeReviews)
+      .map(normalizeWritingPracticeReview)
+      .filter((review) => review.sectionTitle.trim().length > 0 && review.userAnswer.trim().length > 0);
+  },
+
+  saveWritingPracticeReviews(reviews: WritingPracticeReview[]): void {
+    writeJson(STORAGE_KEYS.writingPracticeReviews, reviews.map(normalizeWritingPracticeReview));
+  },
+
+  upsertWritingPracticeReview(review: WritingPracticeReview): WritingPracticeReview {
+    const normalized = normalizeWritingPracticeReview(review);
+    const reviews = storage.getWritingPracticeReviews();
+    const existing = reviews.find((item) => (
+      item.articleId === normalized.articleId &&
+      item.sentenceId === normalized.sentenceId &&
+      item.sectionTitle === normalized.sectionTitle
+    ));
+
+    const nextReview = existing
+      ? { ...existing, ...normalized, id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() }
+      : normalized;
+
+    const next = existing
+      ? reviews.map((item) => (item.id === existing.id ? nextReview : item))
+      : [nextReview, ...reviews];
+
+    storage.saveWritingPracticeReviews(next);
+    return nextReview;
   },
 
   getCloseReadingConfirmations(): CloseReadingConfirmations {

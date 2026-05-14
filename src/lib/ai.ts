@@ -34,6 +34,13 @@ export type AnalyzeSentenceInput = {
   signal?: AbortSignal;
 };
 
+export type ReviewWritingPracticeInput = {
+  prompt: string;
+  userAnswer: string;
+  sourceSentence?: string;
+  sectionContent?: string;
+};
+
 type ChatCompletionOptions = {
   temperature?: number;
   maxTokens?: number;
@@ -289,6 +296,50 @@ ${sentence}
 ${context?.trim() || '无'}`;
 }
 
+function createWritingPracticeReviewPrompt(input: ReviewWritingPracticeInput): string {
+  return `你是 IELTS Task 2 写作老师。请批改学习者根据精读句式做的仿写练习。
+
+要求：
+- 使用中文。
+- 不要聊天式开场。
+- 结构清晰，使用 Markdown。
+- 既要指出问题，也要给出可执行修改。
+
+请严格按以下结构输出：
+
+## 总体评价
+
+## 模板套用情况
+说明是否正确套用了模板 / 句式骨架。
+
+## 语法问题
+列出主要语法问题；如果没有明显问题，也要说明。
+
+## 词汇与表达优化
+指出更自然、更学术或更适合 IELTS 的表达。
+
+## 更自然版本
+给出 1 个改写后的英文句子。
+
+## IELTS 写作可用度评分
+给 1-5 分，并说明理由。
+
+## 下一步建议
+一句鼓励 + 一个具体练习建议。
+
+仿写任务：
+${input.prompt.trim() || '请基于当前精读句式写 1 个 IELTS Task 2 句子。'}
+
+原句 / 来源句：
+${input.sourceSentence?.trim() || '未提供'}
+
+练习区内容：
+${input.sectionContent?.trim() || '未提供'}
+
+学习者仿写：
+${input.userAnswer.trim()}`;
+}
+
 function createChatCompletionsUrl(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
 }
@@ -340,6 +391,14 @@ export async function explainTermInSentence(term: string, sentence: string, cont
     temperature: 0.2,
     maxTokens: 1400,
     taskLabel: '词义解释',
+  });
+}
+
+export async function reviewWritingPractice(input: ReviewWritingPracticeInput): Promise<string> {
+  return callChatCompletion(createWritingPracticeReviewPrompt(input), {
+    temperature: 0.2,
+    maxTokens: 1800,
+    taskLabel: '仿写批改',
   });
 }
 

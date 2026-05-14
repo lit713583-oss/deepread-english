@@ -139,24 +139,41 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-### v0.3.9-r6 手动测试项（结果不填）
+### v0.3.9-r6 人工验收补充
 
-- [ ] Reader：点击句子后 unified action dock 固定在 active sentence 下方；空间不足时上翻；与正文保持明显安全距离，不遮挡文字。
-- [ ] Reader：dock 视觉为独立 UI 层，Sentence Actions 与 Term Actions 分区清楚，按钮高度 / 圆角 / 边框 / 阴影统一。
-- [ ] Reader：选择 active sentence 中的单词或词组后，Term Actions 显示 term chip；长词组截断且 hover title 可见。
-- [ ] Reader：点击“AI 语境解释”后生成解释，并在正文对应 term 上出现持久 saved annotation 标记。
-- [ ] Reader：刷新页面后，已保存 term annotation 仍恢复显示。
-- [ ] Reader：再次点击已标注词 / 词组时直接显示旧 AI 解释，不重新发起 AI 请求。
-- [ ] Reader：同一句里保存多个 term annotation 后，每个都能单独点击查看对应解释。
-- [ ] Reader：selected term、saved term annotation、重点 / 笔记三种视觉状态不互相覆盖到不可辨认。
-- [ ] Reader：点击阅读区空白处关闭 term panel / term actions，但保留 active sentence 与已保存 annotation。
-- [ ] Reader：Esc 第一次清除 selected term 与 term panel，第二次再取消 active sentence。
-- [ ] Close Reading：编辑精读中直接粘贴原始中文精读文本（含【原句】【1. 句子主干】…【9. 轮到你仿写】），不点“规范化为 Markdown”，保存后右侧立即多模块 / 多 section。
-- [ ] Close Reading：`【一、...】`、`【（一）...】`、`1. xxx`、`2、xxx`、`三、xxx`、`**句子结构**`、`xxx：` 等标题可被直接识别。
-- [ ] Close Reading：行首 `**xxx**` 有明显视觉变化，结构类内容能形成结构卡片或子标题。
-- [ ] Close Reading：同义替换能表格 / 成组展示；写作迁移 / 句式模板 / 仿写示范与普通段落有区别。
-- [ ] Close Reading：“轮到你仿写”显示为单独练习区，不混在普通正文里。
-- [ ] Vocabulary：点击词条主区域进入 `/vocabulary/:id`。
-- [ ] Vocabulary：点击“查看详情”进入详情页；点击“展开 / 收起”只展开或收起，不跳转。
-- [ ] Vocabulary：删除 / 状态切换不会触发详情页跳转；详情页无音标时显示“暂无音标”。
-- [ ] Dashboard：首页顶部标题区、导入按钮、Stats、Featured Articles、Recently Added Words 左右边界与间距统一。
+- [ ] Reader 点击空白处取消选中
+  - 结果：未通过
+  - 问题：选中句子后，点击正文空白区域仍保持 active sentence 状态。
+
+- [ ] AI 语境查词结果展示位置合理
+  - 结果：未通过
+  - 问题：AI 语境解释结果占用右侧 Close Reading 区域，干扰句子精读空间；应改为独立悬浮卡片，点击空白关闭。
+
+- [ ] Reader action dock 视觉协调
+  - 结果：未通过
+  - 问题：dock 虽然可用，但视觉仍偏厚重，和正文阅读区不够融合。
+
+- [ ] 仿写区域是真练习
+  - 结果：未通过
+  - 问题：“轮到你仿写”目前只是展示区，应该支持用户输入仿写句，并调用 API 批改，批改结果用悬浮窗展示。
+
+---
+
+### v0.3.9-r7 手动测试项（结果不填）
+
+- [ ] Reader：选中句子后点击正文空白，句子高亮消失，dock 消失。
+- [ ] Reader：选中词后点击正文空白，词高亮消失，dock / term popover 关闭。
+- [ ] Reader：点击 action dock 按钮不会误取消 active sentence 或 selected term。
+- [ ] Reader：点击右侧 Close Reading 面板、编辑器 textarea / input / select 不会误取消。
+- [ ] Reader：Esc 在 term popover 打开时只关闭 popover；再次 Esc 清 selected term；再次 Esc 取消 active sentence。
+- [ ] Reader：点击另一个句子时 active sentence 切换，旧 selected term 与 term popover 关闭。
+- [ ] Term Popover：点击“AI 语境解释”后结果出现在独立悬浮卡片，不占右侧 Close Reading。
+- [ ] Term Popover：已存在 annotation 时再次点击标注词组直接打开旧结果，不发起新请求。
+- [ ] Term Popover：复制解释、加入生词、重新生成、关闭按钮可用。
+- [ ] Term Annotation：刷新页面后已保存淡紫标记仍存在，并可点击打开旧解释。
+- [ ] Dock：视觉更轻，分区仍可辨识，窄宽度按钮换行自然且不超出阅读区。
+- [ ] Writing Practice：有“轮到你仿写 / Practice”section 时显示任务、模板、textarea。
+- [ ] Writing Practice：输入草稿后刷新页面仍保留。
+- [ ] Writing Practice：点击“批改仿写”调用当前 AI provider；无 API Key 时显示友好提示。
+- [ ] Writing Practice：批改结果在独立 popover 展示，不挤占 Close Reading 正文。
+- [ ] Writing Practice：批改结果可复制；重新批改会更新 `deepread.writingPracticeReviews`。

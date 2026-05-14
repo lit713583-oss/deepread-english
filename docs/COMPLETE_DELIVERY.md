@@ -561,4 +561,25 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r7 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/pages/Reader.tsx` | 阅读区空白点击完整 reset；Esc 分级关闭 popover / selected term / active sentence；term explanation 改为独立 portal popover；右侧 Close Reading 不再显示 term 面板 |
+| `src/index.css` | dock 视觉减重；新增 term popover 与 writing review popover 样式 |
+| `src/lib/ai.ts` | 新增 `reviewWritingPractice`，复用现有 AI provider/settings |
+| `src/types/index.ts` | 新增 `WritingPracticeReview` |
+| `src/lib/storage.ts` | 新增 `deepread.writingPracticeReviews` 读写与 upsert |
+| `src/components/DeepReadAnalysisCard.tsx` | Practice section 增加仿写任务、模板提取、textarea 草稿、AI 批改、独立批改 popover |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 v0.3.9-r7 与新存储 key |
+
+### 验证
+
+- `npm.cmd run lint` 已通过。
+- `npm.cmd run build` 已通过；Vite 仍提示 chunk size warning（非失败）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

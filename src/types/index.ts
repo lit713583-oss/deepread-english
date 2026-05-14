@@ -134,6 +134,20 @@ export type TermAnnotation = {
   updatedAt?: string;
 };
 
+export type WritingPracticeReview = {
+  id: string;
+  articleId?: string;
+  sentenceId?: string;
+  sectionTitle: string;
+  prompt: string;
+  userAnswer: string;
+  review: string;
+  provider?: string;
+  model?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export type ReaderLayoutSettings = {
   leftWidth: number;
   rightWidth: number;

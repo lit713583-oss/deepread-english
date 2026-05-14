@@ -393,3 +393,11 @@ src/App.tsx                      # 已更新：添加新路由
 - **Close Reading direct parser**：新增 `normalizeRawAnalysisInput` → `detectOutlineBlocks` → `buildHierarchicalAnalysisTree` → `mapTreeToViewSections`；保存原始中文精读稿后直接分层展示，「规范化为 Markdown」仅为可选整理工具。
 - **Vocabulary / Dashboard**：Vocabulary 主卡与「查看详情」进入 `/vocabulary/:id`，展开 / 删除 / 状态不跳转；Dashboard 顶部改为统一 overview 区，Hero、导入按钮、Stats、Featured、Recent 共用同一宽度节奏。
 - **版本**：`APP_VERSION` = `0.3.9-r6`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r6`）。
+
+## v0.3.9-r7 Selection Reset + Term Popover + Writing Practice Review（简要）
+
+- **点击空白取消**：Reader 阅读区空白点击会清 selected term、关闭 term popover / term actions、取消 active sentence 并隐藏 dock；点击句子、dock、popover、右侧面板与输入控件不误取消。
+- **Term Explanation Popover**：AI 语境解释结果从右侧 Close Reading 剥离，改为独立 floating card；缓存命中时直接打开旧解释，不重复请求；可复制、加入生词、重新生成、关闭。
+- **Dock 视觉收敛**：保留 r6 定位逻辑，仅降低高度、内边距和阴影，弱化分区标题，使 dock 更像轻量阅读工具条。
+- **仿写批改**：“轮到你仿写 / Practice” section 增加 textarea、本地草稿、AI 批改按钮与独立批改 popover；结果写入 `deepread.writingPracticeReviews`。
+- **版本**：`APP_VERSION` = `0.3.9-r7`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r7`）。

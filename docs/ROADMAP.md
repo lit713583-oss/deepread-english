@@ -1,5 +1,12 @@
 # Roadmap
 
+## v0.3.9-r7（当前）：Selection Reset + Term Popover + Writing Practice Review — 已完成
+
+- Reader：阅读区空白点击完整取消 active sentence / selected term / dock / term popover；Esc 按 popover → selected term → active sentence 逐层处理；点击另一个句子清 term 与 popover
+- Term Explanation：AI 语境解释改为独立 floating popover，不占右侧 Close Reading；缓存命中直接复用；支持复制、加入生词、重新生成
+- Dock：保留 r6 定位逻辑，视觉减重为更轻的阅读工具条
+- Writing Practice：Practice section 变成可输入仿写练习；草稿本地保存；AI 批改结果用独立 popover 展示并保存到 `deepread.writingPracticeReviews`
+
 ## v0.3.9-r6（当前）：Reader UX + Term Annotation + Direct Parser Rescue — 已完成
 
 - Reader：单一 action dock 作为更明确的独立 UI 层；Sentence Actions / Term Actions 分区；active sentence 上下翻面与约 16px 安全距离；空白点击与 Esc 语义调整

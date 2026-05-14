@@ -44,6 +44,33 @@
 
 ---
 
+## v0.3.9-r7 测试笔记（Selection Reset + Term Popover + Writing Practice Review）
+
+- **原因**：v0.3.9-r6 人工验收仍未通过（点击正文空白不取消 active sentence、AI 查词结果占右栏、dock 偏厚、仿写区不是练习闭环）。
+- **范围**：只修 Reader 状态取消、term explanation popover、dock 视觉减重、仿写批改；不新增后端、不打 tag。
+
+### 本轮修复点
+
+- Reader 阅读区空白点击会清 selected term、关闭 term popover / term actions、取消 active sentence 并隐藏 dock。
+- Esc 改成逐层处理：term popover → selected term → active sentence。
+- AI 语境解释结果改为独立 floating popover，右侧 Close Reading 保持句子级内容；缓存命中直接复用。
+- Dock 保留 r6 定位逻辑，只降低高度、内边距、阴影和按钮重量。
+- “轮到你仿写”加入 textarea、草稿持久化、AI 批改、独立批改 popover，结果写入 `deepread.writingPracticeReviews`。
+
+### 剩余观察
+
+- Term popover 在极窄窗口下是否需要进一步改成完全居中 modal。
+- 仿写模板提取是启发式规则，非标准讲义可能只显示默认任务提示。
+- Vite build 仍有 chunk size warning，不影响本轮验收。
+
+### 待你验收
+
+- 空白点击与 Esc 是否符合“逐层退出”的肌肉记忆。
+- AI 查词是否确实不再污染右侧 Close Reading。
+- 仿写批改结果质量与弹窗阅读体验。
+
+---
+
 ## v0.3.9-r6 测试笔记（Reader UX + Term Annotation + Direct Parser Rescue）
 
 - **原因**：v0.3.9-r5 人工验收仍未通过（dock 视觉弱、AI 语境查词无法形成正文持久标注与复用、Close Reading 原始中文稿保存后仍可能单层）。

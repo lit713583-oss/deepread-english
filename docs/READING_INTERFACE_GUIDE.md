@@ -82,6 +82,13 @@ src/pages/
 - **Reader 状态层级**：`reader-inline-selected-term` 表示临时选中；`reader-inline-term-annotation` 表示已保存 AI annotation；`reader-inline-note` / `reader-inline-user-note` 保留重点和笔记态。点击已保存 annotation 直接打开旧 AI 内容，不重新请求。
 - **Dock 交互**：统一 dock 分为 Sentence Actions 与 Term Actions；空白点击关闭 term 层，Esc 先清 term 再清句子。
 
+### v0.3.9-r7 Selection Reset / Popover / Practice Review
+
+- **Selection reset**：阅读区空白点击触发完整 reset：清 selected term、关闭 term popover、取消 active sentence、隐藏 dock。句子文本、dock、term popover、右侧 Close Reading 面板和输入控件带交互保护，不会误取消。
+- **Esc 分级**：若 term popover 打开先关闭 popover；若 selected term 存在则只清 term；若 active sentence 存在再取消句子。
+- **Term Explanation Popover**：AI 语境解释不再写入右侧 `panelState.term`；结果通过 portal floating card 展示。缓存匹配优先 range，fallback selectedText；按钮支持复制、加入生词、重新生成。
+- **Practice Review**：`轮到你仿写 / 仿写练习 / Practice` section 现在由 `WritingPracticeBlock` 渲染，包含任务提示、模板提取、textarea 草稿、AI 批改与 `WritingPracticeReviewPopover`。草稿 key 使用 `articleId + sentenceId + sectionTitle`，批改结果存储在 `deepread.writingPracticeReviews`。
+
 ### v0.3.9-r4 直接解析与停靠栏
 
 - **精读**：`DeepReadAnalysisCard` 的 `toViewSections` 引入直接解析路径；编辑区按钮「**规范化为 Markdown**」= 原 `formatAnalysisMarkdown`，可选。

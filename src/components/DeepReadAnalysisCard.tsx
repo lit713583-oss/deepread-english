@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import {
   AlertCircle,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
-import type { AnalysisPurpose, CloseReadingDetailLevel, CloseReadingMode, OutputDepth, SentenceAnalysis } from '../types';
+import type { AnalysisPurpose, CloseReadingDetailLevel, CloseReadingMode, OutputDepth, SentenceAnalysis, WritingPracticeReview } from '../types';
 import { groupAnalysisViewSections } from '../lib/analysisHierarchy';
 import type { AnalysisModuleGroupId } from '../lib/analysisHierarchy';
 import {
@@ -35,6 +36,8 @@ import {
 } from '../lib/analysisFormatter';
 import { legacyDetailLevelToOutputDepth, legacyModeToAnalysisPurpose } from '../lib/readingModeCompat';
 import { APP_VERSION } from '../lib/version';
+import { reviewWritingPractice } from '../lib/ai';
+import { storage } from '../lib/storage';
 
 type AnalysisSection = {
   key: string;
@@ -52,6 +55,8 @@ interface DeepReadAnalysisCardProps {
   sentence?: string;
   translation?: string;
   analysis?: string;
+  articleId?: string;
+  sentenceId?: string;
   detailLevel?: CloseReadingDetailLevel;
   analysisMode?: CloseReadingMode;
   analysisPurpose?: AnalysisPurpose;
@@ -429,6 +434,8 @@ export function DeepReadAnalysisCard({
   sentence,
   translation,
   analysis,
+  articleId,
+  sentenceId,
   detailLevel,
   analysisMode,
   analysisPurpose: propPurpose,
@@ -786,7 +793,12 @@ export function DeepReadAnalysisCard({
                         <div key={section.key} className="close-read-subsection-card">
                           <p className="close-read-subsection-title">{section.title}</p>
                           <div className="close-read-subsection-body overflow-x-auto">
-                            <SectionContent section={section} />
+                            <SectionContent
+                              section={section}
+                              articleId={articleId}
+                              sentenceId={sentenceId ?? data?.id}
+                              sourceSentence={cardSentence}
+                            />
                           </div>
                         </div>
                       ))}
@@ -873,17 +885,213 @@ function stripSynonymLabeledLines(content: string): string {
     .trim();
 }
 
-function SectionContent({ section }: { section: AnalysisSection }) {
+function buildPracticePrompt(content: string) {
+  const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const templateLine = lines.find((line) =>
+    /(template|模板|句式|句型|At their peak|served as places|not only|rather than|the extent to which)/i.test(line),
+  );
+  const promptLine = lines.find((line) => /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line));
+
+  return {
+    template: templateLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, ''),
+    prompt:
+      promptLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, '') ||
+      '请使用这个模板写 1 个 IELTS Task 2 句子。',
+  };
+}
+
+function makePracticeKey(articleId: string | undefined, sentenceId: string | undefined, sectionTitle: string) {
+  return ['deepread.writingPracticeDraft', articleId || 'unknown-article', sentenceId || 'unknown-sentence', sectionTitle]
+    .join('::');
+}
+
+function WritingPracticeReviewPopover({
+  review,
+  onCopy,
+  onClose,
+}: {
+  review: WritingPracticeReview;
+  onCopy: () => void;
+  onClose: () => void;
+}) {
+  return createPortal(
+    <div className="writing-review-backdrop" onMouseDown={onClose}>
+      <section
+        className="writing-review-popover"
+        data-interactive="true"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/10">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-600 dark:text-violet-300">
+              仿写批改
+            </p>
+            <h3 className="mt-1 text-base font-semibold text-slate-950 dark:text-slate-50">
+              Writing Practice Review
+            </h3>
+          </div>
+          <button type="button" onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭批改结果">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-3 rounded-xl bg-slate-50/80 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-white/[0.045] dark:text-slate-300">
+          <p className="font-semibold text-slate-800 dark:text-slate-100">你的仿写</p>
+          <p className="mt-1">{review.userAnswer}</p>
+        </div>
+        <div className="calm-scrollbar mt-3 max-h-[54vh] overflow-y-auto pr-1 text-sm leading-6">
+          <MarkdownContent content={review.review} />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-200/70 pt-3 dark:border-white/10">
+          <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
+            <Copy className="mr-1.5 h-3.5 w-3.5" />
+            复制批改结果
+          </button>
+          <button type="button" onClick={onClose} className="btn-secondary px-3 py-1.5 text-xs">
+            关闭
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
+function WritingPracticeBlock({
+  section,
+  content,
+  articleId,
+  sentenceId,
+  sourceSentence,
+}: {
+  section: AnalysisSection;
+  content: string;
+  articleId?: string;
+  sentenceId?: string;
+  sourceSentence: string;
+}) {
+  const { template, prompt } = useMemo(() => buildPracticePrompt(content), [content]);
+  const draftKey = useMemo(() => makePracticeKey(articleId, sentenceId, section.title), [articleId, section.title, sentenceId]);
+  const [answer, setAnswer] = useState(() => localStorage.getItem(draftKey) ?? '');
+  const [review, setReview] = useState<WritingPracticeReview | null>(() => {
+    return storage.getWritingPracticeReviews().find((item) => (
+      item.articleId === articleId &&
+      item.sentenceId === sentenceId &&
+      item.sectionTitle === section.title
+    )) ?? null;
+  });
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [isReviewing, setIsReviewing] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem(draftKey, answer);
+  }, [answer, draftKey]);
+
+  const runReview = async () => {
+    const trimmedAnswer = answer.trim();
+    if (!trimmedAnswer) {
+      setError('请先写一句仿写句子。');
+      return;
+    }
+
+    setError('');
+    setIsReviewing(true);
+
+    try {
+      const reviewText = await reviewWritingPractice({
+        prompt: template ? `${prompt}\n模板：${template}` : prompt,
+        userAnswer: trimmedAnswer,
+        sourceSentence,
+        sectionContent: content,
+      });
+      const aiSettings = storage.getAiSettings();
+      const saved = storage.upsertWritingPracticeReview({
+        id: `writing_practice_${Date.now()}`,
+        articleId,
+        sentenceId,
+        sectionTitle: section.title,
+        prompt: template ? `${prompt}\n模板：${template}` : prompt,
+        userAnswer: trimmedAnswer,
+        review: reviewText,
+        provider: aiSettings.provider,
+        model: aiSettings.model,
+        createdAt: new Date().toISOString(),
+      });
+      setReview(saved);
+      setIsReviewOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '批改失败，请稍后重试。');
+    } finally {
+      setIsReviewing(false);
+    }
+  };
+
+  const copyReview = () => {
+    if (!review) {
+      return;
+    }
+    void navigator.clipboard?.writeText([review.userAnswer, review.review].join('\n\n'));
+  };
+
+  return (
+    <div className="learn-practice-block">
+      <MarkdownContent content={content} />
+      <div className="writing-practice-workspace">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-200">Writing Practice</p>
+        <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-50">{prompt}</p>
+        {template ? (
+          <div className="writing-practice-template">
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700 dark:text-violet-200">Template</span>
+            <p className="mt-1 font-medium">{template}</p>
+          </div>
+        ) : null}
+        <textarea
+          value={answer}
+          onChange={(event) => setAnswer(event.target.value)}
+          rows={4}
+          className="form-control mt-3 resize-y bg-white/80 text-sm leading-6"
+          placeholder="在这里写你的仿写句子……"
+        />
+        {error ? <p className="mt-2 text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => void runReview()} disabled={isReviewing} className="btn-primary px-3 py-1.5 text-xs">
+            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+            {isReviewing ? '批改中...' : review ? '重新批改' : '批改仿写'}
+          </button>
+          {review ? (
+            <button type="button" onClick={() => setIsReviewOpen(true)} className="btn-secondary px-3 py-1.5 text-xs">
+              查看上次批改
+            </button>
+          ) : null}
+        </div>
+      </div>
+      {review && isReviewOpen ? <WritingPracticeReviewPopover review={review} onCopy={copyReview} onClose={() => setIsReviewOpen(false)} /> : null}
+    </div>
+  );
+}
+
+function SectionContent({
+  section,
+  articleId,
+  sentenceId,
+  sourceSentence,
+}: {
+  section: AnalysisSection;
+  articleId?: string;
+  sentenceId?: string;
+  sourceSentence: string;
+}) {
   const beautified = beautifySubheadingsInContent(section.content);
 
   if (isPracticeSection(section.title)) {
     return (
-      <div className="learn-practice-block">
-        <MarkdownContent content={beautified} />
-        <p className="close-read-practice-placeholder" role="note">
-          在此构思你的仿写句子（无需保存）…
-        </p>
-      </div>
+      <WritingPracticeBlock
+        section={section}
+        content={beautified}
+        articleId={articleId}
+        sentenceId={sentenceId}
+        sourceSentence={sourceSentence}
+      />
     );
   }
 
