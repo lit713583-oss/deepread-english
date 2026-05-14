@@ -1,5 +1,22 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1 Dictionary Provider Layer + Importable Dictionary（追加交付）
+
+**日期：** 2026-05-14  
+**范围：** 在保留 v0.4.0-alpha 的 Library / Import / Reader Progress / Dashboard、AI 精读、term annotation、Vocabulary、Review、Settings / Backup 基础上，新增可扩展词典层。
+
+| 能力 | 说明 |
+|------|------|
+| Provider Layer | 新增 `src/lib/dictionary/types.ts`、`providers.ts`、`localBuiltInDictionary.ts`、`importedDictionary.ts`、`lookup.ts`；统一 `DictionaryEntry` / `DictionaryLookupResult` / `DictionaryProvider` |
+| 内置词库 | 项目自建 100+ 高频阅读 / 雅思 / 学术词与短语；不复制商业词典内容 |
+| 导入词库 | Settings → Dictionary Import 支持 JSON / CSV，写入 `deepread.importedDictionary`；可清空导入词库；内置词库不被覆盖 |
+| Reader | 本地查词改为 provider 查询，imported 优先；本地查词不调用 AI，不消耗 token；AI 语境解释仍手动触发 |
+| Vocabulary / Review | 生词自动补齐词典字段；列表、详情和复习答案复用音标、词性、中英释义、搭配、例句、同义词、雅思替换、source / attribution |
+| Backup | 全量 JSON 包含 `importedDictionary`；API Key 仍不导出；旧备份缺字段不崩 |
+| 工程 | `APP_VERSION` = `0.4.1-dictionary`；`package.json` = `0.4.1-alpha.0`；`npm run v0.4:smoke` 检查词典文件 |
+
+---
+
 ## v0.4.0 Alpha Stabilization（追加交付）
 
 **日期：** 2026-05-14  
@@ -12,7 +29,7 @@
 | 文档库 | `/library`：搜索、筛选、排序、卡片操作与删除确认 |
 | Reader | 最近打开排序、列表进度条、标题下总进度、滚动/点击写进度、恢复上次句位置、删除后切换安全、`?doc=` 同步 |
 | Dashboard | 真实统计与列表；CTA 至 Library / Vocabulary / Import |
-| 工程 | `scripts/v0_4_smoke_test.js`、`npm run v0.4:smoke`；`APP_VERSION` = `0.4.0-alpha`；`package.json` `0.4.0-alpha.0` |
+| 工程 | `scripts/v0_4_smoke_test.js`、`npm run v0.4:smoke`；历史版本 `APP_VERSION` = `0.4.0-alpha`；当前版本见 v0.4.1 |
 
 ---
 

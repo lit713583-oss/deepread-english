@@ -1,12 +1,21 @@
 # Roadmap
 
-## v0.4.0 Alpha Stabilization（当前）：文档库 + 导入 + 阅读进度 + Dashboard 真实数据 — 待人工验收
+## v0.4.1 Dictionary Provider Layer + Importable Dictionary（当前）— 待人工验收
+
+- **词典层**：统一 `DictionaryProvider`，按 imported → built-in → optional online placeholder 查询；AI 不自动兜底。
+- **导入词库**：Settings 支持 JSON / CSV 导入、校验、normalize、计数、清空确认；数据保存到 `deepread.importedDictionary`。
+- **Reader**：本地查词不烧 token，显示 provider source / attribution；未命中时提示可手动使用 AI 语境解释。
+- **Vocabulary / Review**：复用词典字段，详情页分区展示本地词典与 AI 语境解释；Review 折叠更多词典信息。
+- **Backup**：导出 / 导入 `importedDictionary`，不导出 API Key。
+- **工程**：`APP_VERSION` = `0.4.1-dictionary`；`package.json` = `0.4.1-alpha.0`；不做后端、TTS、IELTS Lab、PDF/EPUB、登录、支付、tag。
+
+## v0.4.0 Alpha Stabilization：文档库 + 导入 + 阅读进度 + Dashboard 真实数据 — 待人工验收
 
 - **文档库**：`/library`；搜索、分类、标签、排序；继续阅读 / Reader / 删除确认；导航栏 Library 入口
 - **导入稳定**：纯文本 + Markdown；预览统计；分类与标签；短正文提示；同标题去重后缀；保存跳转 Reader
 - **阅读进度**：`lastOpenedAt`、`lastReadSentenceId`、`readingProgress`、滚动恢复、左侧进度与排序、删除当前文后安全切换
 - **Dashboard**：真实统计与列表；CTA 指向 `/library`、`/vocabulary`、`/import`
-- **工程**：`scripts/v0_4_smoke_test.js` + `npm run v0.4:smoke`；`APP_VERSION` = `0.4.0-alpha`
+- **工程**：`scripts/v0_4_smoke_test.js` + `npm run v0.4:smoke`；历史 `APP_VERSION` = `0.4.0-alpha`
 - **明确不做（本轮）**：PDF / EPUB / TTS / 登录 / 支付 / 云同步 / 后端 / 重建项目 / 打 tag
 
 ## 下一阶段（建议三选一）

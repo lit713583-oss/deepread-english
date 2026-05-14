@@ -1,6 +1,6 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.0-alpha.0` (`APP_VERSION` in `src/lib/version.ts` is `0.4.0-alpha`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use AI close reading, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.0` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-dictionary`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
 
 ## Current Features
 
@@ -8,6 +8,8 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 - **Library** at `/library`: search title and body, filter by category and tags, sort (recently opened / added / title / progress), continue reading, open in Reader, delete with confirm
 - Article import at `/import`: pasted **plain text** or **Markdown**, live preview (title, word/sentence/paragraph counts), optional auto-title from first line, tags, duplicate-safe titles, then open in Reader
 - Reader: article list sorted by **last opened**, per-article **progress** bars, in-article progress under the title, **resume scroll** near the last read sentence, progress updates on sentence activation and scroll (debounced), `/reader?doc=` URL sync; unified sentence dock, term annotations, draggable term popover, mock translation, AI close reading (sanitized persistence via `src/lib/analysisSanitizer.ts`), vocabulary and sentence note saving
+- Dictionary Provider Layer: imported JSON/CSV dictionary first, built-in project-authored learning dictionary second, optional online provider placeholder disabled by default; local lookup does not call AI or spend tokens
+- Settings → Dictionary Import: import JSON / CSV entries into `deepread.importedDictionary`, show import count, clear imported entries with confirmation, and keep source / license / attribution fields when provided
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
 - IELTS Reading-to-Writing Coach close reading mode for reading analysis, synonym mining, writing transfer, templates, and guided imitation practice
 - Vocabulary manager with search, sorting, filtering, delete, clear, and local status
@@ -82,6 +84,7 @@ Main keys:
 
 - `deepread.articles`
 - `deepread.vocabulary`
+- `deepread.importedDictionary`
 - `deepread.sentenceNotes`
 - `deepread.termAnnotations`
 - `deepread.writingPracticeReviews`

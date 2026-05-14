@@ -109,13 +109,16 @@ function getWordLocalData(word: WordEntry) {
   return {
     lookup,
     lemma: word.lemma ?? entry?.lemma,
-    phonetic: word.phonetic ?? word.pronunciation ?? entry?.phonetic,
+    phonetic: word.phonetic ?? word.ipa ?? word.pronunciation ?? entry?.phonetic ?? entry?.ipa,
     partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
     meaningCn: word.meaningCn ?? entry?.meaningCn ?? word.definition,
     meaningEn: word.meaningEn ?? entry?.meaningEn,
     collocations: word.collocations ?? entry?.collocations ?? [],
     examples: word.examples.length ? word.examples : entry?.examples ?? [],
     synonyms: word.synonyms ?? entry?.synonyms ?? [],
+    ieltsReplacements: word.ieltsReplacements ?? entry?.ieltsReplacements ?? [],
+    source: word.dictionarySource ?? entry?.source,
+    attribution: word.dictionaryAttribution ?? entry?.attribution,
   };
 }
 
@@ -130,6 +133,9 @@ function getWordLocalMarkdownBundle(word: WordEntry) {
   }
   if (local.synonyms.length) {
     parts.push(`### 同义词\n\n${local.synonyms.map((s) => `- ${s}`).join('\n')}`);
+  }
+  if (local.ieltsReplacements.length) {
+    parts.push(`### 雅思替换\n\n${local.ieltsReplacements.map((s) => `- ${s}`).join('\n')}`);
   }
   return parts.join('\n\n');
 }
@@ -550,6 +556,11 @@ export function Review() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 gap-2 text-sm text-slate-700 dark:text-slate-300 sm:grid-cols-2">
+                    <p><span className="font-medium">音标：</span>{currentWordLocalData?.phonetic ?? '未记录'}</p>
+                    <p><span className="font-medium">词性：</span>{currentWordLocalData?.partOfSpeech ?? '未记录'}</p>
+                  </div>
+
                   {getWordAiContent(currentWord) ? (
                     <div className="tool-section-muted">
                       <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">AI 语境解释</p>
@@ -565,17 +576,21 @@ export function Review() {
                   )}
 
                   {getWordLocalMarkdownBundle(currentWord).trim() ? (
-                    <div className="tool-section-muted">
-                      <p className="mb-2 font-medium text-slate-900 dark:text-slate-50">本地词典（搭配 / 例句 / 同义）</p>
-                      <div className="max-w-none text-sm leading-relaxed">
+                    <details className="tool-section-muted">
+                      <summary className="cursor-pointer text-sm font-medium text-slate-900 dark:text-slate-50">更多词典信息</summary>
+                      <div className="mt-3 max-w-none text-sm leading-relaxed">
                         <MarkdownContent content={getWordLocalMarkdownBundle(currentWord)} />
                       </div>
-                    </div>
+                      {currentWordLocalData?.source || currentWordLocalData?.attribution ? (
+                        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                          {[currentWordLocalData.source, currentWordLocalData.attribution].filter(Boolean).join(' · ')}
+                        </p>
+                      ) : null}
+                    </details>
                   ) : null}
 
                   <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
                     <p><span className="font-medium">来源文章：</span>{currentWord.sourceArticleTitle ?? (currentWord.articleId ? articleTitleById.get(currentWord.articleId) ?? currentWord.articleId : '未记录')}</p>
-                    <p><span className="font-medium">词性：</span>{currentWordLocalData?.partOfSpeech ?? '未记录'}</p>
                     <p><span className="font-medium">当前状态：</span>{normalizeStatus(currentWord.status)}</p>
                   </div>
                 </div>

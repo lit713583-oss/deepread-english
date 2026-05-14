@@ -72,7 +72,7 @@ function stripMarkdownToPlainExcerpt(text: string, maxChars: number): string {
 }
 
 function buildVocabCollapsedExcerpt(word: WordEntry): string {
-  const raw = getWordAiContent(word) || word.definition || '';
+  const raw = word.meaningCn || word.meaningEn || word.definition || getWordAiContent(word) || '';
   const excerpt = stripMarkdownToPlainExcerpt(raw, 280);
   return excerpt || '暂无摘要，展开后可查看详情。';
 }
@@ -312,6 +312,11 @@ export function Vocabulary() {
                           {word.audioUrl ? (
                             <Volume2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label="音频（预留）" />
                           ) : null}
+                          {localData.partOfSpeech ? (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                              {localData.partOfSpeech}
+                            </span>
+                          ) : null}
                         </p>
                         <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
                           来源 · {sourceTitle}
@@ -387,7 +392,7 @@ export function Vocabulary() {
                             ) : null}
                             <p>
                               <span className="font-medium">命中方式：</span>
-                              {localData.lookup.entry ? (localData.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
+                              {localData.lookup.entry ? (localData.lookup.phraseMatch ? '短语命中' : localData.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
                             </p>
                             {localData.partOfSpeech ? (
                               <p>
@@ -397,6 +402,15 @@ export function Vocabulary() {
                             ) : null}
                             <VocabMarkdownBlock title="中文释义" markdown={localData.meaningCn ?? ''} />
                             <VocabMarkdownBlock title="英文释义" markdown={localData.meaningEn ?? ''} />
+                            {localData.source ? (
+                              <p>
+                                <span className="font-medium">来源：</span>
+                                {localData.source}
+                              </p>
+                            ) : null}
+                            {localData.attribution ? (
+                              <p className="text-xs text-slate-500 dark:text-slate-400">{localData.attribution}</p>
+                            ) : null}
                           </div>
                         ) : (
                           <p className="text-sm text-slate-500 dark:text-slate-400">本地词典暂无该词，可在 Reader 中使用 AI 语境解释。</p>
@@ -444,6 +458,12 @@ export function Vocabulary() {
                         </div>
                       )}
 
+                      {localData.ieltsReplacements.length > 0 && (
+                        <div className="tool-section-muted">
+                          <VocabMarkdownBlock title="雅思替换" markdown={listToMarkdownBullets(localData.ieltsReplacements)} />
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <button type="button" onClick={() => updateWordStatus(word.id, 'mastered')} className="btn-success">
                           标记掌握
@@ -472,4 +492,3 @@ export function Vocabulary() {
     </PageShell>
   );
 }
-

@@ -8,6 +8,12 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { PageHeader, PageShell } from '../components/PageLayout';
+import {
+  clearImportedDictionary,
+  importLocalDictionaryCsv,
+  importLocalDictionaryJson,
+  readImportedDictionary,
+} from '../lib/dictionary/importedDictionary';
 import { persistReaderDisplayPreferences } from '../lib/displaySettings';
 import { storage } from '../lib/storage';
 import { syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
@@ -58,7 +64,10 @@ export function Settings() {
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => storage.getAiSettings());
   const [aiSavedFlash, setAiSavedFlash] = useState(false);
   const [autoSavedFlash, setAutoSavedFlash] = useState(false);
+  const [dictionaryImportMessage, setDictionaryImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [importedDictionaryCount, setImportedDictionaryCount] = useState(() => readImportedDictionary().length);
   const autoSaveTimerRef = useRef<number | null>(null);
+  const dictionaryFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const flashAutoSaved = useCallback(() => {
     setAutoSavedFlash(true);
@@ -115,6 +124,40 @@ export function Settings() {
       ...defaults,
       apiKey: currentSettings.apiKey,
     }));
+  };
+
+  const handleDictionaryImportFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type.includes('csv');
+      const result = isCsv ? importLocalDictionaryCsv(text) : importLocalDictionaryJson(text);
+      setImportedDictionaryCount(result.entries.length);
+      const skipped = result.skipped ? `，跳过 ${result.skipped} 条` : '';
+      const warning = result.errors.length ? `。前几条错误：${result.errors.slice(0, 3).join('；')}` : '';
+      setDictionaryImportMessage({
+        type: result.imported > 0 ? 'success' : 'error',
+        text: result.imported > 0 ? `已导入 ${result.imported} 条词典记录${skipped}${warning}` : `未导入词条：${result.errors.join('；') || '文件为空或格式不支持'}`,
+      });
+    } catch {
+      setDictionaryImportMessage({ type: 'error', text: '词典导入失败：无法读取或解析文件。' });
+    } finally {
+      if (dictionaryFileInputRef.current) {
+        dictionaryFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleClearImportedDictionary = () => {
+    if (!window.confirm('确定清空用户导入词库吗？内置词库不会受影响。')) {
+      return;
+    }
+    clearImportedDictionary();
+    setImportedDictionaryCount(0);
+    setDictionaryImportMessage({ type: 'success', text: '已清空用户导入词库。' });
   };
 
   return (
@@ -372,6 +415,45 @@ export function Settings() {
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h2 className="setting-card-title">Dictionary Import</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              已导入 {importedDictionaryCount} 条；Reader 本地查词会优先使用导入词库，再查内置学习词库。
+            </p>
+          </div>
+        </div>
+        {dictionaryImportMessage ? (
+          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
+            {dictionaryImportMessage.text}
+          </div>
+        ) : null}
+        <div className="space-y-4">
+          <p className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-sm leading-6 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+            请仅导入你有权使用的词典数据。JSON 支持对象数组；CSV 支持 word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags 等字段。
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={() => dictionaryFileInputRef.current?.click()} className="btn-primary sm:flex-1">
+              导入 JSON / CSV 词库
+            </button>
+            <button type="button" onClick={handleClearImportedDictionary} disabled={importedDictionaryCount === 0} className="btn-danger sm:w-auto sm:px-6">
+              清空导入词库
+            </button>
+          </div>
+          <input
+            ref={dictionaryFileInputRef}
+            type="file"
+            accept="application/json,.json,text/csv,.csv"
+            onChange={(event) => {
+              void handleDictionaryImportFile(event.target.files?.[0]);
+            }}
+            className="hidden"
+          />
         </div>
       </section>
 

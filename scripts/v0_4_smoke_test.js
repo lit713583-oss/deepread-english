@@ -1,5 +1,5 @@
 /**
- * v0.4.0 轻量冒烟：检查关键文件、npm scripts、文档与版本号（无浏览器、无额外依赖）。
+ * v0.4.x 轻量冒烟：检查关键文件、npm scripts、文档与版本号（无浏览器、无额外依赖）。
  */
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -30,6 +30,9 @@ function mustInclude(rel, needle) {
 const coreFiles = [
   'src/App.tsx',
   'src/lib/storage.ts',
+  'src/lib/dictionary/types.ts',
+  'src/lib/dictionary/lookup.ts',
+  'src/lib/dictionary/importedDictionary.ts',
   'src/pages/Reader.tsx',
   'src/pages/ImportArticle.tsx',
   'src/pages/Dashboard.tsx',
@@ -71,7 +74,9 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.0-alpha');
+  mustInclude('src/lib/version.ts', '0.4.1-dictionary');
+  mustInclude('src/pages/Settings.tsx', 'Dictionary Import');
+  mustInclude('src/pages/Reader.tsx', '本地查词');
 
   console.log('v0.4 smoke: OK');
 } catch (err) {

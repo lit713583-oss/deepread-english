@@ -191,7 +191,7 @@ export function VocabularyDetail() {
                 ) : null}
                 <p>
                   <span className="font-medium">命中方式：</span>
-                  {localData.lookup.entry ? (localData.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
+                  {localData.lookup.entry ? (localData.lookup.phraseMatch ? '短语命中' : localData.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
                 </p>
                 {localData.partOfSpeech ? (
                   <p>
@@ -201,6 +201,15 @@ export function VocabularyDetail() {
                 ) : null}
                 <VocabMarkdownBlock title="中文释义" markdown={localData.meaningCn ?? ''} />
                 <VocabMarkdownBlock title="英文释义" markdown={localData.meaningEn ?? ''} />
+                <VocabMarkdownBlock title="英文定义" markdown={listToMarkdownBullets(localData.definitions)} />
+                <VocabMarkdownBlock title="语境提示" markdown={listToMarkdownBullets(localData.contextualHints)} />
+                {localData.source || localData.attribution ? (
+                  <div className="rounded-xl border border-slate-200/60 bg-white/70 px-3 py-3 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+                    {localData.source ? <p><span className="font-medium text-slate-700 dark:text-slate-200">来源：</span>{localData.source}</p> : null}
+                    {localData.license ? <p><span className="font-medium text-slate-700 dark:text-slate-200">License：</span>{localData.license}</p> : null}
+                    {localData.attribution ? <p>{localData.attribution}</p> : null}
+                  </div>
+                ) : null}
               </div>
             ) : (
               <p className="text-sm text-slate-500 dark:text-slate-400">本地词典暂无该词。</p>
@@ -239,6 +248,22 @@ export function VocabularyDetail() {
           {localData && localData.synonyms.length > 0 ? (
             <div className="tool-section-muted">
               <VocabMarkdownBlock title="同义词" markdown={listToMarkdownBullets(localData.synonyms)} />
+            </div>
+          ) : null}
+          {localData && localData.ieltsReplacements.length > 0 ? (
+            <div className="tool-section-muted">
+              <VocabMarkdownBlock title="雅思替换" markdown={listToMarkdownBullets(localData.ieltsReplacements)} />
+            </div>
+          ) : null}
+          {localData && localData.wordFamily.length > 0 ? (
+            <div className="tool-section-muted">
+              <VocabMarkdownBlock title="词族" markdown={listToMarkdownBullets(localData.wordFamily)} />
+            </div>
+          ) : null}
+          {localData && (localData.level || localData.antonyms.length > 0) ? (
+            <div className="tool-section-muted space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              {localData.level ? <p><span className="font-medium">Level：</span>{localData.level}</p> : null}
+              {localData.antonyms.length > 0 ? <VocabMarkdownBlock title="反义词" markdown={listToMarkdownBullets(localData.antonyms)} /> : null}
             </div>
           ) : null}
         </div>

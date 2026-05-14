@@ -56,6 +56,16 @@ Use this checklist before tagging a local MVP build.
 - 删除当前正在读的文章：确认后切换到其他文或空状态，`deepread.currentArticleId` 与 UI 一致。
 - `npm run lint`、`npm run build`、`npm run v0.4:smoke` 在交付环境通过。
 
+## v0.4.1 Dictionary（手动测试 — 结果不填）
+
+- Reader：选中 `species`、`studies`、`changes`、`changing`、`developed`、`lead to`、`in terms of`、`under stress` 后点 **本地查词**，确认命中方式与释义合理，且 Network / 控制台没有 AI 请求。
+- Reader：选中未收录词，确认 popover 提示“本地词典未收录，可使用 AI 语境解释”；再点 **AI 语境解释** 才调用 AI。
+- Settings：导入示例 JSON 与 CSV，确认导入数量变化；导入词优先于内置词；清空导入词库需要 confirm。
+- Vocabulary：从 Reader 加入命中的词，列表折叠态显示 word、phonetic、partOfSpeech、meaningCn 摘要、source article、status；详情页分区展示本地词典与 AI 语境解释。
+- Review：生词答案优先显示 meaningCn / meaningEn / phonetic / partOfSpeech / sourceSentence；更多词典信息可折叠。
+- Backup：导出 JSON 含 `importedDictionary` 且不含真实 API Key；导入旧备份不崩；导入新备份后 imported dictionary 保留。
+- 工程：`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run v0.4:smoke` 在交付环境通过。
+
 ## v0.3.8（手动测试 — 结果不填）
 
 - Reader Actions：切换 **Purpose** 五个选项与 **Depth** 下拉，确认 `localStorage` 中 `deepread.readerSettings` 写入且刷新后保持。

@@ -23,6 +23,16 @@ src/pages/
 - 读取 `deepread.articles` 时自动 **归一化** 旧数据：补齐 `sourceType`、`fileType`、`category`（含旧 `IELTS` → `ielts`）、`tags`、`sentenceCount` / `paragraphCount` / `wordCount`（由正文统计）、`readingProgress`、`lastReadSentenceId`、`lastOpenedAt`、`readingTimeMinutes` 等，避免缺字段崩溃。
 - 新导入文由 `ImportArticle` 写入 `sourceType: 'pasted'` 与统计字段。
 
+## v0.4.1：Dictionary Provider Layer / 本地查词流程
+
+- **Provider 优先级**：`importedDictionary` → `localBuiltInDictionary` → `optionalOnlineProvider`（placeholder，默认禁用）。AI 不在 provider 链里，仍由用户手动触发。
+- **Lookup 结构**：`lookupDictionary(term)` 返回 `query`、`normalizedQuery`、`displayWord`、`provider`、`matchType`（exact / lemma / phrase / fuzzy / none）、`confidence`、`entry`、`attribution`。
+- **词形规则**：大小写不敏感；保守处理 `studies → study`、`changes/changing → change`、`developed → develop`、复数、过去式、ing、比较级/最高级；`species` 等特殊词不会乱改。
+- **短语查词**：内置覆盖 `under stress`、`lead to`、`contribute to`、`be likely to`、`all but`、`in terms of`。
+- **Reader UI**：选词后点 **本地查词** 打开 term popover，显示 word / lemma、phonetic / ipa、partOfSpeech、meaningCn、meaningEn、collocations、examples、synonyms、ieltsReplacements、source / attribution。未命中时提示“本地词典未收录，可使用 AI 语境解释”。
+- **不烧 token**：本地查词只读本机数据；只有继续点 **AI 语境解释** 才调用 AI，并沿用 term annotation 缓存。
+- **加入生词本**：保存词条时自动写入词典字段；同时保留 sourceArticleId / sourceArticleTitle / sourceSentence / selectedText / contextualMeaning 等旧字段。
+
 ### Reader 行为
 
 - **打开文章**：`touchArticleLastOpened` 更新 `lastOpenedAt`（不写 `updatedAt`，避免干扰「最近添加」）；左侧列表即时刷新排序。

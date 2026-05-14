@@ -12,6 +12,14 @@
 - **风险**：`readingTimeMinutes` 为分钟级粗略累计；滚动推断「当前句」为启发式，极端版式下可能与主观阅读位置略有偏差。
 - **待观察**：Markdown 正文在 Reader 中仍按纯文本分句；大文章下滚动监听与防抖写入的性能；`touchArticleLastOpened` 与列表 `setArticles` 是否带来多余重渲染感。
 
+## v0.4.1 Dictionary Provider Layer + Importable Dictionary
+
+- **价值**：把“查词 / 生词本 / Review / AI 语境解释”拆开。本地查词先用 imported / built-in provider，不烧 token；AI 成为语境补充，而不是所有词义的唯一来源。
+- **范围**：仅做前端本地词典层、轻量自建词库、JSON/CSV 导入、Vocabulary / Review 展示复用；不接在线词典、不爬商业词典、不新增后端。
+- **限制**：内置词库是学习骨架，不是完整商业词典；词形还原是保守规则，复杂派生词、专有名词、跨句短语仍可能未命中。
+- **授权计划**：用户导入词库需要自行确认授权；`source` / `license` / `attribution` 会随 imported entry 保留。后续若接在线 provider，也必须是可授权、可配置、可关闭的来源。
+- **后续扩展**：可继续做 Review SRS、TTS 听读或 IELTS Lab；词典方向可增加去重编辑、导入预览、provider enable/disable、公开授权词表适配器。
+
 ---
 
 ## Day 1

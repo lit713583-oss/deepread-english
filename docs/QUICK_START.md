@@ -1,12 +1,22 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.1 Dictionary Provider Layer + Importable Dictionary
+
+- **版本**：`APP_VERSION` = `0.4.1-dictionary`；`package.json` = `0.4.1-alpha.0`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **本地查词优先**：Reader 中选中词/短语后点 **本地查词**，走 `lookupDictionary()`，优先查询 `deepread.importedDictionary`，再查项目自建内置学习词库；不会调用 AI，也不会消耗 token。
+- **AI 语境解释作为补充**：只有用户明确点击 **AI 语境解释** 或本地 popover 中的 AI 按钮时才请求模型；term annotation 缓存仍保留。
+- **可导入词库**：Settings → **Dictionary Import** 支持 JSON 数组与 CSV。CSV 字段支持 `word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags` 等；导入词库不覆盖内置词库。
+- **授权提醒**：内置词库为项目自建学习词库；用户导入词库需自行确认授权。请仅导入你有权使用的词典数据。
+- **Vocabulary / Review 复用**：加入生词本时会自动补齐 lemma、音标、词性、中英释义、搭配、例句、同义词、雅思替换、level、source / attribution；Vocabulary 列表、详情与 Review 答案区优先显示这些字段。
+- **Backup 兼容**：全量 JSON 导出包含 `importedDictionary`，不包含 API Key；旧备份没有 imported dictionary 也可导入。
+
 ## v0.4.0 Alpha 主链路（文档库 / 导入 / 进度 / Dashboard）
 
 - **文档库**：顶部导航 **Library** → `/library`；搜索标题与正文、按分类与标签筛选、排序（最近打开 / 最近添加 / 标题 / 进度）；卡片展示进度、词数、句数、时间；**继续阅读** / **Reader** / **删除（确认）**。
 - **导入**：`/import` 支持 **纯文本** 与 **Markdown**（`fileType`）；标题可空，自动取正文首行；导入前 **预览** 标题、词数、句数、段落数；正文过短有明确提示；分类 IELTS / Article / Novel / Academic / Custom；标签逗号分隔；**同标题自动追加 (2)** 避免覆盖；保存后跳转 `/reader?doc=...`。
 - **阅读进度**：`storage` 归一化文章字段（`readingProgress`、`lastReadSentenceId`、`lastOpenedAt`、`readingTimeMinutes` 等）；Reader 打开更新 `lastOpenedAt`；点击句子与滚动纸面会 **防抖写入** 进度；左侧列表按 **最近打开** 排序并显示进度条；正文标题下显示当前文进度；支持从 `lastReadSentenceId` **恢复滚动位置**（切换文章时重置）。
 - **Dashboard**：统计为 **真实** 文章数、生词数、句子笔记数、复习队列（learning + needs_review）；继续阅读、最近阅读、最近添加、最近生词均来自本地数据；文章「查看全部」→ `/library`，生词 → `/vocabulary`。
-- **版本**：`APP_VERSION` = `0.4.0-alpha`；`npm run v0.4:smoke` 轻量文件检查。
+- **版本**：历史版本 `APP_VERSION` = `0.4.0-alpha`；当前请以 v0.4.1 为准。
 
 ## v0.3.9-r10-fix 快速入口
 

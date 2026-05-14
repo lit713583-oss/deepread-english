@@ -4,6 +4,7 @@ import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import { APP_LAST_UPDATED, APP_VERSION } from '../lib/version';
 import type { AiSettings, Document, SentenceNote, WordEntry } from '../types';
+import type { DictionaryEntry } from '../lib/dictionary/types';
 
 type BackupData = {
   version: 1;
@@ -12,6 +13,7 @@ type BackupData = {
   appLastUpdated: string;
   articles: Document[];
   vocabulary: WordEntry[];
+  importedDictionary?: DictionaryEntry[];
   sentenceNotes: SentenceNote[];
   currentArticleId: string | null;
   aiSettings: Omit<AiSettings, 'apiKey'> & { apiKey: '' };
@@ -102,6 +104,7 @@ export function Backup() {
       appLastUpdated: APP_LAST_UPDATED,
       articles: storage.getArticles(),
       vocabulary: storage.getVocabulary(),
+      importedDictionary: storage.getImportedDictionary(),
       sentenceNotes: storage.getSentenceNotes(),
       currentArticleId: storage.getCurrentArticleId(),
       aiSettings: {
@@ -146,6 +149,11 @@ export function Backup() {
 
       storage.saveArticles(parsed.articles as Document[]);
       storage.saveVocabulary(parsed.vocabulary as WordEntry[]);
+      if (Array.isArray(parsed.importedDictionary)) {
+        storage.saveImportedDictionary(parsed.importedDictionary as DictionaryEntry[]);
+      } else {
+        storage.saveImportedDictionary([]);
+      }
       storage.saveSentenceNotes(parsed.sentenceNotes as SentenceNote[]);
 
       if (typeof parsed.currentArticleId === 'string') {
@@ -167,12 +175,17 @@ export function Backup() {
 
   const handleExportVocabularyCsv = () => {
     const rows = [
-      ['text/word', 'status', 'sourceArticleTitle', 'sourceSentence', 'createdAt'],
+      ['text/word', 'phonetic', 'partOfSpeech', 'meaningCn', 'meaningEn', 'status', 'sourceArticleTitle', 'sourceSentence', 'dictionarySource', 'createdAt'],
       ...storage.getVocabulary().map((word) => [
         word.word,
+        word.phonetic ?? word.ipa ?? word.pronunciation ?? '',
+        word.partOfSpeech ?? '',
+        word.meaningCn ?? '',
+        word.meaningEn ?? '',
         word.status ?? 'new',
         word.articleId ? articleTitleById.get(word.articleId) ?? word.articleId : '',
         word.sourceText ?? word.examples[0] ?? '',
+        word.dictionarySource ?? '',
         toIsoString(word.addedAt),
       ]),
     ];

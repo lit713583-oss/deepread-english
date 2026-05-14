@@ -99,6 +99,7 @@ type TermPopoverState = {
   pronunciation?: string;
   annotation?: TermAnnotation;
   provider?: string;
+  attribution?: string;
   model?: string;
   generatedAt?: string;
 };
@@ -710,11 +711,12 @@ function TermExplanationPopover({
         <MarkdownContent content={popover.explanation} />
       </div>
       <div className="reader-term-popover-footer">
-        {(popover.provider || popover.model || popover.generatedAt) && (
+        {(popover.provider || popover.model || popover.generatedAt || popover.attribution) && (
           <div className="reader-term-popover-meta">
             {popover.provider ? <span>{popover.provider}</span> : null}
             {popover.model ? <span>{popover.model}</span> : null}
             {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
+            {popover.attribution ? <span>{popover.attribution}</span> : null}
           </div>
         )}
         <div className="reader-term-popover-actions">
@@ -734,7 +736,7 @@ function TermExplanationPopover({
           )}
           <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            {isExplainingTerm ? '生成中...' : '重新生成'}
+            {isExplainingTerm ? '生成中...' : popover.source === 'local' ? 'AI 语境解释' : '重新生成'}
           </button>
         </div>
       </div>
@@ -2243,13 +2245,19 @@ export function Reader() {
       return;
     }
 
+    const contextualMeaning = termPopover?.source === 'ai'
+      ? termPopover.explanation
+      : termExplanation && !termExplanation.includes('本地词典')
+        ? termExplanation
+        : undefined;
+
     storage.addWordEntry({
       word: targetTerm,
-      definition: termExplanation || getMockTranslation(targetTerm),
+      definition: contextualMeaning || getMockTranslation(targetTerm),
       articleId: selectedDoc.id,
       sourceArticleTitle: selectedDoc.title,
       sourceText: activeSentence.text,
-      contextualMeaning: termExplanation || undefined,
+      contextualMeaning,
     });
 
     setPanelState({
@@ -2259,7 +2267,7 @@ export function Reader() {
     });
     showNotice('已加入生词本');
     setVocabRev((n) => n + 1);
-  }, [activeSentence, selectedDoc, selectedTermText, termExplanation]);
+  }, [activeSentence, selectedDoc, selectedTermText, termExplanation, termPopover]);
 
   const handleMarkImportant = useCallback(() => {
     if (!activeSentence || !selectedDoc) {
@@ -2448,13 +2456,21 @@ export function Reader() {
 
     const lookup = lookupLocalTermDetailed(term);
     const explanation = formatLocalDictionaryEntry(lookup);
-    const phoneticInfo = resolveTermPhonetic({ term });
+    const phoneticInfo = lookup.entry
+      ? {
+          phonetic: lookup.entry.phonetic || lookup.entry.ipa || undefined,
+          ipa: lookup.entry.ipa || undefined,
+          pronunciation: lookup.entry.pronunciation || undefined,
+        }
+      : resolveTermPhonetic({ term });
     setTermExplanation(explanation);
     openTermPopover({
       term,
       explanation,
       source: 'local',
       sentence: activeSentence.text,
+      provider: lookup.provider,
+      attribution: lookup.attribution,
       ...phoneticInfo,
     }, selectedTermRangeRef.current ?? selectedTermRange);
   }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText]);
@@ -2778,6 +2794,7 @@ export function Reader() {
   );
   const sentenceInSentenceBank = Boolean(activeSentence?.savedNote);
   const selectedTermInVocabulary = useMemo(() => {
+    void vocabRev;
     const t = selectedTermText.trim().toLowerCase();
     if (!t) {
       return false;
@@ -2785,6 +2802,7 @@ export function Reader() {
     return storage.getVocabulary().some((w) => w.word.trim().toLowerCase() === t);
   }, [selectedTermText, vocabRev]);
   const termPopoverTermInVocabulary = useMemo(() => {
+    void vocabRev;
     if (!termPopover) {
       return false;
     }

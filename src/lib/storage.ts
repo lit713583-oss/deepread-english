@@ -15,6 +15,8 @@ import type {
 } from '../types';
 import { computeDocumentStats } from './articleStats';
 import { sanitizeAnalysisContent } from './analysisSanitizer';
+import { clearImportedDictionary, readImportedDictionary, saveImportedDictionary } from './dictionary/importedDictionary';
+import type { DictionaryEntry } from './dictionary/types';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 import {
   analysisPurposeToLegacyMode,
@@ -212,6 +214,12 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
       : 'learning';
 
   const dictionaryPatch = getVocabularyPatchFromLocalDictionary(entry.word ?? '');
+  const arrayOrPatch = <T,>(current: T[] | undefined, patch: T[] | undefined): T[] | undefined => {
+    if (Array.isArray(current)) {
+      return current;
+    }
+    return patch;
+  };
 
   return {
     ...dictionaryPatch,
@@ -224,13 +232,25 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
     partOfSpeech: entry.partOfSpeech ?? dictionaryPatch.partOfSpeech,
     meaningCn: entry.meaningCn ?? dictionaryPatch.meaningCn,
     meaningEn: entry.meaningEn ?? dictionaryPatch.meaningEn,
+    definitions: arrayOrPatch(entry.definitions, dictionaryPatch.definitions),
+    contextualHints: arrayOrPatch(entry.contextualHints, dictionaryPatch.contextualHints),
     definition: entry.definition ?? dictionaryPatch.definition ?? '',
     examples: Array.isArray(entry.examples) && entry.examples.length > 0 ? entry.examples : dictionaryPatch.examples ?? [],
     collocations: Array.isArray(entry.collocations) ? entry.collocations : dictionaryPatch.collocations,
     synonyms: Array.isArray(entry.synonyms) ? entry.synonyms : dictionaryPatch.synonyms,
+    antonyms: arrayOrPatch(entry.antonyms, dictionaryPatch.antonyms),
+    ieltsReplacements: arrayOrPatch(entry.ieltsReplacements, dictionaryPatch.ieltsReplacements),
+    wordFamily: arrayOrPatch(entry.wordFamily, dictionaryPatch.wordFamily),
+    level: entry.level ?? dictionaryPatch.level,
+    dictionarySource: entry.dictionarySource ?? dictionaryPatch.dictionarySource,
+    dictionaryLicense: entry.dictionaryLicense ?? dictionaryPatch.dictionaryLicense,
+    dictionaryAttribution: entry.dictionaryAttribution ?? dictionaryPatch.dictionaryAttribution,
     tags: Array.isArray(entry.tags) ? entry.tags : dictionaryPatch.tags,
     difficulty: entry.difficulty ?? dictionaryPatch.difficulty ?? 'intermediate',
     addedAt: new Date(entry.addedAt ?? new Date().toISOString()),
+    sourceArticleId: entry.sourceArticleId ?? entry.articleId,
+    sourceSentence: entry.sourceSentence ?? entry.sourceText,
+    selectedText: entry.selectedText ?? entry.word,
     status,
   };
 }
@@ -565,8 +585,11 @@ export const storage = {
       difficulty: dictionaryPatch.difficulty ?? 'intermediate',
       addedAt: new Date(),
       articleId: params.articleId,
+      sourceArticleId: params.articleId,
       sourceArticleTitle: params.sourceArticleTitle,
       sourceText: params.sourceText,
+      sourceSentence: params.sourceText,
+      selectedText: params.word,
       contextualMeaning: params.contextualMeaning,
       aiExplanation: params.contextualMeaning,
       status: 'new',
@@ -799,5 +822,17 @@ export const storage = {
   clearAiSettings(): void {
     localStorage.removeItem(STORAGE_KEYS.aiSettings);
     storage.clearApiKey();
+  },
+
+  getImportedDictionary(): DictionaryEntry[] {
+    return readImportedDictionary();
+  },
+
+  saveImportedDictionary(entries: DictionaryEntry[]): void {
+    saveImportedDictionary(entries);
+  },
+
+  clearImportedDictionary(): void {
+    clearImportedDictionary();
   },
 };

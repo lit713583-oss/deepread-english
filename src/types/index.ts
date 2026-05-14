@@ -43,16 +43,28 @@ export type WordEntry = {
   partOfSpeech?: string;
   meaningCn?: string;
   meaningEn?: string;
+  definitions?: string[];
+  contextualHints?: string[];
   definition: string;
   examples: string[];
   collocations?: string[];
   synonyms?: string[];
+  antonyms?: string[];
+  ieltsReplacements?: string[];
+  wordFamily?: string[];
+  level?: 'basic' | 'cet4' | 'cet6' | 'ielts' | 'academic';
+  dictionarySource?: string;
+  dictionaryLicense?: string;
+  dictionaryAttribution?: string;
   tags?: string[];
   difficulty: 'basic' | 'intermediate' | 'advanced';
   addedAt: Date | string;
   articleId?: string;
+  sourceArticleId?: string;
   sourceArticleTitle?: string;
   sourceText?: string;
+  sourceSentence?: string;
+  selectedText?: string;
   contextualMeaning?: string;
   aiExplanation?: string;
   /** 状态变更等更新时间，旧数据可无 */
