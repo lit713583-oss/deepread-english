@@ -1,5 +1,13 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.0 Alpha 主链路（文档库 / 导入 / 进度 / Dashboard）
+
+- **文档库**：顶部导航 **Library** → `/library`；搜索标题与正文、按分类与标签筛选、排序（最近打开 / 最近添加 / 标题 / 进度）；卡片展示进度、词数、句数、时间；**继续阅读** / **Reader** / **删除（确认）**。
+- **导入**：`/import` 支持 **纯文本** 与 **Markdown**（`fileType`）；标题可空，自动取正文首行；导入前 **预览** 标题、词数、句数、段落数；正文过短有明确提示；分类 IELTS / Article / Novel / Academic / Custom；标签逗号分隔；**同标题自动追加 (2)** 避免覆盖；保存后跳转 `/reader?doc=...`。
+- **阅读进度**：`storage` 归一化文章字段（`readingProgress`、`lastReadSentenceId`、`lastOpenedAt`、`readingTimeMinutes` 等）；Reader 打开更新 `lastOpenedAt`；点击句子与滚动纸面会 **防抖写入** 进度；左侧列表按 **最近打开** 排序并显示进度条；正文标题下显示当前文进度；支持从 `lastReadSentenceId` **恢复滚动位置**（切换文章时重置）。
+- **Dashboard**：统计为 **真实** 文章数、生词数、句子笔记数、复习队列（learning + needs_review）；继续阅读、最近阅读、最近添加、最近生词均来自本地数据；文章「查看全部」→ `/library`，生词 → `/vocabulary`。
+- **版本**：`APP_VERSION` = `0.4.0-alpha`；`npm run v0.4:smoke` 轻量文件检查。
+
 ## v0.3.9-r10-fix 快速入口
 
 - **AI 精读开场白**：模型偶发「好的，我们开始分析…」等寒暄时，保存与读库展示会经 `sanitizeAnalysisContent` 剥离开头非正式行；仍保留 r10 全部 UI 与交互。

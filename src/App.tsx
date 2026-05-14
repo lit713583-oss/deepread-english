@@ -6,6 +6,7 @@ import { Vocabulary } from './pages/Vocabulary';
 import { VocabularyDetail } from './pages/VocabularyDetail';
 import { Settings } from './pages/Settings';
 import { ImportArticle } from './pages/ImportArticle';
+import { Library } from './pages/Library';
 import { SentenceBank } from './pages/SentenceBank';
 import { Review } from './pages/Review';
 import { Backup } from './pages/Backup';
@@ -20,6 +21,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/reader" element={<Reader />} />
+          <Route path="/library" element={<Library />} />
           <Route path="/import" element={<ImportArticle />} />
           <Route path="/vocabulary/:id" element={<VocabularyDetail />} />
           <Route path="/vocabulary" element={<Vocabulary />} />

@@ -1,6 +1,25 @@
 # Roadmap
 
-## v0.3.9-r10-fix（当前）：AI 精读开场白清理 — 已完成
+## v0.4.0 Alpha Stabilization（当前）：文档库 + 导入 + 阅读进度 + Dashboard 真实数据 — 待人工验收
+
+- **文档库**：`/library`；搜索、分类、标签、排序；继续阅读 / Reader / 删除确认；导航栏 Library 入口
+- **导入稳定**：纯文本 + Markdown；预览统计；分类与标签；短正文提示；同标题去重后缀；保存跳转 Reader
+- **阅读进度**：`lastOpenedAt`、`lastReadSentenceId`、`readingProgress`、滚动恢复、左侧进度与排序、删除当前文后安全切换
+- **Dashboard**：真实统计与列表；CTA 指向 `/library`、`/vocabulary`、`/import`
+- **工程**：`scripts/v0_4_smoke_test.js` + `npm run v0.4:smoke`；`APP_VERSION` = `0.4.0-alpha`
+- **明确不做（本轮）**：PDF / EPUB / TTS / 登录 / 支付 / 云同步 / 后端 / 重建项目 / 打 tag
+
+## 下一阶段（建议三选一）
+
+- **Review SRS**：间隔重复、到期队列与统计加强
+- **TTS 听读**：句子级朗读与播放控制
+- **IELTS Lab**：题型与计时练习壳（仍本地优先）
+
+## v0.4+（远期）：桌面端封装（未排期）
+
+- 将 Web 应用封装为桌面端、数据持久化加固、更新流程、导入导出打磨（与 v0.4.0 Alpha  stabilization 不同里程碑）
+
+## v0.3.9-r10-fix：AI 精读开场白清理 — 已完成
 
 - `sanitizeAnalysisContent`：入库与读库 normalize 时剥离开头寒暄；`analyzeSentence` / IELTS Coach prompt 禁止开场白
 - **保留** r10：Popover sizing / resize / manualPosition、Global Display Settings、Reader Dock save 语义、direct parser、IELTS Coach、Writing Practice Review、Vocabulary / Review / Backup / Settings 行为
@@ -122,10 +141,3 @@ Pick one of the following as the next main milestone:
 - Question types and answer review
 - IELTS vocabulary and sentence patterns
 - Practice history and lightweight stats
-
-## v0.4: 桌面端封装
-
-- Package the app for desktop use
-- Local data persistence hardening
-- Basic app update workflow
-- Export/import polish for desktop users

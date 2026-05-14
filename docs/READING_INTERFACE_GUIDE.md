@@ -16,6 +16,22 @@ src/pages/
 
 ---
 
+## v0.4.0 Alpha：阅读进度与文档库（与 Reader 主链路）
+
+### 文章字段（`Document` / `storage.normalizeDocument`）
+
+- 读取 `deepread.articles` 时自动 **归一化** 旧数据：补齐 `sourceType`、`fileType`、`category`（含旧 `IELTS` → `ielts`）、`tags`、`sentenceCount` / `paragraphCount` / `wordCount`（由正文统计）、`readingProgress`、`lastReadSentenceId`、`lastOpenedAt`、`readingTimeMinutes` 等，避免缺字段崩溃。
+- 新导入文由 `ImportArticle` 写入 `sourceType: 'pasted'` 与统计字段。
+
+### Reader 行为
+
+- **打开文章**：`touchArticleLastOpened` 更新 `lastOpenedAt`（不写 `updatedAt`，避免干扰「最近添加」）；左侧列表即时刷新排序。
+- **恢复位置**：若存在 `lastReadSentenceId`，在切换到该文后 `scrollIntoView` 滚到对应句附近（按 `data-sentence-id` 查找）；**仅每篇文章首次进入时**尝试一次，避免阅读过程中反复跳动。
+- **进度估算**：`readingProgress` = 当前句在全文扁平句列表中的序号 / 总句数 ×100，取整并限制 0–100；与 `lastReadParagraphIndex` 一并防抖写入 `storage.updateArticleById`。
+- **滚动**：阅读纸面 `scroll` 时用视口约 **22%** 高度处作为「当前句」参考，更新进度（与点击句子互补）。
+- **阅读时长**：前台可见时每分钟 `readingTimeMinutes + 1`（粗略累计，可后续再精化）。
+- **URL**：`/reader?doc=<id>` 与本地 `currentArticleId` 同步；从文档库进入带 `doc` 参数可切换当前文。
+
 ## v0.3.8 精读排版与模式（Formatter / Purpose / Depth）
 
 ### Formatter pipeline（保序）

@@ -6,18 +6,31 @@ Use this checklist before tagging a local MVP build.
 
 - Page loads without errors.
 - Header and short product description are visible.
-- Import article entry navigates to `/import`.
-- Featured article links open Reader.
-- Stats render even when localStorage is empty.
+- **Library** entry navigates to `/library`.
+- **Import article** entry navigates to `/import`.
+- Stats show **real** counts: articles, vocabulary, sentence notes, review queue (learning + needs_review).
+- **Continue reading** uses the most recently opened article when available; otherwise empty state + Import CTA.
+- **Recent opened / Recent added** sections use real data; empty states show Import CTA where applicable.
+- **View all** for articles goes to `/library`; for words goes to `/vocabulary`.
+
+## Library (`/library`)
+
+- List shows title, category, tags, word/sentence counts, progress, last opened, created time.
+- Search matches title and body; category and tag filters work; sort options (opened / added / title / progress) behave sensibly.
+- **Continue reading** and **Reader** open `/reader?doc=...` and set current article.
+- **Delete** asks for confirmation and removes from storage; if deleting current Reader article from elsewhere, current id handling remains consistent when returning to Reader.
 
 ## Import
 
-- Empty title shows a clear validation message.
+- Empty title is allowed; title is derived from the first line of the body when blank.
 - Empty content shows a clear validation message.
-- Very short content shows a clear warning.
-- Save and Read is disabled while saving.
-- Saved article appears in Reader and is selected.
-- Paragraph splitting does not create empty paragraphs.
+- Very short content shows a clear warning and blocks save until the English word threshold is met.
+- Preview shows title, word count, sentence count, and paragraph count.
+- Category and tags persist on the saved article.
+- Save and Read shows loading and disables the button while saving.
+- Saved article opens in Reader and is selected via `?doc=`.
+- Duplicate titles get a numeric suffix instead of overwriting.
+- Markdown file type can be selected; Reader still sentence-splits raw content (Alpha limitation, documented in Import UI).
 - Cancel returns to Dashboard.
 
 ## Reader
@@ -34,6 +47,14 @@ Use this checklist before tagging a local MVP build.
 - Joining vocabulary shows a success message.
 - Saving to Sentence Bank after AI analysis shows a success message.
 - Saving the same sentence analysis twice shows a duplicate message.
+
+## v0.4.0（手动测试 — 结果不填）
+
+- 主链路：导入 → Library 可见 → Reader 打开 → 点击句与滚动后刷新页面，`readingProgress` / `lastReadSentenceId` / `lastOpenedAt` 在 `deepread.articles` 中合理变化。
+- 继续阅读：Dashboard「继续阅读」与 Library「继续阅读」打开同一篇最近使用的文章；Reader 是否滚到上次句附近。
+- 同标题连续导入两篇：第二篇标题带 `(2)`，两篇均在 Library 与 Reader 列表中独立存在。
+- 删除当前正在读的文章：确认后切换到其他文或空状态，`deepread.currentArticleId` 与 UI 一致。
+- `npm run lint`、`npm run build`、`npm run v0.4:smoke` 在交付环境通过。
 
 ## v0.3.8（手动测试 — 结果不填）
 

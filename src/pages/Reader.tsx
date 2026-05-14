@@ -264,6 +264,15 @@ function getParagraphs(article: Document): string[] {
     .filter(Boolean);
 }
 
+function timeValue(iso?: string): number {
+  if (!iso) {
+    return 0;
+  }
+
+  const value = new Date(iso).getTime();
+  return Number.isNaN(value) ? 0 : value;
+}
+
 function createSentenceNote(params: {
   sentenceId: string;
   sentence: string;
@@ -742,6 +751,9 @@ function TermExplanationPopover({
 export function Reader() {
   const [searchParams] = useSearchParams();
   const [articles, setArticles] = useState<Document[]>(() => storage.initializeArticles(mockDocuments));
+  const sortedArticles = useMemo(() => {
+    return [...articles].sort((a, b) => timeValue(b.lastOpenedAt) - timeValue(a.lastOpenedAt));
+  }, [articles]);
   const [selectedDocId, setSelectedDocId] = useState(() => {
     return searchParams.get('doc') ?? storage.getCurrentArticleId() ?? articles[0]?.id ?? '';
   });
@@ -784,6 +796,9 @@ export function Reader() {
   const lastHoveredTokenRef = useRef<string | null>(null);
   const readerPaperRef = useRef<HTMLDivElement | null>(null);
   const readerRightPanelRef = useRef<HTMLDivElement | null>(null);
+  const paragraphSentencesRef = useRef<SentenceItem[][]>([]);
+  const progressSaveTimerRef = useRef<number | null>(null);
+  const scrollRestoredForArticleRef = useRef<string | null>(null);
   const termPopoverLayoutRef = useRef<TermPopoverLayout | null>(null);
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
@@ -840,6 +855,80 @@ export function Reader() {
       });
     });
   }, [noteBySentenceKey, selectedDoc]);
+
+  useLayoutEffect(() => {
+    paragraphSentencesRef.current = paragraphSentences;
+  }, [paragraphSentences]);
+
+  const persistReadingProgress = useCallback(
+    (sentenceId: string, paragraphIndex: number) => {
+      if (!selectedDoc) {
+        return;
+      }
+
+      window.clearTimeout(progressSaveTimerRef.current ?? 0);
+      progressSaveTimerRef.current = window.setTimeout(() => {
+        const flat = paragraphSentencesRef.current.flat();
+        const index = flat.findIndex((sentence) => sentence.id === sentenceId);
+        const total = flat.length;
+        const readingProgress = total > 0 ? Math.min(100, Math.max(0, Math.round(((index + 1) / total) * 100))) : 0;
+        storage.updateArticleById(selectedDoc.id, {
+          lastReadSentenceId: sentenceId,
+          lastReadParagraphIndex: paragraphIndex,
+          readingProgress,
+        });
+        setArticles(storage.getArticles());
+        progressSaveTimerRef.current = null;
+      }, 400);
+    },
+    [selectedDoc],
+  );
+
+  const scheduleProgressFromScroll = useCallback(() => {
+    if (!selectedDoc) {
+      return;
+    }
+
+    const paper = readerPaperRef.current;
+    if (!paper) {
+      return;
+    }
+
+    const paperRect = paper.getBoundingClientRect();
+    const focusY = paperRect.top + paper.clientHeight * 0.22;
+    let best: { id: string; paragraphIndex: number; distance: number } | null = null;
+
+    const elements = paper.querySelectorAll<HTMLElement>('[data-sentence-id]');
+    for (const element of elements) {
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom < paperRect.top + 4 || rect.top > paperRect.bottom - 4) {
+        continue;
+      }
+
+      const midY = (rect.top + rect.bottom) / 2;
+      const distance = Math.abs(midY - focusY);
+      const id = element.dataset.sentenceId;
+      if (!id) {
+        continue;
+      }
+
+      const paragraphIndex = Number.parseInt(element.dataset.paragraphIndex ?? '0', 10);
+
+      if (!best || distance < best.distance) {
+        best = {
+          id,
+          paragraphIndex: Number.isNaN(paragraphIndex) ? 0 : paragraphIndex,
+          distance,
+        };
+      }
+    }
+
+    if (!best) {
+      return;
+    }
+
+    persistReadingProgress(best.id, best.paragraphIndex);
+  }, [persistReadingProgress, selectedDoc]);
 
   const activeSentence = useMemo(() => {
     return paragraphSentences.flat().find((sentence) => sentence.id === activeSentenceId) ?? null;
@@ -1001,7 +1090,107 @@ export function Reader() {
   }, [selectedDoc?.id]);
 
   useEffect(() => {
+    if (!selectedDoc?.id) {
+      return;
+    }
+
+    storage.touchArticleLastOpened(selectedDoc.id);
+    queueMicrotask(() => {
+      setArticles(storage.getArticles());
+    });
+  }, [selectedDoc?.id]);
+
+  useLayoutEffect(() => {
+    if (!selectedDoc) {
+      return;
+    }
+
+    const articleId = selectedDoc.id;
+    const sentenceId = selectedDoc.lastReadSentenceId;
+
+    if (!sentenceId) {
+      scrollRestoredForArticleRef.current = articleId;
+      return;
+    }
+
+    if (scrollRestoredForArticleRef.current === articleId) {
+      return;
+    }
+
+    const escaped =
+      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(sentenceId)
+        : sentenceId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+
+    const run = () => {
+      const element = readerPaperRef.current?.querySelector(`[data-sentence-id="${escaped}"]`);
+      element?.scrollIntoView({ block: 'center', behavior: 'auto' });
+      scrollRestoredForArticleRef.current = articleId;
+    };
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(run);
+    });
+    // 仅在切换文章 id 时恢复滚动；避免 lastReadSentenceId 更新导致反复滚动
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDoc?.id]);
+
+  useEffect(() => {
+    const paper = readerPaperRef.current;
+    if (!paper) {
+      return;
+    }
+
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) {
+        return;
+      }
+
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        ticking = false;
+        scheduleProgressFromScroll();
+      });
+    };
+
+    paper.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      paper.removeEventListener('scroll', onScroll);
+    };
+  }, [scheduleProgressFromScroll, selectedDoc?.id]);
+
+  useEffect(() => {
+    if (!selectedDoc?.id) {
+      return;
+    }
+
+    const articleId = selectedDoc.id;
+    const handle = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') {
+        return;
+      }
+
+      const latest = storage.getArticles().find((article) => article.id === articleId);
+      if (!latest) {
+        return;
+      }
+
+      storage.updateArticleById(articleId, { readingTimeMinutes: (latest.readingTimeMinutes ?? 0) + 1 });
+      setArticles(storage.getArticles());
+    }, 60_000);
+
+    return () => {
+      window.clearInterval(handle);
+    };
+  }, [selectedDoc?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (progressSaveTimerRef.current) {
+        window.clearTimeout(progressSaveTimerRef.current);
+      }
+
       activeAnalyzeControllerRef.current?.abort();
     };
   }, []);
@@ -1139,14 +1328,19 @@ export function Reader() {
     setSelectedTermRange(normalizedRange);
   }, [clearSelectedTerm]);
 
-  const activateSentence = useCallback((sentence: SentenceItem) => {
-    setActiveSentenceId(sentence.id);
-    setNotice('');
-    setAutoSaveStatus('idle');
-    restoreSentencePanel(sentence);
-  }, [restoreSentencePanel]);
+  const activateSentence = useCallback(
+    (sentence: SentenceItem) => {
+      setActiveSentenceId(sentence.id);
+      setNotice('');
+      setAutoSaveStatus('idle');
+      restoreSentencePanel(sentence);
+      persistReadingProgress(sentence.id, sentence.paragraphIndex);
+    },
+    [persistReadingProgress, restoreSentencePanel],
+  );
 
   const handleArticleChange = (articleId: string) => {
+    scrollRestoredForArticleRef.current = null;
     activeAnalyzeControllerRef.current?.abort();
     setSelectedDocId(articleId);
     storage.saveCurrentArticleId(articleId);
@@ -1179,8 +1373,31 @@ export function Reader() {
 
     if (nextArticleId) {
       storage.saveCurrentArticleId(nextArticleId);
+    } else {
+      storage.clearCurrentArticleId();
     }
   };
+
+  const routeDocId = searchParams.get('doc') ?? '';
+
+  useEffect(() => {
+    if (!routeDocId) {
+      return;
+    }
+
+    if (!articles.some((article) => article.id === routeDocId)) {
+      return;
+    }
+
+    if (routeDocId === selectedDocId) {
+      return;
+    }
+
+    queueMicrotask(() => {
+      handleArticleChange(routeDocId);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync ?doc= to Reader selection only
+  }, [routeDocId, articles, selectedDocId]);
 
   const handleSentenceClick = (sentence: SentenceItem, event: MouseEvent<HTMLSpanElement>) => {
     const noteTarget = event.target as HTMLElement | null;
@@ -2847,7 +3064,7 @@ export function Reader() {
           </div>
           {articles.length > 0 ? (
             <div className="space-y-2">
-              {articles.map((article) => (
+              {sortedArticles.map((article) => (
                 <div
                   key={article.id}
                   className={`group rounded-2xl transition-colors ${
@@ -2867,11 +3084,16 @@ export function Reader() {
                         {article.author ?? article.source}
                       </div>
                     )}
-                    {article.wordCount && (
-                      <div className="mt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
-                        {article.wordCount} words
-                      </div>
-                    )}
+                    <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
+                      <span>{article.wordCount != null ? `${article.wordCount} words` : '—'}</span>
+                      <span>{Math.round(article.readingProgress ?? 0)}%</span>
+                    </div>
+                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${Math.min(100, Math.max(0, article.readingProgress ?? 0))}%` }}
+                      />
+                    </div>
                   </button>
                   {selectedDoc?.id === article.id && (
                     <div className="px-3.5 pb-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
@@ -2921,6 +3143,18 @@ export function Reader() {
             <h1 className="mb-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
               {selectedDoc.title}
             </h1>
+            <div className="mb-6">
+              <div className="mb-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>阅读进度</span>
+                <span>{Math.round(selectedDoc.readingProgress ?? 0)}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all"
+                  style={{ width: `${Math.min(100, Math.max(0, selectedDoc.readingProgress ?? 0))}%` }}
+                />
+              </div>
+            </div>
             {selectedDoc.author && (
               <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
                 by {selectedDoc.author}
@@ -2959,6 +3193,8 @@ export function Reader() {
                       <span
                         key={sentence.id}
                         data-reader-sentence="true"
+                        data-sentence-id={sentence.id}
+                        data-paragraph-index={sentence.paragraphIndex}
                         onMouseEnter={() => setHoveredSentenceId(sentence.id)}
                         onMouseLeave={() => setHoveredSentenceId(null)}
                         onMouseDown={(event) => {

@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { Archive, BookOpen, DatabaseBackup, Home, Library, RotateCcw, Settings as SettingsIcon } from 'lucide-react';
+import { Archive, BookOpen, BookMarked, DatabaseBackup, Home, Library, RotateCcw, Settings as SettingsIcon } from 'lucide-react';
 import { storage } from '../lib/storage';
 import { applyReaderDisplayToDocument, READER_DISPLAY_CHANGED_EVENT } from '../lib/displaySettings';
 
@@ -12,6 +12,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`);
   const navItems = [
     { to: '/', label: 'Dashboard', icon: Home },
+    { to: '/library', label: 'Library', icon: BookMarked },
     { to: '/reader', label: 'Reader', icon: BookOpen },
     { to: '/vocabulary', label: 'Vocabulary', icon: Library },
     { to: '/sentences', label: 'Sentences', icon: Archive },

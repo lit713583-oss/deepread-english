@@ -1,14 +1,15 @@
 {
   "name": "deepread-english",
   "private": true,
-  "version": "0.3.9-r10-fix",
+  "version": "0.4.0-alpha.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "v0.4:smoke": "node scripts/v0_4_smoke_test.js"
   },
   "dependencies": {
     "lucide-react": "^1.14.0",

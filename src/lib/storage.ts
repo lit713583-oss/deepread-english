@@ -1,4 +1,19 @@
-import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, TermAnnotation, WordEntry, WritingPracticeReview } from '../types';
+import type {
+  AiProvider,
+  AiSettings,
+  Document,
+  DocumentCategory,
+  DocumentFileType,
+  DocumentSourceType,
+  ReaderLayoutSettings,
+  ReaderNote,
+  SentenceNote,
+  Settings,
+  TermAnnotation,
+  WordEntry,
+  WritingPracticeReview,
+} from '../types';
+import { computeDocumentStats } from './articleStats';
 import { sanitizeAnalysisContent } from './analysisSanitizer';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 import {
@@ -97,21 +112,92 @@ function isAiProvider(value: unknown): value is AiProvider {
   return value === 'openai' || value === 'deepseek' || value === 'glm' || value === 'custom';
 }
 
+function normalizeLegacyCategory(value: unknown): DocumentCategory | undefined {
+  if (value === 'IELTS' || value === 'ielts') {
+    return 'ielts';
+  }
+
+  if (value === 'article' || value === 'novel' || value === 'academic' || value === 'custom') {
+    return value;
+  }
+
+  return undefined;
+}
+
+function normalizeSourceType(value: unknown): DocumentSourceType {
+  if (value === 'sample' || value === 'pasted' || value === 'imported' || value === 'manual') {
+    return value;
+  }
+
+  return 'manual';
+}
+
+function normalizeFileType(value: unknown): DocumentFileType {
+  if (value === 'markdown') {
+    return 'markdown';
+  }
+
+  return 'text';
+}
+
 function normalizeDocument(article: Partial<Document>): Document {
   const content = article.content ?? '';
+  const stats = computeDocumentStats(content);
+  const compactPreview = content.replace(/\s+/g, ' ').trim();
+  const autoPreview = compactPreview.length > 160 ? `${compactPreview.slice(0, 160)}...` : compactPreview;
+  const preview = article.preview && article.preview.trim().length > 0 ? article.preview : autoPreview;
+
+  const paragraphs =
+    Array.isArray(article.paragraphs) && article.paragraphs.filter(Boolean).length > 0
+      ? article.paragraphs.map((paragraph) => String(paragraph).trim()).filter(Boolean)
+      : undefined;
+
+  const category = normalizeLegacyCategory(article.category) ?? 'article';
+  const tags = Array.isArray(article.tags) ? article.tags.map((tag) => String(tag).trim()).filter(Boolean) : [];
+  const sourceType = normalizeSourceType(article.sourceType);
+  const fileType = normalizeFileType(article.fileType);
+
+  const wordCount = typeof article.wordCount === 'number' && !Number.isNaN(article.wordCount) ? article.wordCount : stats.wordCount;
+  const sentenceCount =
+    typeof article.sentenceCount === 'number' && !Number.isNaN(article.sentenceCount) ? article.sentenceCount : stats.sentenceCount;
+  const paragraphCount =
+    typeof article.paragraphCount === 'number' && !Number.isNaN(article.paragraphCount) ? article.paragraphCount : stats.paragraphCount;
+
+  const readingProgressRaw = article.readingProgress;
+  const readingProgress =
+    typeof readingProgressRaw === 'number' && !Number.isNaN(readingProgressRaw)
+      ? Math.min(100, Math.max(0, Math.round(readingProgressRaw)))
+      : undefined;
+
+  const readingTimeRaw = article.readingTimeMinutes;
+  const readingTimeMinutes =
+    typeof readingTimeRaw === 'number' && !Number.isNaN(readingTimeRaw) ? Math.max(0, Math.round(readingTimeRaw)) : undefined;
 
   return {
     id: article.id ?? `article_${Date.now()}`,
-    title: article.title ?? 'Untitled article',
+    title: article.title?.trim() || 'Untitled article',
     author: article.author,
     source: article.source,
-    preview: article.preview ?? content.replace(/\s+/g, ' ').trim().slice(0, 160),
+    preview,
     content,
-    category: article.category,
-    paragraphs: Array.isArray(article.paragraphs) ? article.paragraphs.filter(Boolean) : undefined,
-    wordCount: article.wordCount,
+    category,
+    paragraphs,
+    wordCount,
+    sentenceCount,
+    paragraphCount,
+    sourceType,
+    fileType,
+    tags: tags.length > 0 ? tags : undefined,
     createdAt: article.createdAt,
     updatedAt: article.updatedAt,
+    lastOpenedAt: article.lastOpenedAt,
+    lastReadSentenceId: article.lastReadSentenceId,
+    lastReadParagraphIndex:
+      typeof article.lastReadParagraphIndex === 'number' && !Number.isNaN(article.lastReadParagraphIndex)
+        ? article.lastReadParagraphIndex
+        : undefined,
+    readingProgress,
+    readingTimeMinutes,
   };
 }
 
@@ -394,8 +480,42 @@ export const storage = {
     writeJson(STORAGE_KEYS.articles, articles);
   },
 
+  updateArticleById(id: string, patch: Partial<Document>): Document | null {
+    const articles = storage.getArticles();
+    const index = articles.findIndex((article) => article.id === id);
+
+    if (index === -1) {
+      return null;
+    }
+
+    const merged: Document = {
+      ...articles[index],
+      ...patch,
+      updatedAt: new Date().toISOString(),
+    };
+    const normalized = normalizeDocument(merged);
+    const next = [...articles];
+    next[index] = normalized;
+    storage.saveArticles(next);
+    return normalized;
+  },
+
+  /** 仅更新最近打开时间，不修改 updatedAt（避免干扰「最近添加」排序） */
+  touchArticleLastOpened(id: string): void {
+    const raw = readArray<Partial<Document>>(STORAGE_KEYS.articles);
+    const index = raw.findIndex((article) => article.id === id);
+
+    if (index === -1) {
+      return;
+    }
+
+    const next = [...raw];
+    next[index] = { ...next[index], lastOpenedAt: new Date().toISOString() };
+    writeJson(STORAGE_KEYS.articles, next);
+  },
+
   addArticle(article: Document): void {
-    storage.saveArticles([article, ...storage.getArticles()]);
+    storage.saveArticles([normalizeDocument(article), ...storage.getArticles()]);
   },
 
   removeArticle(id: string): Document[] {
@@ -624,7 +744,16 @@ export const storage = {
   },
 
   saveCurrentArticleId(id: string): void {
+    if (!id) {
+      localStorage.removeItem(STORAGE_KEYS.currentArticleId);
+      return;
+    }
+
     localStorage.setItem(STORAGE_KEYS.currentArticleId, id);
+  },
+
+  clearCurrentArticleId(): void {
+    localStorage.removeItem(STORAGE_KEYS.currentArticleId);
   },
 
   getApiKey(): string {

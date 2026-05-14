@@ -1,5 +1,21 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.0 Alpha Stabilization（追加交付）
+
+**日期：** 2026-05-14  
+**范围：** 在保留既有 Reader / 精读 / 生词 / 句子库 / 复习 / 备份 / Settings / BYOK 能力前提下，强化 **主链路稳定性**。
+
+| 能力 | 说明 |
+|------|------|
+| 文章模型扩展 | `Document` 增加 `sourceType`、`fileType`、`tags`、`sentenceCount`、`paragraphCount`、`lastOpenedAt`、`lastReadSentenceId`、`readingProgress`、`readingTimeMinutes` 等；`storage.normalizeDocument` 兼容旧 JSON |
+| 导入页 | `/import`：文本/Markdown、预览统计、分类与标签、短正文提示、同标题后缀、保存跳转 Reader |
+| 文档库 | `/library`：搜索、筛选、排序、卡片操作与删除确认 |
+| Reader | 最近打开排序、列表进度条、标题下总进度、滚动/点击写进度、恢复上次句位置、删除后切换安全、`?doc=` 同步 |
+| Dashboard | 真实统计与列表；CTA 至 Library / Vocabulary / Import |
+| 工程 | `scripts/v0_4_smoke_test.js`、`npm run v0.4:smoke`；`APP_VERSION` = `0.4.0-alpha`；`package.json` `0.4.0-alpha.0` |
+
+---
+
 **生成时间：** 2024年5月10日  
 **项目：** DeepRead English - React + Tailwind CSS  
 **状态：** ✅ 完成、已验证、可直接使用

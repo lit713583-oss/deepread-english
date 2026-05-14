@@ -1,3 +1,11 @@
+/** 文章来源（本地 Alpha）；旧数据无此字段时在 storage 中归一化 */
+export type DocumentSourceType = 'sample' | 'pasted' | 'imported' | 'manual';
+
+export type DocumentFileType = 'text' | 'markdown';
+
+/** 文章分类（统一小写存储；旧版 IELTS 大写在 normalize 时映射为 ielts） */
+export type DocumentCategory = 'ielts' | 'article' | 'novel' | 'academic' | 'custom';
+
 export type Document = {
   id: string;
   title: string;
@@ -5,11 +13,23 @@ export type Document = {
   source?: string;
   preview: string;
   content: string;
-  category?: 'IELTS' | 'article' | 'novel' | 'academic';
+  /** 兼容旧数据：曾使用 IELTS 大写 */
+  category?: DocumentCategory | 'IELTS';
   paragraphs?: string[];
   wordCount?: number;
+  sentenceCount?: number;
+  paragraphCount?: number;
+  sourceType?: DocumentSourceType;
+  fileType?: DocumentFileType;
+  tags?: string[];
   createdAt?: string;
   updatedAt?: string;
+  lastOpenedAt?: string;
+  lastReadSentenceId?: string;
+  lastReadParagraphIndex?: number;
+  /** 0–100，按当前句在全文句序中的位置估算 */
+  readingProgress?: number;
+  readingTimeMinutes?: number;
 };
 
 export type WordEntry = {

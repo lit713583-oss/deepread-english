@@ -1,0 +1,80 @@
+/**
+ * v0.4.0 轻量冒烟：检查关键文件、npm scripts、文档与版本号（无浏览器、无额外依赖）。
+ */
+
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = join(__dirname, '..');
+
+function readUtf8(rel) {
+  return readFileSync(join(root, rel), 'utf8');
+}
+
+function mustExist(rel) {
+  const path = join(root, rel);
+  if (!existsSync(path)) {
+    throw new Error(`Missing file: ${rel}`);
+  }
+}
+
+function mustInclude(rel, needle) {
+  const text = readUtf8(rel);
+  if (!text.includes(needle)) {
+    throw new Error(`Expected "${needle}" in ${rel}`);
+  }
+}
+
+const coreFiles = [
+  'src/App.tsx',
+  'src/lib/storage.ts',
+  'src/pages/Reader.tsx',
+  'src/pages/ImportArticle.tsx',
+  'src/pages/Dashboard.tsx',
+  'src/pages/Library.tsx',
+  'src/pages/Vocabulary.tsx',
+  'src/pages/Settings.tsx',
+];
+
+const docsFiles = [
+  'docs/QUICK_START.md',
+  'docs/READING_INTERFACE_GUIDE.md',
+  'docs/COMPLETE_DELIVERY.md',
+  'docs/ROADMAP.md',
+  'docs/TESTING.md',
+  'docs/ALPHA_NOTES.md',
+];
+
+try {
+  for (const f of coreFiles) {
+    mustExist(f);
+  }
+
+  for (const f of docsFiles) {
+    mustExist(f);
+  }
+
+  const pkg = JSON.parse(readUtf8('package.json'));
+  if (!pkg.scripts?.lint) {
+    throw new Error('package.json scripts.lint missing');
+  }
+
+  if (!pkg.scripts?.build) {
+    throw new Error('package.json scripts.build missing');
+  }
+
+  if (pkg.scripts['v0.4:smoke'] !== 'node scripts/v0_4_smoke_test.js') {
+    throw new Error('package.json v0.4:smoke script mismatch');
+  }
+
+  mustInclude('src/App.tsx', '/library');
+  mustInclude('src/lib/version.ts', 'APP_VERSION');
+  mustInclude('src/lib/version.ts', '0.4.0-alpha');
+
+  console.log('v0.4 smoke: OK');
+} catch (err) {
+  console.error(err);
+  process.exit(1);
+}

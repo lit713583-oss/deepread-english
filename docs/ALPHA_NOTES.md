@@ -6,6 +6,14 @@
 
 ---
 
+## v0.4.0 Alpha Stabilization（本轮）
+
+- **目标**：主链路「导入 → 文档库 → Reader → 进度 → Dashboard」可连续使用；减少对小浮窗的无限打磨依赖。
+- **风险**：`readingTimeMinutes` 为分钟级粗略累计；滚动推断「当前句」为启发式，极端版式下可能与主观阅读位置略有偏差。
+- **待观察**：Markdown 正文在 Reader 中仍按纯文本分句；大文章下滚动监听与防抖写入的性能；`touchArticleLastOpened` 与列表 `setArticles` 是否带来多余重渲染感。
+
+---
+
 ## Day 1
 
 ### 测试内容

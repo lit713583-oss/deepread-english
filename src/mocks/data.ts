@@ -5,6 +5,9 @@ export const mockDocuments: Document[] = [
     id: '1',
     title: 'The Future of Artificial Intelligence',
     author: 'Tech Weekly',
+    sourceType: 'sample',
+    fileType: 'text',
+    category: 'article',
     preview: 'Artificial intelligence is rapidly transforming the world. In this article, we explore...',
     content: `Artificial intelligence is rapidly transforming the world around us. From healthcare to finance, AI technologies are revolutionizing how we work and live. In this comprehensive article, we explore the current state of AI development, its potential applications, and the challenges that lie ahead.
 
@@ -20,6 +23,9 @@ Looking forward, the trajectory of AI development will be shaped by both technol
     id: '2',
     title: 'Climate Change and Global Warming',
     author: 'Science Today',
+    sourceType: 'sample',
+    fileType: 'text',
+    category: 'article',
     preview: 'The Earth\'s climate is changing at an unprecedented rate. Scientists worldwide are warning...',
     content: `The Earth's climate is changing at an unprecedented rate, driven largely by human activities. Since the Industrial Revolution, the concentration of carbon dioxide in the atmosphere has increased by more than 40%, leading to a rise in global temperatures and significant changes in weather patterns.
 
@@ -35,6 +41,9 @@ Addressing climate change requires urgent action at multiple levels. We need to 
     id: '3',
     title: 'The Psychology of Learning',
     author: 'Education Review',
+    sourceType: 'sample',
+    fileType: 'text',
+    category: 'article',
     preview: 'How do we learn most effectively? Recent research in cognitive psychology sheds light...',
     content: `How do we learn most effectively? Recent research in cognitive psychology and neuroscience has shed light on the mechanisms of learning and memory, revealing insights that can help us become better learners.
 
