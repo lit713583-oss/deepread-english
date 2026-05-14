@@ -47,6 +47,7 @@ export type AnalysisPurpose =
   | 'grammar'
   | 'ielts_reading'
   | 'writing_transfer'
+  | 'ielts_reading_writing_coach'
   | 'custom_note';
 
 export type OutputDepth = 'quick' | 'standard' | 'deep' | 'full';
@@ -63,7 +64,7 @@ export type Settings = {
   /** 兼容旧版与部分 UI：由 outputDepth 映射 */
   closeReadingDetailLevel: 'concise' | 'standard' | 'detailed' | 'exam';
   /** 兼容旧版：由 analysisPurpose 映射 */
-  closeReadingMode: 'close_reading' | 'deep_sentence' | 'ielts_reading' | 'writing_transfer';
+  closeReadingMode: 'close_reading' | 'deep_sentence' | 'ielts_reading' | 'writing_transfer' | 'ielts_reading_writing_coach';
   wordsPerPage: number;
 };
 
@@ -127,6 +128,9 @@ export type TermAnnotation = {
   selectedText: string;
   startOffset?: number;
   endOffset?: number;
+  phonetic?: string;
+  ipa?: string;
+  pronunciation?: string;
   aiExplanation: string;
   provider?: string;
   model?: string;

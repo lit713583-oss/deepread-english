@@ -811,6 +811,18 @@ const purposePriority: Record<AnalysisPurpose, string[]> = {
     '同义替换',
     '关键词与短语精讲',
   ],
+  ielts_reading_writing_coach: [
+    '原句',
+    '句子主干',
+    '句子核心意思',
+    '细节拆解与语法分析',
+    '雅思阅读重点',
+    '同义替换',
+    '写作可迁移表达',
+    '句式模板',
+    '雅思写作仿写示范',
+    '轮到你仿写',
+  ],
   custom_note: [],
 };
 
@@ -819,6 +831,7 @@ const legacyModePriority: Record<CloseReadingMode, string[]> = {
   deep_sentence: purposePriority.grammar,
   ielts_reading: purposePriority.ielts_reading,
   writing_transfer: purposePriority.writing_transfer,
+  ielts_reading_writing_coach: purposePriority.ielts_reading_writing_coach,
 };
 
 function sectionPriorityIndex(title: string, priority: string[]): number {

@@ -118,6 +118,7 @@ const analysisModeLabels: Record<CloseReadingMode, string> = {
   deep_sentence: '长难句拆解',
   ielts_reading: '雅思阅读',
   writing_transfer: '写作迁移',
+  ielts_reading_writing_coach: '雅思读写迁移',
 };
 
 const analysisPurposeLabels: Record<AnalysisPurpose, string> = {
@@ -125,6 +126,7 @@ const analysisPurposeLabels: Record<AnalysisPurpose, string> = {
   grammar: '长难句语法',
   ielts_reading: '雅思阅读',
   writing_transfer: '写作迁移',
+  ielts_reading_writing_coach: '雅思读写迁移',
   custom_note: '自定义讲义',
 };
 
@@ -905,6 +907,25 @@ function makePracticeKey(articleId: string | undefined, sentenceId: string | und
     .join('::');
 }
 
+function isSamePracticeExercise(review: WritingPracticeReview, articleId: string | undefined, sentenceId: string | undefined, sectionTitle: string) {
+  return review.articleId === articleId && review.sentenceId === sentenceId && review.sectionTitle === sectionTitle;
+}
+
+function getPracticeHistory(articleId: string | undefined, sentenceId: string | undefined, sectionTitle: string) {
+  return storage.getWritingPracticeReviews()
+    .filter((review) => isSamePracticeExercise(review, articleId, sentenceId, sectionTitle))
+    .sort((a, b) => Date.parse(b.updatedAt ?? b.createdAt) - Date.parse(a.updatedAt ?? a.createdAt));
+}
+
+function summarizeReview(markdown: string) {
+  const plain = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[#>*_`[\]()]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length > 120 ? `${plain.slice(0, 120)}...` : plain;
+}
+
 function WritingPracticeReviewPopover({
   review,
   onCopy,
@@ -972,14 +993,10 @@ function WritingPracticeBlock({
   const { template, prompt } = useMemo(() => buildPracticePrompt(content), [content]);
   const draftKey = useMemo(() => makePracticeKey(articleId, sentenceId, section.title), [articleId, section.title, sentenceId]);
   const [answer, setAnswer] = useState(() => localStorage.getItem(draftKey) ?? '');
-  const [review, setReview] = useState<WritingPracticeReview | null>(() => {
-    return storage.getWritingPracticeReviews().find((item) => (
-      item.articleId === articleId &&
-      item.sentenceId === sentenceId &&
-      item.sectionTitle === section.title
-    )) ?? null;
-  });
+  const [reviews, setReviews] = useState<WritingPracticeReview[]>(() => getPracticeHistory(articleId, sentenceId, section.title));
+  const [activeReview, setActiveReview] = useState<WritingPracticeReview | null>(() => getPracticeHistory(articleId, sentenceId, section.title)[0] ?? null);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
   const [error, setError] = useState('');
 
@@ -1017,7 +1034,8 @@ function WritingPracticeBlock({
         model: aiSettings.model,
         createdAt: new Date().toISOString(),
       });
-      setReview(saved);
+      setReviews(getPracticeHistory(articleId, sentenceId, section.title));
+      setActiveReview(saved);
       setIsReviewOpen(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : '批改失败，请稍后重试。');
@@ -1027,10 +1045,35 @@ function WritingPracticeBlock({
   };
 
   const copyReview = () => {
-    if (!review) {
+    if (!activeReview) {
       return;
     }
-    void navigator.clipboard?.writeText([review.userAnswer, review.review].join('\n\n'));
+    void navigator.clipboard?.writeText([activeReview.userAnswer, activeReview.review].join('\n\n'));
+  };
+
+  const copyHistoryReview = (targetReview: WritingPracticeReview) => {
+    void navigator.clipboard?.writeText([targetReview.userAnswer, targetReview.review].join('\n\n'));
+  };
+
+  const deleteHistoryReview = (reviewId: string) => {
+    const allReviews = storage.getWritingPracticeReviews().filter((item) => item.id !== reviewId);
+    storage.saveWritingPracticeReviews(allReviews);
+    const nextReviews = getPracticeHistory(articleId, sentenceId, section.title);
+    setReviews(nextReviews);
+    setActiveReview((current) => current?.id === reviewId ? nextReviews[0] ?? null : current);
+  };
+
+  const clearCurrentHistory = () => {
+    if (!window.confirm('确定清空当前仿写题的历史批改吗？')) {
+      return;
+    }
+
+    const allReviews = storage.getWritingPracticeReviews().filter((item) => !isSamePracticeExercise(item, articleId, sentenceId, section.title));
+    storage.saveWritingPracticeReviews(allReviews);
+    setReviews([]);
+    setActiveReview(null);
+    setIsReviewOpen(false);
+    setIsHistoryOpen(false);
   };
 
   return (
@@ -1056,16 +1099,62 @@ function WritingPracticeBlock({
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => void runReview()} disabled={isReviewing} className="btn-primary px-3 py-1.5 text-xs">
             <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-            {isReviewing ? '批改中...' : review ? '重新批改' : '批改仿写'}
+            {isReviewing ? '批改中...' : activeReview ? '再次批改' : '批改仿写'}
           </button>
-          {review ? (
+          {activeReview ? (
             <button type="button" onClick={() => setIsReviewOpen(true)} className="btn-secondary px-3 py-1.5 text-xs">
-              查看上次批改
+              查看最近批改
+            </button>
+          ) : null}
+          {reviews.length > 0 ? (
+            <button type="button" onClick={() => setIsHistoryOpen((open) => !open)} className="btn-secondary px-3 py-1.5 text-xs">
+              历史记录（{reviews.length}）
             </button>
           ) : null}
         </div>
+        {isHistoryOpen && reviews.length > 0 ? (
+          <div className="writing-practice-history">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">当前题历史批改</p>
+              <button type="button" onClick={clearCurrentHistory} className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300">
+                清空
+              </button>
+            </div>
+            <div className="mt-2 space-y-2">
+              {reviews.map((item) => (
+                <article key={item.id} className="writing-practice-history-item">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveReview(item);
+                      setIsReviewOpen(true);
+                    }}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-50">{item.userAnswer}</p>
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{summarizeReview(item.review)}</p>
+                    <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
+                      {new Date(item.createdAt).toLocaleString('zh-CN')}
+                      {item.updatedAt ? ` / 更新 ${new Date(item.updatedAt).toLocaleString('zh-CN')}` : ''}
+                      {item.provider ? ` / ${item.provider}` : ''}
+                      {item.model ? ` / ${item.model}` : ''}
+                    </p>
+                  </button>
+                  <div className="flex shrink-0 gap-1">
+                    <button type="button" onClick={() => copyHistoryReview(item)} className="reader-term-popover-icon-btn" aria-label="复制历史批改">
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" onClick={() => deleteHistoryReview(item.id)} className="reader-term-popover-icon-btn text-rose-500" aria-label="删除历史批改">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
-      {review && isReviewOpen ? <WritingPracticeReviewPopover review={review} onCopy={copyReview} onClose={() => setIsReviewOpen(false)} /> : null}
+      {activeReview && isReviewOpen ? <WritingPracticeReviewPopover review={activeReview} onCopy={copyReview} onClose={() => setIsReviewOpen(false)} /> : null}
     </div>
   );
 }

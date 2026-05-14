@@ -159,21 +159,43 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-### v0.3.9-r7 手动测试项（结果不填）
+### v0.3.9-r7 人工验收补充
 
-- [ ] Reader：选中句子后点击正文空白，句子高亮消失，dock 消失。
-- [ ] Reader：选中词后点击正文空白，词高亮消失，dock / term popover 关闭。
-- [ ] Reader：点击 action dock 按钮不会误取消 active sentence 或 selected term。
-- [ ] Reader：点击右侧 Close Reading 面板、编辑器 textarea / input / select 不会误取消。
-- [ ] Reader：Esc 在 term popover 打开时只关闭 popover；再次 Esc 清 selected term；再次 Esc 取消 active sentence。
-- [ ] Reader：点击另一个句子时 active sentence 切换，旧 selected term 与 term popover 关闭。
-- [ ] Term Popover：点击“AI 语境解释”后结果出现在独立悬浮卡片，不占右侧 Close Reading。
-- [ ] Term Popover：已存在 annotation 时再次点击标注词组直接打开旧结果，不发起新请求。
-- [ ] Term Popover：复制解释、加入生词、重新生成、关闭按钮可用。
-- [ ] Term Annotation：刷新页面后已保存淡紫标记仍存在，并可点击打开旧解释。
-- [ ] Dock：视觉更轻，分区仍可辨识，窄宽度按钮换行自然且不超出阅读区。
-- [ ] Writing Practice：有“轮到你仿写 / Practice”section 时显示任务、模板、textarea。
-- [ ] Writing Practice：输入草稿后刷新页面仍保留。
-- [ ] Writing Practice：点击“批改仿写”调用当前 AI provider；无 API Key 时显示友好提示。
-- [ ] Writing Practice：批改结果在独立 popover 展示，不挤占 Close Reading 正文。
-- [ ] Writing Practice：批改结果可复制；重新批改会更新 `deepread.writingPracticeReviews`。
+- [ ] AI 语境解释悬浮卡位置可控
+  - 结果：未通过
+  - 问题：悬浮卡位置不可控，容易挡住阅读区或右侧栏；希望贴近选中词/词组，并支持拖拽移动。
+
+- [ ] AI 语境解释显示音标
+  - 结果：未通过
+  - 问题：term popover 中没有 phonetic / IPA / pronunciation。
+
+- [ ] Term popover 点击关闭逻辑一致
+  - 结果：未通过
+  - 问题：点击空白处时 popover 和句子选中一起消失；但点击句子框时 popover 不关闭，交互不一致。
+
+- [ ] 仿写批改保存历史记录
+  - 结果：部分通过
+  - 问题：仿写批改功能可用，但缺少历史记录查看。
+
+- [ ] 新增雅思阅读精读与写作输出教练模式
+  - 结果：未完成
+  - 问题：需要把用户提供的完整 prompt 加入 Close Reading Mode。
+
+---
+
+## v0.3.9-r8 手动测试项（结果不填）
+
+- [ ] 在 Reader 选中单词 / 词组后点击“AI 语境解释”，popover 默认贴近选区且不遮挡 selected term。
+- [ ] 当右侧空间不足时，term popover 能自动换到左侧 / 下方 / 居中兜底，并且不压住 action dock。
+- [ ] 拖拽 term popover header 后，卡片随鼠标移动且不会拖出 viewport；拖拽时正文不被选中。
+- [ ] 点击“重置位置”后，term popover 回到自动定位位置。
+- [ ] 点击 popover 外部会关闭 popover；点击 active sentence 只关闭 popover，不取消 active sentence；点击真正正文空白按 r7 规则取消句子与 dock。
+- [ ] Term popover 中显示 phonetic / IPA / pronunciation；没有来源时显示“暂无音标”。
+- [ ] Vocabulary 中已有音标的词，打开已保存 term annotation 时能复用音标；刷新后音标仍在。
+- [ ] AI 语境解释命中已有 annotation 时直接打开旧 popover，不重新调用 API。
+- [ ] “轮到你仿写 / Practice”区批改一次后，历史记录入口出现，并显示用户仿写、批改摘要、时间、provider / model。
+- [ ] 刷新页面后，当前题历史记录仍存在；点击历史项能重新打开批改结果 popover。
+- [ ] 历史记录支持复制批改结果、删除单条、confirm 后清空当前题历史。
+- [ ] Settings 中可选择“雅思读写迁移”；Reader 右侧 Purpose 中也能快速切换该模式。
+- [ ] 使用“雅思读写迁移”生成精读后，结果包含主干、核心意思、语法、雅思阅读重点、同义替换、写作表达、句式模板、仿写任务。
+- [ ] 该模式输出保存后，Close Reading direct parser 仍能多模块、多 section 展示。

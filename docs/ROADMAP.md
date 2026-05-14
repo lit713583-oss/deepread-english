@@ -1,13 +1,20 @@
 # Roadmap
 
-## v0.3.9-r7（当前）：Selection Reset + Term Popover + Writing Practice Review — 已完成
+## v0.3.9-r8（当前）：Term Popover Position + Phonetics + Writing History + IELTS Coach Mode — 已完成
+
+- Reader：Term Explanation Popover 默认贴近 selected term，自动避开选区与 dock；header 可拖拽，支持重置位置，并夹紧 viewport
+- Term Phonetics：popover term chip 显示 phonetic / IPA / pronunciation；优先从 annotation、Vocabulary、本地词典、AI 内容解析获取，缺失显示“暂无音标”
+- Writing Practice：`deepread.writingPracticeReviews` 保留同一练习题多条批改历史；Practice 区可打开历史、复制、删除单条、confirm 清空当前题历史
+- IELTS Coach：新增 **雅思读写迁移 / IELTS Reading-to-Writing Coach** 模式，Settings 与 Reader Purpose 可选；AI prompt 使用完整读写迁移教练模板，保持 direct parser 可解析的【1】到【9】结构
+
+## v0.3.9-r7：Selection Reset + Term Popover + Writing Practice Review — 已完成
 
 - Reader：阅读区空白点击完整取消 active sentence / selected term / dock / term popover；Esc 按 popover → selected term → active sentence 逐层处理；点击另一个句子清 term 与 popover
 - Term Explanation：AI 语境解释改为独立 floating popover，不占右侧 Close Reading；缓存命中直接复用；支持复制、加入生词、重新生成
 - Dock：保留 r6 定位逻辑，视觉减重为更轻的阅读工具条
 - Writing Practice：Practice section 变成可输入仿写练习；草稿本地保存；AI 批改结果用独立 popover 展示并保存到 `deepread.writingPracticeReviews`
 
-## v0.3.9-r6（当前）：Reader UX + Term Annotation + Direct Parser Rescue — 已完成
+## v0.3.9-r6：Reader UX + Term Annotation + Direct Parser Rescue — 已完成
 
 - Reader：单一 action dock 作为更明确的独立 UI 层；Sentence Actions / Term Actions 分区；active sentence 上下翻面与约 16px 安全距离；空白点击与 Esc 语义调整
 - Term Annotation：新增持久缓存 `deepread.termAnnotations`；AI 语境解释按 article + sentence + range 保存；正文 saved term 视觉标注；再次点击已标注词组直接打开旧解释，不重复请求
@@ -15,7 +22,7 @@
 - Vocabulary：确认主区域 / 查看详情进入 `/vocabulary/:id`，展开 / 删除 / 状态切换不误跳转；详情页展示音标、词典、AI、来源、时间
 - Dashboard：去掉孤立 Hero 卡感，改为统一 overview 区，标题、导入、Stats、Featured、Recent 同一内容宽度与间距
 
-## v0.3.9-r5（当前）：人工验收修复 — 已完成
+## v0.3.9-r5：人工验收修复 — 已完成
 
 - Reader：合并停靠栏 **仅视觉 polish**（轻玻璃、细边框阴影、统一 gap/按钮高度、Sentence / Term 两行轻分区、中性 pill）；**不改**句锚定位与交互逻辑
 - Close Reading：**独占行 `【…】` 大纲优先** `parseBracketOutlineSections`，辅以 `normalizeRawAnalysisForParsing`；`mapTitleToCanonical` 前剥离 `【】` 与 `1.` 类编号，使【1. 句子主干】等正确映射；`groupAnalysisViewSections` 分组前同步剥离；保存仍为原始文本，展示即分层

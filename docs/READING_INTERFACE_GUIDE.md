@@ -48,6 +48,15 @@ src/pages/
 
 ## v0.3.9 精读展示层级与 Reader 工具条
 
+### v0.3.9-r8 Term Popover / Writing History / IELTS Coach
+
+- **Popover 定位**：`TermExplanationPopover` 默认贴近 selected term 的右侧，空间不足时依次尝试左侧、下方、上方与居中兜底；避开选区与 `reader-action-dock-inner`。
+- **拖拽**：popover header 支持 pointer drag，拖拽期间禁选文本并夹紧 viewport；“重置位置”按钮重新使用自动定位。关闭 popover 或切换句子后不保留手动位置。
+- **点击关闭**：点击 popover 外部会关闭 popover；点击 active sentence 只关闭 popover、不取消句子；阅读区真正空白仍按 r7 规则清 selected term / active sentence。
+- **音标**：term chip 旁展示 phonetic / IPA / pronunciation。来源优先级为 term annotation → Vocabulary → local dictionary → AI 内容解析；缺失时展示“暂无音标”，并在保存 annotation 时持久化。
+- **Writing Practice History**：`WritingPracticeBlock` 的历史入口按 `articleId + sentenceId + sectionTitle` 聚合同一题，支持打开旧批改 popover、复制、删除单条、confirm 后清空当前题历史。
+- **IELTS Reading-to-Writing Coach**：新增内部值 `ielts_reading_writing_coach`，Settings 与 Reader Purpose 均可选择“雅思读写迁移”；AI prompt 使用 `src/lib/prompts/ieltsReadingWritingCoach.ts`，输出仍沿用【原句】【1. 句子主干】…【9. 轮到你仿写】结构，direct parser 可继续分层。
+
 ### 模块分组（保序）
 
 - **展示解析（v0.3.9-r5+）**：`DeepReadAnalysisCard` 的 `toViewSections` 若检测到 **至少两段** 独占行 `【…】` 大纲，优先 `parseBracketOutlineSections`；否则 `normalizeRawAnalysisForParsing` + `parseRawAnalysisToViewSections`（`detectBlocks` + `createSections`）；仍不足则 `splitMarkdownSectionsInDocumentOrder`（`##`）。**无需先**点「规范化为 Markdown」即可多模块展示。

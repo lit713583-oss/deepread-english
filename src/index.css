@@ -297,7 +297,7 @@
   }
 
   .reader-term-popover-head {
-    @apply flex items-start justify-between gap-3 border-b border-slate-200/70 pb-2 dark:border-white/10;
+    @apply flex cursor-grab select-none items-start justify-between gap-3 border-b border-slate-200/70 pb-2 active:cursor-grabbing dark:border-white/10;
   }
 
   .reader-term-popover-kicker {
@@ -306,6 +306,10 @@
 
   .reader-term-popover-chip {
     @apply mt-1 inline-flex max-w-[280px] rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-900 dark:border-violet-800/45 dark:bg-violet-950/35 dark:text-violet-100;
+  }
+
+  .reader-term-popover-phonetic {
+    @apply mt-1 inline-flex min-h-[24px] items-center rounded-full border border-slate-200/70 bg-slate-50 px-2 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300;
   }
 
   .reader-term-popover-icon-btn {
@@ -342,6 +346,14 @@
 
   .learn-practice-block {
     @apply rounded-xl border-2 border-dashed border-amber-300/70 bg-amber-50/40 px-3 py-3 dark:border-amber-700/50 dark:bg-amber-950/25;
+  }
+
+  .writing-practice-history {
+    @apply mt-3 rounded-xl border border-amber-200/70 bg-white/65 p-3 dark:border-amber-800/45 dark:bg-white/[0.045];
+  }
+
+  .writing-practice-history-item {
+    @apply flex gap-2 rounded-xl border border-slate-200/70 bg-white/80 p-2 transition hover:border-amber-300 hover:bg-amber-50/60 dark:border-white/10 dark:bg-white/[0.04] dark:hover:border-amber-700/60 dark:hover:bg-amber-950/25;
   }
 
   .learn-practice-block .close-read-practice-prompt {

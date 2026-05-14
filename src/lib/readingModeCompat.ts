@@ -10,6 +10,9 @@ export function legacyModeToAnalysisPurpose(mode?: CloseReadingMode | string | n
   if (mode === 'writing_transfer') {
     return 'writing_transfer';
   }
+  if (mode === 'ielts_reading_writing_coach') {
+    return 'ielts_reading_writing_coach';
+  }
   return 'comprehension';
 }
 
@@ -22,6 +25,9 @@ export function analysisPurposeToLegacyMode(purpose: AnalysisPurpose): CloseRead
   }
   if (purpose === 'writing_transfer') {
     return 'writing_transfer';
+  }
+  if (purpose === 'ielts_reading_writing_coach') {
+    return 'ielts_reading_writing_coach';
   }
   return 'close_reading';
 }
@@ -58,6 +64,7 @@ export function resolveReaderPurposeDepth(settings: Settings): { purpose: Analys
     settings.analysisPurpose === 'grammar' ||
     settings.analysisPurpose === 'ielts_reading' ||
     settings.analysisPurpose === 'writing_transfer' ||
+    settings.analysisPurpose === 'ielts_reading_writing_coach' ||
     settings.analysisPurpose === 'custom_note'
       ? settings.analysisPurpose
       : legacyModeToAnalysisPurpose(settings.closeReadingMode);

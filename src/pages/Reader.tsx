@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, Highlighter, Languages, MessageSquare, RefreshCw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, GripHorizontal, Highlighter, Languages, MessageSquare, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -92,6 +92,9 @@ type TermPopoverState = {
   explanation: string;
   source: 'local' | 'ai';
   sentence: string;
+  phonetic?: string;
+  ipa?: string;
+  pronunciation?: string;
   annotation?: TermAnnotation;
   provider?: string;
   model?: string;
@@ -126,6 +129,7 @@ const analysisPurposeUi: Array<{ value: AnalysisPurpose; label: string }> = [
   { value: 'grammar', label: '长难句语法' },
   { value: 'ielts_reading', label: '雅思阅读' },
   { value: 'writing_transfer', label: '写作迁移' },
+  { value: 'ielts_reading_writing_coach', label: '雅思读写迁移' },
   { value: 'custom_note', label: '自定义讲义' },
 ];
 
@@ -329,6 +333,43 @@ function getTermAnnotationRanges(sentence: string, annotations: TermAnnotation[]
   });
 }
 
+function parsePhoneticFromAiContent(content: string): string {
+  const lineMatch = content.match(/(?:音标|IPA|pronunciation|phonetic)\s*[:：]\s*(\/[^/\n]{2,80}\/|\[[^\]\n]{2,80}\]|[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]{2,80})/i);
+  if (lineMatch?.[1]) {
+    return lineMatch[1].trim();
+  }
+
+  const ipaMatch = content.match(/\/[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]+\/|\[[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]+\]/);
+  return ipaMatch?.[0]?.trim() ?? '';
+}
+
+function resolveTermPhonetic(params: {
+  term: string;
+  annotation?: TermAnnotation | null;
+  aiExplanation?: string;
+}) {
+  const termLower = params.term.trim().toLowerCase();
+  const vocabularyEntry = storage.getVocabulary().find((word) => word.word.trim().toLowerCase() === termLower);
+  const localLookup = lookupLocalTermDetailed(params.term);
+  const parsedFromAi = params.aiExplanation ? parsePhoneticFromAiContent(params.aiExplanation) : '';
+  const phonetic =
+    params.annotation?.phonetic?.trim() ||
+    params.annotation?.ipa?.trim() ||
+    params.annotation?.pronunciation?.trim() ||
+    vocabularyEntry?.phonetic?.trim() ||
+    vocabularyEntry?.ipa?.trim() ||
+    vocabularyEntry?.pronunciation?.trim() ||
+    localLookup.entry?.phonetic?.trim() ||
+    parsedFromAi ||
+    '';
+
+  return {
+    phonetic: phonetic || undefined,
+    ipa: params.annotation?.ipa ?? vocabularyEntry?.ipa,
+    pronunciation: params.annotation?.pronunciation ?? vocabularyEntry?.pronunciation,
+  };
+}
+
 function truncateTermPreview(term: string) {
   return term.length > 34 ? `${term.slice(0, 34)}...` : term;
 }
@@ -462,6 +503,8 @@ function TermExplanationPopover({
   onSaveTerm,
   onRegenerate,
   onClose,
+  onResetPosition,
+  onDragStart,
 }: {
   popover: TermPopoverState;
   position: { top: number; left: number; width: number };
@@ -470,7 +513,11 @@ function TermExplanationPopover({
   onSaveTerm: () => void;
   onRegenerate: () => void;
   onClose: () => void;
+  onResetPosition: () => void;
+  onDragStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
+  const phonetic = popover.phonetic || popover.ipa || popover.pronunciation || '暂无音标';
+
   return (
     <div
       data-term-popover="true"
@@ -486,18 +533,27 @@ function TermExplanationPopover({
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="reader-term-popover-head">
+      <div className="reader-term-popover-head" onPointerDown={onDragStart} title="拖拽移动">
         <div className="min-w-0">
           <p className="reader-term-popover-kicker">
             {popover.source === 'ai' ? 'AI 语境解释' : '本地查词'}
           </p>
-          <div className="reader-term-popover-chip" title={popover.term}>
-            {truncateTermPreview(popover.term)}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="reader-term-popover-chip" title={popover.term}>
+              {truncateTermPreview(popover.term)}
+            </div>
+            <span className="reader-term-popover-phonetic">{phonetic}</span>
           </div>
         </div>
-        <button type="button" onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <GripHorizontal className="h-4 w-4 text-slate-400" />
+          <button type="button" onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       <p className="reader-term-popover-sentence" title={popover.sentence}>
         {popover.sentence}
@@ -544,6 +600,7 @@ export function Reader() {
   const [panelState, setPanelState] = useState<PanelState>({ type: 'idle' });
   const [termPopover, setTermPopover] = useState<TermPopoverState | null>(null);
   const [termPopoverPos, setTermPopoverPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [isTermPopoverManual, setIsTermPopoverManual] = useState(false);
   const [selectedTermText, setSelectedTermText] = useState('');
   const [selectedTermSentenceId, setSelectedTermSentenceId] = useState<string | null>(null);
   const [selectedTermRange, setSelectedTermRange] = useState<TextRange | null>(null);
@@ -850,16 +907,21 @@ export function Reader() {
     setPanelState({ type: 'sentence', text: sentence.text, saved: false });
   }, []);
 
+  const closeTermPopover = useCallback(() => {
+    setTermPopover(null);
+    setIsTermPopoverManual(false);
+  }, []);
+
   const closeTermLayer = useCallback((reason: ClearSelectedTermReason) => {
     clearSelectedTerm(reason);
     setTermExplanation('');
-    setTermPopover(null);
+    closeTermPopover();
     if (activeSentence) {
       restoreSentencePanel(activeSentence);
     } else {
       setPanelState({ type: 'idle' });
     }
-  }, [activeSentence, clearSelectedTerm, restoreSentencePanel]);
+  }, [activeSentence, clearSelectedTerm, closeTermPopover, restoreSentencePanel]);
 
   const showTermToolsForSelection = useCallback((term?: string) => {
     const targetTerm = term?.trim() || selectedTermText.trim();
@@ -868,11 +930,11 @@ export function Reader() {
       return;
     }
 
-    setTermPopover(null);
+    closeTermPopover();
     if (activeSentence) {
       restoreSentencePanel(activeSentence);
     }
-  }, [activeSentence, restoreSentencePanel, selectedTermText]);
+  }, [activeSentence, closeTermPopover, restoreSentencePanel, selectedTermText]);
 
   const setStableTermSelection = useCallback((sentence: SentenceItem, range: TextRange) => {
     const normalizedRange = normalizeRange(range);
@@ -904,7 +966,7 @@ export function Reader() {
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     clearSelectedTerm('article-change');
-    setTermPopover(null);
+    closeTermPopover();
     setTermExplanation('');
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
@@ -925,7 +987,7 @@ export function Reader() {
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     clearSelectedTerm('article-change');
-    setTermPopover(null);
+    closeTermPopover();
     setAutoSaveStatus('idle');
 
     if (nextArticleId) {
@@ -942,14 +1004,14 @@ export function Reader() {
       setSelectedReaderNoteId(clickedNoteId);
       setNoteDraft(null);
       clearSelectedTerm('other-sentence');
-      setTermPopover(null);
+      closeTermPopover();
       return;
     }
 
     activateSentence(sentence);
+    closeTermPopover();
     if (activeSentenceId !== sentence.id) {
       clearSelectedTerm('other-sentence');
-      setTermPopover(null);
     }
     setTermExplanation('');
     setNoteDraft(null);
@@ -963,6 +1025,7 @@ export function Reader() {
 
     const pad = 12;
     const width = Math.min(380, window.innerWidth - pad * 2);
+    const height = 420;
     const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
     const anchorRect = anchor?.getBoundingClientRect();
     const dockRect = document.querySelector<HTMLElement>('.reader-action-dock-inner')?.getBoundingClientRect();
@@ -981,45 +1044,80 @@ export function Reader() {
 
     const selectedTop = selectedRects.length ? Math.min(...selectedRects.map((rect) => rect.top)) : undefined;
     const selectedBottom = selectedRects.length ? Math.max(...selectedRects.map((rect) => rect.bottom)) : undefined;
+    const selectedLeft = selectedRects.length ? Math.min(...selectedRects.map((rect) => rect.left)) : undefined;
     const selectedRight = selectedRects.length ? Math.max(...selectedRects.map((rect) => rect.right)) : undefined;
-    const popoverHeight = 420;
+    const selectedMidY =
+      typeof selectedTop === 'number' && typeof selectedBottom === 'number'
+        ? (selectedTop + selectedBottom) / 2
+        : anchorRect
+          ? (anchorRect.top + anchorRect.bottom) / 2
+          : window.innerHeight / 2;
+    const selectedMidX =
+      typeof selectedLeft === 'number' && typeof selectedRight === 'number'
+        ? (selectedLeft + selectedRight) / 2
+        : anchorRect
+          ? (anchorRect.left + anchorRect.right) / 2
+          : window.innerWidth / 2;
 
-    const preferredLeft = Math.min(
-      Math.max((selectedRight ?? anchorRect?.right ?? window.innerWidth / 2) + 14, pad),
-      window.innerWidth - width - pad,
-    );
-    const centeredLeft = Math.max(pad, (window.innerWidth - width) / 2);
-    const left = preferredLeft + width <= window.innerWidth - pad ? preferredLeft : centeredLeft;
+    const clampLeft = (left: number) => Math.max(pad, Math.min(left, window.innerWidth - width - pad));
+    const clampTop = (top: number) => Math.max(pad, Math.min(top, window.innerHeight - height - pad));
+    const intersectsDock = (left: number, top: number) => {
+      if (!dockRect) {
+        return false;
+      }
+      return !(left + width < dockRect.left || left > dockRect.right || top + height < dockRect.top || top > dockRect.bottom);
+    };
+    const intersectsSelection = (left: number, top: number) => selectedRects.some((rect) => (
+      !(left + width < rect.left || left > rect.right || top + height < rect.top || top > rect.bottom)
+    ));
+    const valid = (pos: { left: number; top: number }) => !intersectsDock(pos.left, pos.top) && !intersectsSelection(pos.left, pos.top);
 
-    const belowDock = dockRect ? dockRect.bottom + 10 : undefined;
-    const aboveSelection = typeof selectedTop === 'number' ? selectedTop - popoverHeight - 14 : undefined;
-    const belowSelection = typeof selectedBottom === 'number' ? selectedBottom + 14 : undefined;
-    const nearSentence = anchorRect ? anchorRect.bottom + 18 : undefined;
-    const candidates = [belowDock, aboveSelection, belowSelection, nearSentence, (window.innerHeight - popoverHeight) / 2]
-      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
-    const top = candidates.find((value) => value >= pad && value + popoverHeight <= window.innerHeight - pad)
-      ?? Math.max(pad, Math.min(candidates[0] ?? pad, window.innerHeight - popoverHeight - pad));
+    const candidates = [
+      {
+        left: typeof selectedRight === 'number' ? selectedRight + 14 : (anchorRect?.right ?? selectedMidX) + 14,
+        top: selectedMidY - height / 2,
+      },
+      {
+        left: typeof selectedLeft === 'number' ? selectedLeft - width - 14 : (anchorRect?.left ?? selectedMidX) - width - 14,
+        top: selectedMidY - height / 2,
+      },
+      {
+        left: selectedMidX - width / 2,
+        top: (selectedBottom ?? anchorRect?.bottom ?? selectedMidY) + 14,
+      },
+      {
+        left: selectedMidX - width / 2,
+        top: (selectedTop ?? anchorRect?.top ?? selectedMidY) - height - 14,
+      },
+      {
+        left: (window.innerWidth - width) / 2,
+        top: (window.innerHeight - height) / 2,
+      },
+    ].map((pos) => ({ left: clampLeft(pos.left), top: clampTop(pos.top) }));
 
-    setTermPopoverPos({ top, left, width });
+    const picked = candidates.find(valid) ?? candidates[0]!;
+    setTermPopoverPos({ top: picked.top, left: picked.left, width });
   }, []);
 
   const openTermPopover = useCallback((popover: TermPopoverState, range?: TextRange | null) => {
     setTermPopover(popover);
-    updateTermPopoverPosition(range ?? selectedTermRangeRef.current);
-    window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current));
-  }, [updateTermPopoverPosition]);
+    if (!isTermPopoverManual) {
+      updateTermPopoverPosition(range ?? selectedTermRangeRef.current);
+      window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current));
+    }
+  }, [isTermPopoverManual, updateTermPopoverPosition]);
 
   const resetReaderSelection = useCallback(() => {
     activeAnalyzeControllerRef.current?.abort();
     clearSelectedTerm('reader-empty-area');
-    setTermPopover(null);
+    closeTermPopover();
     setTermExplanation('');
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
-  }, [clearSelectedTerm]);
+  }, [clearSelectedTerm, closeTermPopover]);
 
   const handleReaderPaperMouseDown = useCallback((event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement | null;
@@ -1045,6 +1143,44 @@ export function Reader() {
     resetReaderSelection();
   }, [resetReaderSelection]);
 
+  const handleTermPopoverDragStart = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button')) {
+      return;
+    }
+    if (!termPopoverPos) {
+      return;
+    }
+
+    event.preventDefault();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startPos = termPopoverPos;
+    const width = termPopoverPos.width;
+    const height = 420;
+    const pad = 8;
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const nextLeft = Math.max(pad, Math.min(startPos.left + moveEvent.clientX - startX, window.innerWidth - width - pad));
+      const nextTop = Math.max(pad, Math.min(startPos.top + moveEvent.clientY - startY, window.innerHeight - height - pad));
+      setIsTermPopoverManual(true);
+      setTermPopoverPos({ ...startPos, left: nextLeft, top: nextTop });
+    };
+
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+  }, [termPopoverPos]);
+
+  const resetTermPopoverPosition = useCallback(() => {
+    setIsTermPopoverManual(false);
+    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange);
+  }, [selectedTermRange, updateTermPopoverPosition]);
+
   const openTermAnnotation = useCallback((sentence: SentenceItem, annotation: TermAnnotation) => {
     activateSentence(sentence);
     const range =
@@ -1065,15 +1201,23 @@ export function Reader() {
     setSelectedReaderNoteId(null);
     setNoteDraft(null);
     setTermExplanation(annotation.aiExplanation);
+    const phoneticInfo = resolveTermPhonetic({ term: annotation.selectedText, annotation, aiExplanation: annotation.aiExplanation });
+    const hydratedAnnotation = phoneticInfo.phonetic && !annotation.phonetic
+      ? storage.upsertTermAnnotation({ ...annotation, ...phoneticInfo })
+      : annotation;
+    if (hydratedAnnotation !== annotation) {
+      setTermAnnotations(storage.getTermAnnotations());
+    }
     openTermPopover({
-      term: annotation.selectedText,
-      explanation: annotation.aiExplanation,
+      term: hydratedAnnotation.selectedText,
+      explanation: hydratedAnnotation.aiExplanation,
       source: 'ai',
-      sentence: annotation.sentence || sentence.text,
-      annotation,
-      provider: annotation.provider,
-      model: annotation.model,
-      generatedAt: annotation.updatedAt ?? annotation.createdAt,
+      sentence: hydratedAnnotation.sentence || sentence.text,
+      annotation: hydratedAnnotation,
+      ...phoneticInfo,
+      provider: hydratedAnnotation.provider,
+      model: hydratedAnnotation.model,
+      generatedAt: hydratedAnnotation.updatedAt ?? hydratedAnnotation.createdAt,
     }, range);
   }, [activateSentence, openTermPopover, setStableTermSelection]);
 
@@ -1092,7 +1236,7 @@ export function Reader() {
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
-    setTermPopover(null);
+    closeTermPopover();
     setIsSelectingTerm(true);
     lastHoveredTokenRef.current = `${token.start}-${token.end}`;
     isSelectingTermRef.current = true;
@@ -1810,12 +1954,14 @@ export function Reader() {
 
     const lookup = lookupLocalTermDetailed(term);
     const explanation = formatLocalDictionaryEntry(lookup);
+    const phoneticInfo = resolveTermPhonetic({ term });
     setTermExplanation(explanation);
     openTermPopover({
       term,
       explanation,
       source: 'local',
       sentence: activeSentence.text,
+      ...phoneticInfo,
     }, selectedTermRangeRef.current ?? selectedTermRange);
   }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText]);
 
@@ -1837,6 +1983,7 @@ export function Reader() {
       let existingAnnotation = findExistingTermAnnotation(term, range);
       if (selectedDoc && range && !findExistingTermAnnotation(term, range)) {
         const aiSettings = storage.getAiSettings();
+        const phoneticInfo = resolveTermPhonetic({ term, aiExplanation: existingExplanation });
         existingAnnotation = storage.upsertTermAnnotation({
           id: `term_annotation_${Date.now()}`,
           sourceArticleId: selectedDoc.id,
@@ -1847,6 +1994,7 @@ export function Reader() {
           startOffset: range.start,
           endOffset: range.end,
           aiExplanation: existingExplanation,
+          ...phoneticInfo,
           provider: aiSettings.provider,
           model: aiSettings.model,
           createdAt: new Date().toISOString(),
@@ -1854,12 +2002,18 @@ export function Reader() {
         setTermAnnotations(storage.getTermAnnotations());
       }
       setTermExplanation(existingExplanation);
+      const phoneticInfo = resolveTermPhonetic({ term, annotation: existingAnnotation, aiExplanation: existingExplanation });
+      if (existingAnnotation && phoneticInfo.phonetic && !existingAnnotation.phonetic) {
+        existingAnnotation = storage.upsertTermAnnotation({ ...existingAnnotation, ...phoneticInfo });
+        setTermAnnotations(storage.getTermAnnotations());
+      }
       openTermPopover({
         term,
         explanation: existingExplanation,
         source: 'ai',
         sentence: activeSentence.text,
         annotation: existingAnnotation ?? undefined,
+        ...phoneticInfo,
         provider: existingAnnotation?.provider ?? storage.getAiSettings().provider,
         model: existingAnnotation?.model ?? storage.getAiSettings().model,
         generatedAt: existingAnnotation?.updatedAt ?? existingAnnotation?.createdAt,
@@ -1874,6 +2028,7 @@ export function Reader() {
     try {
       const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
       const aiSettings = storage.getAiSettings();
+      const phoneticInfo = resolveTermPhonetic({ term, aiExplanation: explanation });
       const savedAnnotation = storage.upsertTermAnnotation({
         id: `term_annotation_${Date.now()}`,
         sourceArticleId: selectedDoc?.id ?? '',
@@ -1884,6 +2039,7 @@ export function Reader() {
         startOffset: range?.start,
         endOffset: range?.end,
         aiExplanation: explanation,
+        ...phoneticInfo,
         provider: aiSettings.provider,
         model: aiSettings.model,
         createdAt: new Date().toISOString(),
@@ -1899,6 +2055,7 @@ export function Reader() {
         source: 'ai',
         sentence: activeSentence.text,
         annotation: savedAnnotation,
+        ...resolveTermPhonetic({ term, annotation: savedAnnotation, aiExplanation: explanation }),
         provider: savedAnnotation.provider,
         model: savedAnnotation.model,
         generatedAt: savedAnnotation.updatedAt ?? savedAnnotation.createdAt,
@@ -1922,6 +2079,7 @@ export function Reader() {
     try {
       const explanation = await explainTermInSentence(termPopover.term, activeSentence.text, selectedDoc.content);
       const aiSettings = storage.getAiSettings();
+      const phoneticInfo = resolveTermPhonetic({ term: termPopover.term, annotation: termPopover.annotation, aiExplanation: explanation });
       const savedAnnotation = storage.upsertTermAnnotation({
         id: termPopover.annotation?.id ?? `term_annotation_${Date.now()}`,
         sourceArticleId: selectedDoc.id,
@@ -1932,6 +2090,7 @@ export function Reader() {
         startOffset: range?.start ?? termPopover.annotation?.startOffset,
         endOffset: range?.end ?? termPopover.annotation?.endOffset,
         aiExplanation: explanation,
+        ...phoneticInfo,
         provider: aiSettings.provider,
         model: aiSettings.model,
         createdAt: termPopover.annotation?.createdAt ?? new Date().toISOString(),
@@ -1944,6 +2103,7 @@ export function Reader() {
         source: 'ai',
         sentence: activeSentence.text,
         annotation: savedAnnotation,
+        ...resolveTermPhonetic({ term: savedAnnotation.selectedText, annotation: savedAnnotation, aiExplanation: explanation }),
         provider: savedAnnotation.provider,
         model: savedAnnotation.model,
         generatedAt: savedAnnotation.updatedAt ?? savedAnnotation.createdAt,
@@ -1978,23 +2138,23 @@ export function Reader() {
       return;
     }
 
-    setTermPopover(null);
+    closeTermPopover();
     if (activeSentence) {
       restoreSentencePanel(activeSentence);
     }
-  }, [activeSentence, restoreSentencePanel, selectedTermText]);
+  }, [activeSentence, closeTermPopover, restoreSentencePanel, selectedTermText]);
 
   const handleCancelActiveSentence = useCallback(() => {
     activeAnalyzeControllerRef.current?.abort();
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     clearSelectedTerm('esc');
-    setTermPopover(null);
+    closeTermPopover();
     setTermExplanation('');
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
-  }, [clearSelectedTerm]);
+  }, [clearSelectedTerm, closeTermPopover]);
 
   const handleClearTermFromDock = useCallback(() => {
     closeTermLayer('cancel-button');
@@ -2011,7 +2171,7 @@ export function Reader() {
 
       if (event.key === 'Escape') {
         if (termPopover) {
-          setTermPopover(null);
+          closeTermPopover();
           return;
         }
         if (selectedTermText.trim() && selectedTermSentenceId && activeSentence && selectedTermSentenceId === activeSentence.id) {
@@ -2072,6 +2232,7 @@ export function Reader() {
     activateSentence,
     activeSentence,
     clearSelectedTerm,
+    closeTermPopover,
     handleAddTerm,
     handleAnalyze,
     handleCancelActiveSentence,
@@ -2087,6 +2248,26 @@ export function Reader() {
     selectedTermText,
     termPopover,
   ]);
+
+  useEffect(() => {
+    if (!termPopover) {
+      return;
+    }
+
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) {
+        return;
+      }
+      if (target.closest('[data-term-popover="true"]') || target.closest('.reader-action-dock')) {
+        return;
+      }
+      closeTermPopover();
+    };
+
+    window.addEventListener('pointerdown', handleOutsidePointerDown, true);
+    return () => window.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+  }, [closeTermPopover, termPopover]);
 
   const readerFontSizePx = readerSettings.fontSize === 'small'
     ? 16
@@ -3028,7 +3209,9 @@ export function Reader() {
               onCopy={handleCopyTermExplanation}
               onSaveTerm={handleSaveTermFromPopover}
               onRegenerate={handleRegenerateTermExplanation}
-              onClose={() => setTermPopover(null)}
+              onClose={closeTermPopover}
+              onResetPosition={resetTermPopoverPosition}
+              onDragStart={handleTermPopoverDragStart}
             />,
             document.body,
           )

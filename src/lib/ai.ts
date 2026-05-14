@@ -5,6 +5,7 @@ import {
   legacyModeToAnalysisPurpose,
   resolveReaderPurposeDepth,
 } from './readingModeCompat';
+import { IELTS_READING_WRITING_COACH_PROMPT } from './prompts/ieltsReadingWritingCoach';
 import type { AiSettings, AnalysisPurpose, OutputDepth, Settings } from '../types';
 
 type ChatCompletionResponse = {
@@ -64,6 +65,8 @@ const PURPOSE_INSTRUCTIONS: Record<AnalysisPurpose, string> = {
     '分析目的：雅思阅读。优先覆盖：句子核心意思、定位词、同义替换、容易误读点、True/False/Not Given 风险、题干可能如何改写、阅读应试点。',
   writing_transfer:
     '分析目的：写作迁移。优先覆盖：写作可迁移表达、句式模板、可替换表达、IELTS Task 2 可用场景、仿写示范、轮到你仿写。',
+  ielts_reading_writing_coach:
+    '分析目的：雅思读写迁移。先做雅思阅读精读，再提炼写作表达、句式模板和仿写任务。',
   custom_note:
     '分析目的：自定义讲义。沿用通用 Markdown 结构即可，不强制固定模板；尊重上下文，避免无依据重排章节。',
 };
@@ -80,6 +83,7 @@ const MODE_INSTRUCTIONS: Record<Settings['closeReadingMode'], string> = {
   deep_sentence: `长难句拆解：重点输出原句、句子主干、修饰成分拆解、从句/非谓语/介词短语、意群分层、简化英文、结构图式化说明。`,
   ielts_reading: `雅思阅读：重点输出句子核心意思、定位词、同义替换、容易误读点、True/False/Not Given 风险、题干可能如何改写、阅读应试点。`,
   writing_transfer: `写作迁移：重点输出可积累表达、句式模板、可替换表达、IELTS Task 2 可用场景、仿写示范、轮到你仿写。`,
+  ielts_reading_writing_coach: `雅思读写迁移：重点输出主干、核心意思、语法、雅思阅读重点、同义替换、写作迁移表达、句式模板、仿写示范、轮到你仿写。`,
 };
 
 function formatList(values: string[]): string {
@@ -154,6 +158,32 @@ function createPrompt(input: AnalyzeSentenceInput): string {
   const purposeHint = PURPOSE_INSTRUCTIONS[purpose];
   const depthHint = DEPTH_INSTRUCTIONS[depth];
   const legacyDetailHint = DETAIL_LEVEL_INSTRUCTIONS[detailLevel];
+
+  if (purpose === 'ielts_reading_writing_coach') {
+    return `${IELTS_READING_WRITING_COACH_PROMPT}
+
+请基于以下当前材料输出。若输入是单句，优先按【原句】【1. 句子主干】到【9. 轮到你仿写】结构回答；若材料明显是段落，可按段落结构回答，但仍需包含可解析的【...】标题。
+
+当前句子 / 片段：
+${input.text}
+
+文章标题：
+${input.articleTitle?.trim() || '未提供'}
+
+前一句：
+${input.previousSentence?.trim() || '无'}
+
+后一句：
+${input.nextSentence?.trim() || '无'}
+
+所在段落：
+${input.paragraphText?.trim() || '无'}
+
+本地预处理信息：
+${formatPreprocessForPrompt(input)}
+
+输出必须包含：主干、核心意思、细节拆解与语法分析、雅思阅读重点、同义替换、写作可迁移表达、句式模板、雅思写作仿写示范、轮到你仿写。`;
+  }
 
   const structurePreamble =
     purpose === 'custom_note'

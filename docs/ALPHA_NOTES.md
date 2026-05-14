@@ -44,6 +44,34 @@
 
 ---
 
+## v0.3.9-r8 测试笔记（Term Popover Position + Phonetics + Writing History + IELTS Coach Mode）
+
+- **原因**：v0.3.9-r7 人工验收仍有问题（term popover 位置不可控、缺音标、仿写批改无历史、缺专业读写迁移模式）。
+- **范围**：只修当前验收失败点并新增 IELTS Reading-to-Writing Coach；不新增后端、不打 tag。
+
+### 本轮修复点
+
+- Term Explanation Popover 默认靠近 selected term，并避开选区与 dock；header 支持拖拽，提供重置位置按钮，位置夹紧在 viewport 内。
+- Popover 增加 phonetic / IPA / pronunciation 展示；保存 annotation 时一并写入音标，刷新后复用。
+- 仿写批改历史按 `articleId + sentenceId + sectionTitle` 聚合；支持打开历史批改、复制、删除单条、confirm 清空当前题历史。
+- 新增 `ielts_reading_writing_coach` 模式，Settings 与 Reader Purpose 均可选择“雅思读写迁移”；AI 生成使用完整 IELTS 读写迁移教练 prompt。
+
+### 剩余观察
+
+- Popover 自动定位在极窄窗口与很长 selected term 下是否仍需更强的居中兜底。
+- AI 内容中音标解析是启发式规则，非标准格式可能只能显示“暂无音标”。
+- 仿写历史目前仍是 localStorage；后续若做多端同步再考虑迁移。
+- Vite build 仍有 chunk size warning，不影响本轮验收。
+
+### 待你验收
+
+- Term popover 是否真的贴近选区、可拖拽、可重置，且点击关闭逻辑符合预期。
+- 音标来源优先级是否满足真实词条使用。
+- 仿写历史是否足够轻，不挤占 Close Reading 主体。
+- 雅思读写迁移模式输出是否符合教学结构，并能被 direct parser 分层。
+
+---
+
 ## v0.3.9-r7 测试笔记（Selection Reset + Term Popover + Writing Practice Review）
 
 - **原因**：v0.3.9-r6 人工验收仍未通过（点击正文空白不取消 active sentence、AI 查词结果占右栏、dock 偏厚、仿写区不是练习闭环）。

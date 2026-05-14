@@ -6,8 +6,9 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 
 - Dashboard overview with quick access to reading and import flows
 - Article import by pasted text, with title, source, category, paragraphs, and word count
-- Reader with article switching, a unified sentence action dock, persistent AI term annotations, term explanation popovers, mock translation, AI close reading with grouped close-reading panels, vocabulary saving, and sentence note saving
+- Reader with article switching, a unified sentence action dock, persistent AI term annotations, draggable term explanation popovers with phonetics, mock translation, AI close reading with grouped close-reading panels, vocabulary saving, and sentence note saving
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
+- IELTS Reading-to-Writing Coach close reading mode for reading analysis, synonym mining, writing transfer, templates, and guided imitation practice
 - Vocabulary manager with search, sorting, filtering, delete, clear, and local status
 - Sentence Bank for saved English sentences and AI analysis
 - Review Center for basic vocabulary and sentence review
@@ -96,7 +97,7 @@ Open `Backup` in the app.
 - No real dictionary integration
 - No full SRS algorithm
 - No TTS
-- No IELTS-specific module yet
+- IELTS support is focused on reading-to-writing close reading; it does not yet include full test simulation or scoring modules
 
 ## Tech Stack
 

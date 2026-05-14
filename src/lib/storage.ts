@@ -171,7 +171,8 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
       note.analysisMode === 'close_reading' ||
       note.analysisMode === 'deep_sentence' ||
       note.analysisMode === 'ielts_reading' ||
-      note.analysisMode === 'writing_transfer'
+      note.analysisMode === 'writing_transfer' ||
+      note.analysisMode === 'ielts_reading_writing_coach'
         ? note.analysisMode
         : undefined,
     analysisPurpose:
@@ -179,6 +180,7 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
       note.analysisPurpose === 'grammar' ||
       note.analysisPurpose === 'ielts_reading' ||
       note.analysisPurpose === 'writing_transfer' ||
+      note.analysisPurpose === 'ielts_reading_writing_coach' ||
       note.analysisPurpose === 'custom_note'
         ? note.analysisPurpose
         : undefined,
@@ -236,6 +238,9 @@ function normalizeTermAnnotation(annotation: Partial<TermAnnotation>): TermAnnot
     selectedText,
     startOffset: typeof annotation.startOffset === 'number' ? annotation.startOffset : undefined,
     endOffset: typeof annotation.endOffset === 'number' ? annotation.endOffset : undefined,
+    phonetic: annotation.phonetic,
+    ipa: annotation.ipa,
+    pronunciation: annotation.pronunciation,
     aiExplanation: annotation.aiExplanation ?? '',
     provider: annotation.provider,
     model: annotation.model,
@@ -283,6 +288,7 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
     settings?.closeReadingMode === 'deep_sentence' ||
     settings?.closeReadingMode === 'ielts_reading' ||
     settings?.closeReadingMode === 'writing_transfer' ||
+    settings?.closeReadingMode === 'ielts_reading_writing_coach' ||
     settings?.closeReadingMode === 'close_reading'
       ? settings.closeReadingMode
       : DEFAULT_READER_SETTINGS.closeReadingMode;
@@ -292,6 +298,7 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
     settings?.analysisPurpose === 'grammar' ||
     settings?.analysisPurpose === 'ielts_reading' ||
     settings?.analysisPurpose === 'writing_transfer' ||
+    settings?.analysisPurpose === 'ielts_reading_writing_coach' ||
     settings?.analysisPurpose === 'custom_note'
       ? settings.analysisPurpose
       : legacyModeToAnalysisPurpose(closeReadingMode);
@@ -533,11 +540,7 @@ export const storage = {
   upsertWritingPracticeReview(review: WritingPracticeReview): WritingPracticeReview {
     const normalized = normalizeWritingPracticeReview(review);
     const reviews = storage.getWritingPracticeReviews();
-    const existing = reviews.find((item) => (
-      item.articleId === normalized.articleId &&
-      item.sentenceId === normalized.sentenceId &&
-      item.sectionTitle === normalized.sectionTitle
-    ));
+    const existing = reviews.find((item) => item.id === normalized.id);
 
     const nextReview = existing
       ? { ...existing, ...normalized, id: existing.id, createdAt: existing.createdAt, updatedAt: new Date().toISOString() }

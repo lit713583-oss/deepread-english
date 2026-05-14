@@ -306,6 +306,7 @@ export function Settings() {
               <option value="grammar">长难句语法</option>
               <option value="ielts_reading">雅思阅读</option>
               <option value="writing_transfer">写作迁移</option>
+              <option value="ielts_reading_writing_coach">雅思读写迁移</option>
               <option value="custom_note">自定义讲义</option>
             </select>
 
@@ -439,4 +440,3 @@ export function Settings() {
     </PageShell>
   );
 }
-

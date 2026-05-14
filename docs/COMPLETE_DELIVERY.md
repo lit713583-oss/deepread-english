@@ -582,4 +582,26 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r8 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/pages/Reader.tsx` | Term Explanation Popover 自动贴近选区、避开 dock/选区，支持 header 拖拽与重置位置；点击外部关闭逻辑收敛；popover 展示并保存音标 |
+| `src/types/index.ts` + `src/lib/storage.ts` | `TermAnnotation` 增加 phonetic / ipa / pronunciation；`deepread.writingPracticeReviews` 支持同一练习题多条历史 |
+| `src/components/DeepReadAnalysisCard.tsx` | Practice section 增加折叠历史入口；可打开历史批改、复制、删除单条、confirm 清空当前题历史 |
+| `src/lib/prompts/ieltsReadingWritingCoach.ts` | 新增完整 IELTS Reading-to-Writing Coach prompt |
+| `src/lib/ai.ts` + `src/lib/readingModeCompat.ts` + `src/lib/analysisFormatter.ts` | 接入 `ielts_reading_writing_coach` purpose/mode、prompt 生成、旧字段同步与 section 顺序 |
+| `src/pages/Settings.tsx` + `src/pages/Reader.tsx` | Settings 与 Reader Purpose 增加“雅思读写迁移” |
+| `src/index.css` | popover 音标 chip、可拖拽 header、仿写历史列表样式 |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 v0.3.9-r8 |
+
+### 验证
+
+- `npm.cmd run lint` 已通过。
+- `npm.cmd run build` 已通过；Vite 仍提示 chunk size warning（非失败）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`
