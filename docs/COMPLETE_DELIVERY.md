@@ -457,4 +457,24 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r2 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/pages/Reader.tsx` | 划词条：首行顶/末行底锚点、与选区固定间隙、与句子条防叠；portal 外层 `pointer-events-none` |
+| `src/lib/analysisHierarchy.ts` | 讲义式一级模块：核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写；顺序仍按文中首次出现 |
+| `src/lib/analysisFormatter.ts` | 标题同义词：容易误读、题型风险 |
+| `src/pages/Vocabulary.tsx` | 展开态释义、来源、搭配、例句、同义等支持 `MarkdownContent` |
+| `src/pages/Review.tsx` | 答案区 Markdown；`scrollIntoView`；本轮复盘 state（只复习不认识 / 重置 / 统计） |
+| `src/index.css` | 工具条轻阴影、`review-recap-panel`、`review-answer-panel`、`review-action-row` |
+| `src/lib/version.ts` | `0.3.9-r2` |
+
+### 验证
+
+- `npm.cmd run lint`、`npm.cmd run build` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

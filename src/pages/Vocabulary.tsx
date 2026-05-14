@@ -100,6 +100,28 @@ const wordStatusLabels: Record<string, string> = {
   ignored: '已忽略',
 };
 
+function VocabMarkdownBlock({ title, markdown }: { title: string; markdown: string }) {
+  if (!markdown.trim()) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">{title}</p>
+      <div className="vocab-md-body max-w-none text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+        <MarkdownContent content={markdown} />
+      </div>
+    </div>
+  );
+}
+
+function listToMarkdownBullets(items: string[]): string {
+  if (!items.length) {
+    return '';
+  }
+  return items.map((item) => `- ${item}`).join('\n');
+}
+
 export function Vocabulary() {
   const [vocabulary, setVocabulary] = useState<WordEntry[]>(() => storage.getVocabulary());
   const [searchTerm, setSearchTerm] = useState('');
@@ -306,11 +328,11 @@ export function Vocabulary() {
                   </button>
 
                   {isExpanded && (
-                    <div className="space-y-4 border-t border-slate-200/60 bg-white/40 px-4 py-4 dark:border-white/10 dark:bg-white/[0.03]">
-                      <div className="tool-section-muted">
-                        <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">本地词典信息</p>
+                    <div className="space-y-5 border-t border-slate-200/60 bg-white/40 px-4 py-5 dark:border-white/10 dark:bg-white/[0.03]">
+                      <div className="tool-section-muted space-y-4">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">本地词典信息</p>
                         {localData.lookup.entry || localData.meaningCn || localData.meaningEn ? (
-                          <div className="space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-300">
+                          <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                             <p>
                               <span className="font-medium">查询词：</span>
                               {localData.lookup.query || word.word}
@@ -337,18 +359,8 @@ export function Vocabulary() {
                                 {localData.partOfSpeech}
                               </p>
                             ) : null}
-                            {localData.meaningCn ? (
-                              <p>
-                                <span className="font-medium">中文释义：</span>
-                                {localData.meaningCn}
-                              </p>
-                            ) : null}
-                            {localData.meaningEn ? (
-                              <p>
-                                <span className="font-medium">英文释义：</span>
-                                {localData.meaningEn}
-                              </p>
-                            ) : null}
+                            <VocabMarkdownBlock title="中文释义" markdown={localData.meaningCn ?? ''} />
+                            <VocabMarkdownBlock title="英文释义" markdown={localData.meaningEn ?? ''} />
                           </div>
                         ) : (
                           <p className="text-sm text-slate-500 dark:text-slate-400">本地词典暂无该词，可在 Reader 中使用 AI 语境解释。</p>
@@ -358,21 +370,20 @@ export function Vocabulary() {
                       <div className="tool-section-muted">
                         <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">AI 语境解释</p>
                         {wordAiContent ? (
-                          <MarkdownContent content={wordAiContent} />
+                          <div className="vocab-md-body max-w-none text-sm leading-relaxed">
+                            <MarkdownContent content={wordAiContent} />
+                          </div>
                         ) : (
                           <p className="text-sm text-slate-500 dark:text-slate-400">暂无 AI 语境解释。</p>
                         )}
                       </div>
 
-                      <div className="space-y-2 rounded-xl border border-slate-200/50 bg-slate-50/50 px-3 py-2.5 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-                        <p>
-                          <span className="font-medium text-slate-800 dark:text-slate-100">来源文章：</span>
-                          {sourceTitle}
-                        </p>
-                        <p>
-                          <span className="font-medium text-slate-800 dark:text-slate-100">来源句子：</span>
-                          {word.sourceText ?? word.examples[0] ?? '未记录'}
-                        </p>
+                      <div className="space-y-4 rounded-xl border border-slate-200/50 bg-slate-50/50 px-3 py-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+                        <VocabMarkdownBlock title="来源文章" markdown={sourceTitle.trim() ? sourceTitle : '_未记录_'} />
+                        <VocabMarkdownBlock
+                          title="来源句子"
+                          markdown={(word.sourceText ?? word.examples[0] ?? '').trim() ? (word.sourceText ?? word.examples[0])! : '_未记录_'}
+                        />
                         <p>
                           <span className="font-medium text-slate-800 dark:text-slate-100">创建时间：</span>
                           {formatDate(word.addedAt)}
@@ -381,38 +392,19 @@ export function Vocabulary() {
 
                       {localData.collocations.length > 0 && (
                         <div className="tool-section-muted">
-                          <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">搭配</p>
-                          <div className="flex flex-wrap gap-2">
-                            {localData.collocations.map((collocation) => (
-                              <span key={collocation} className="status-chip">
-                                {collocation}
-                              </span>
-                            ))}
-                          </div>
+                          <VocabMarkdownBlock title="搭配" markdown={listToMarkdownBullets(localData.collocations)} />
                         </div>
                       )}
 
                       {localData.examples.length > 0 && (
                         <div className="tool-section-muted">
-                          <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">例句</p>
-                          <ul className="space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-300">
-                            {localData.examples.map((example) => (
-                              <li key={example}>{example}</li>
-                            ))}
-                          </ul>
+                          <VocabMarkdownBlock title="例句" markdown={listToMarkdownBullets(localData.examples)} />
                         </div>
                       )}
 
                       {localData.synonyms.length > 0 && (
                         <div className="tool-section-muted">
-                          <p className="mb-2 text-sm font-semibold text-slate-900 dark:text-slate-50">同义词</p>
-                          <div className="flex flex-wrap gap-2">
-                            {localData.synonyms.map((synonym) => (
-                              <span key={synonym} className="status-chip">
-                                {synonym}
-                              </span>
-                            ))}
-                          </div>
+                          <VocabMarkdownBlock title="同义词" markdown={listToMarkdownBullets(localData.synonyms)} />
                         </div>
                       )}
 

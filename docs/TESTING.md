@@ -44,75 +44,118 @@ Use this checklist before tagging a local MVP build.
 - **清空编辑器** 后未保存则句子库旧 analysis 不变；**清空当前精读** confirm 后右侧空状态、翻译仍保留。
 - Settings About 显示 Version / Last Updated 与 `version.ts` 一致；Backup 导出 JSON 含 `appVersion`、`appLastUpdated`。
 
-## v0.3.9（手动测试 — 结果不填）
+## v0.3.9 人工验收结果
 
-- Reader：激活一句后，确认**句子**工具条出现在该句附近；划选词组后确认**划词**工具条靠近选区且尽量在选区上方，窗口变窄 / 贴底时位置自动修正、不溢出屏幕外不可点区域。
-- 划词后依次点「本地查词」「AI 语境解释」「加入生词」「标记重点」「添加笔记」，确认选区高亮在操作后仍存在；仅点「取消」或触发清除逻辑时消失（与既有设计一致）。
-- Close Reading：含多节 `##` 的精读，确认按**一级模块**分组展示；模块内小节标题可读；「全部展开 / 全部收起」作用于模块级；切换文章或重新生成后折叠状态合理（可接受重置）。
-- 一键排版后再次查看右侧，确认**无丢段、无乱序**；长中文讲义粘贴后排版仍可读。
-- Vocabulary：折叠态仅见词条、状态、难度、来源一行、**无 Markdown 符号**的摘要、`展开`；展开后见本地词典、AI Markdown、来源句子/文章、时间与状态按钮。
-- Review：顶部统计为紧凑横条；筛选区为轻量样式；生词卡「显示答案」区域为虚线答题区；「认识 / 不认识 / 下一个」与句子侧三按钮样式统一；筛选与排序切换后索引与空状态正常。
+### 验收结论
 
-## AI 精读
+- 结论：未通过
+- 原因：Reader 工具条、Close Reading 层级、一键排版、Vocabulary Markdown、Review Markdown 与复盘体验仍存在明显问题。
+- 是否打 tag：否
+- 下一步：进入 v0.3.9-r2 修复
 
-- With no API Key, AI 精读 shows a Settings/API Key guidance error.
-- While AI 精读 is loading, the button is disabled.
-- API success shows returned analysis in the right panel.
-- API failure shows a readable error message.
-- Translation and vocabulary flows still work after an AI error.
+---
 
-## Vocabulary
+## v0.3.9-r2（手动测试 — 结果不填）
 
-- Page title and description are visible.
-- Empty state guides user back to Reader.
-- Search filters words.
-- Sort and difficulty filters work.
-- Delete asks for confirmation and refreshes the list.
-- Clear All asks for confirmation and clears the list.
-- Status text displays consistently as `new`, `learning`, or `mastered`.
+- Reader：单词与跨行词组划选后，Term Tools 是否在选区**上方或下方**且与选区有可见间隙（约 8–12px）、**完全不遮挡**高亮文字；空间不足时是否自动翻面。
+- Reader：Term Tools 与 Sentence Tools **不重叠**；点击条外正文阅读时，空白处不因透明层误挡（宿主 `pointer-events-none`）。
+- Reader：依次点本地查词 / AI 解释 / 加入生词 / 标记重点 / 添加笔记后，**划词高亮仍保留**。
+- Close Reading：粘贴标准【1.…】【9.…】讲义，`一键排版` 后右侧模块是否为 **原句 / 核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写** 分组，且小节顺序与原文一致、无丢段。
+- Vocabulary：折叠摘要无 raw Markdown；展开后中英释义、例句等含 `**`、列表时是否正确渲染。
+- Review：点「显示答案 / 显示分析」后，答案区是否**自动滚入视口**；中英释义、翻译、AI 是否支持 Markdown。
+- Review：点「认识 / 不认识」或句子侧「已掌握 / 继续学习」后，本轮统计是否变化；「不认识」的词/句是否出现在复盘列表；「只复习不认识」「重置本轮」是否符合预期（刷新后复盘清零属预期）。
 
-## Sentence Bank
+---
 
-- Page title and description are visible.
-- Empty state explains how to save sentences.
-- Saved sentence cards show sentence, AI analysis, source article, and saved time.
-- Delete asks for confirmation and refreshes immediately.
-- Bad or missing dates do not crash the page.
+### 1. Reader 句子工具条 / 划词工具条
 
-## Review
+- [x] 点击句子后能显示句子工具条
+  - 结果：通过
+  - 问题：位置基本可用
 
-- Page title and description are visible.
-- Stats strip shows vocabulary, sentences, learning-ish count, mastered count, and total entries (labels may be localized).
-- Switching between vocabulary and sentence review works.
-- Empty vocabulary state does not crash and links to Reader.
-- Empty sentence state does not crash and links to Reader.
-- Show Answer reveals definition, status, source article, and source sentence.
-- `认识` updates vocabulary status to `mastered`.
-- `不认识` updates vocabulary status to `learning`.
-- Show Analysis reveals sentence AI analysis.
-- `已掌握` updates sentence status to `mastered`.
-- `继续学习` updates sentence status to `learning`.
-- Status persists after refresh.
+- [ ] 选中词/词组后 Term Tools 贴近选中内容且不遮挡
+  - 结果：未通过
+  - 问题：Term Tools 虽然贴近 selected term，但覆盖了选中的文字，容易误选 / 多选。
 
-## Backup
+- [ ] mouseup 后 selected term 高亮保留
+  - 结果：待复测
+  - 问题：
 
-- Page title and description are visible.
-- Export All downloads a JSON file named `deepread-backup-YYYY-MM-DD.json`.
-- Exported JSON does not contain the real API Key.
-- Invalid JSON import shows an error.
-- Invalid backup structure shows an error.
-- Valid backup import asks for confirmation.
-- Import success suggests refreshing the page.
-- Vocabulary CSV export downloads `deepread-vocabulary.csv`.
-- Sentence Bank Markdown export downloads `deepread-sentence-bank.md`.
-- Clear local learning data requires two confirmations.
-- Clear local learning data does not remove `deepread.aiSettings`.
+- [ ] 点击本地查词 / AI 语境解释 / 加入生词后 selected term 不消失
+  - 结果：待复测
+  - 问题：
 
-## Settings
+---
 
-- Page title and description are visible.
-- Provider dropdown supports OpenAI, DeepSeek, GLM, and Custom.
-- Switching provider fills default base URL and model.
-- API Key input is controlled and saves to localStorage.
-- Clear asks for confirmation before removing AI settings/API Key.
-- Saved settings persist after refresh.
+### 2. Close Reading 层级
+
+- [ ] 一键排版后能识别中文精读讲义结构
+  - 结果：未通过
+  - 问题：仍然不能很好识别【原句】【1. 句子主干】【2. 句子核心意思】【雅思阅读重点】【同义替换】【写作迁移】【句式模板】【仿写示范】【轮到你仿写】这类层级。
+
+- [ ] Close Reading 右侧展示有清晰一级模块 / 二级小节
+  - 结果：未通过
+  - 问题：层级划分仍然不好用，模块与小节关系不清楚。
+
+- [ ] 一键排版不丢内容、不乱序
+  - 结果：待复测
+  - 问题：
+
+---
+
+### 3. Vocabulary 页面
+
+- [ ] Vocabulary 折叠态摘要不显示 raw Markdown
+  - 结果：待复测
+  - 问题：
+
+- [ ] Vocabulary 展开态本地词典支持 Markdown 渲染
+  - 结果：未通过
+  - 问题：本地词典信息仍以普通文本显示，Markdown 层级没有被渲染。
+
+- [ ] Vocabulary 展开态 AI 语境解释显示正常
+  - 结果：待复测
+  - 问题：
+
+---
+
+### 4. Review Center
+
+- [ ] Review 生词答案区中文释义支持 Markdown 渲染
+  - 结果：未通过
+  - 问题：中文释义没有 Markdown 渲染。
+
+- [ ] Review 生词答案区英文释义支持 Markdown 渲染
+  - 结果：未通过
+  - 问题：英文释义没有 Markdown 渲染。
+
+- [ ] 点击“显示答案”后答案区域自动进入视野
+  - 结果：未通过
+  - 问题：点击显示答案后仍需要往下滑动，用户体验差。
+
+- [ ] Review 有基础复盘工具
+  - 结果：未通过
+  - 问题：缺少复盘总结，例如本轮认识/不认识数量、错词列表、重新复习错词等。
+
+---
+
+### 5. Settings / Backup / Version
+
+- [ ] Settings 显示 Version / Last Updated
+  - 结果：待复测
+  - 问题：
+
+- [ ] Backup 导出包含 appVersion / appLastUpdated / exportedAt
+  - 结果：待复测
+  - 问题：
+
+---
+
+### v0.3.9-r2 修复重点
+
+- Term Tools 改为浮在 selected term 上方并留出 8-12px 间距，不覆盖文字。
+- Close Reading / 一键排版必须专门识别中文讲义层级结构。
+- Vocabulary 本地词典内容用 MarkdownContent 渲染。
+- Review 答案区中文释义 / 英文释义 / AI 解释统一用 MarkdownContent 渲染。
+- Review 点击显示答案后自动滚动到答案区。
+- Review 增加基础复盘工具。

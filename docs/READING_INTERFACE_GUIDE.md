@@ -51,14 +51,18 @@ src/pages/
 ### 模块分组（保序）
 
 - `splitMarkdownSectionsInDocumentOrder` 仍按文档顺序产出 `##` 小节列表。
-- `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：原句 / 核心理解 / 结构分析 / 应试与阅读 / 写作迁移 / 仿写与练习 / 其他；**仅最外层**使用可折叠模块头，模块内为带标题的小节卡片。
+- `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：**原句 / 核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写 / 其他**（与常见中文讲义【1. 句子主干】…【9. 轮到你仿写】对应）；**仅最外层**使用可折叠模块头，模块内为带标题的小节卡片。
 - 小节内容仍走 `beautifySubheadingsInContent` + `SectionContent`：结构类标题优先解析为语法卡片；同义替换识别为表格；写作迁移类在检测到多行 `-` / `*` 列表时可栅格卡片化；练习类标题走虚线「练习区」样式。
 
 ### 句子工具条 vs 划词工具条
 
 - 句子级：`InlineSentenceToolbar`，锚定在**当前激活句**附近（视口不足时翻转到句上方）。
-- 词组级：`InlineTermToolbar`，锚定在**选词字符 range 的 union 矩形**上方优先，并与句子条垂直错开以减少遮挡。
-- 二者经 `createPortal` 挂到 `document.body`，`z-index` 划词条高于句子条；标签文案「句子」「划词」用于语义区分。
+- 词组级：`InlineTermToolbar`，以选区 **首行顶边** 为「上方」锚点、**末行底边** 为「下方」锚点；与选区保持约 **10px** 间隙，**不得压住选区高亮**；与句子条若垂直重叠则尝试另一侧或挪位；`z-index` 划词条高于句子条。
+- 二者经 `createPortal` 挂到 `document.body`；外层 `pointer-events-none`、工具条 `pointer-events-auto`，减少对正文点击的阻挡。
+
+### v0.3.9-r2 标题映射补充
+
+- `analysisFormatter` 增补 **容易误读**、**题型风险** 等同义标题，归入「雅思阅读」模块展示。
 
 ---
 

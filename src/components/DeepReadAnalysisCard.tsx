@@ -81,10 +81,10 @@ interface DeepReadAnalysisCardProps {
 
 const moduleIcons: Partial<Record<AnalysisModuleGroupId, LucideIcon>> = {
   original: Languages,
-  core: Lightbulb,
-  structure: GitBranch,
-  exam: Target,
-  transfer: Clipboard,
+  core_understanding: Lightbulb,
+  detail_breakdown: GitBranch,
+  ielts_reading: Target,
+  writing_migration: Clipboard,
   practice: Sparkles,
   other: Layers3,
 };
@@ -657,11 +657,11 @@ export function DeepReadAnalysisCard({
                     />
                   </button>
                   {!isCollapsed && (
-                    <div className="space-y-2.5 px-1.5 pb-2 pt-0.5">
+                    <div className="space-y-3 px-1.5 pb-2 pt-0.5">
                       {mod.subsections.map((section) => (
                         <div
                           key={section.key}
-                          className="rounded-xl border border-slate-200/40 bg-white/65 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/20"
+                          className="rounded-xl border border-slate-200/40 bg-white/65 px-3 py-3 dark:border-white/10 dark:bg-slate-950/20"
                         >
                           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
                             {section.title}

@@ -61,6 +61,8 @@ const TITLE_SYNONYM_ENTRIES: Array<{ pattern: RegExp; canonical: string }> = [
   { pattern: /^(简化英文|简化句)$/i, canonical: '简化英文' },
   { pattern: /^(阅读方法提示|阅读方法|方法提示)$/i, canonical: '阅读方法提示' },
   { pattern: /^(考试同义替换与定位|考试定位)$/i, canonical: '考试同义替换与定位' },
+  { pattern: /^(容易误读|易误读|misread)$/i, canonical: '容易误读' },
+  { pattern: /^(题型风险|题型陷阱|题型易错)$/i, canonical: '题型风险' },
 ];
 
 export function mapTitleToCanonical(rawInner: string): string {

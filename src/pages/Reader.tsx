@@ -1883,7 +1883,7 @@ export function Reader() {
     isExplainingTerm,
   ]);
 
-  const computeTermUnionRect = useCallback((container: HTMLElement, range: TextRange) => {
+  const computeTermSelectionLayout = useCallback((container: HTMLElement, range: TextRange) => {
     const spans = container.querySelectorAll<HTMLElement>('[data-start][data-end]');
     let minTop = Number.POSITIVE_INFINITY;
     let minLeft = Number.POSITIVE_INFINITY;
@@ -1911,7 +1911,12 @@ export function Reader() {
       return null;
     }
 
-    return { top: minTop, left: minLeft, width: maxRight - minLeft, height: maxBottom - minTop };
+    return {
+      left: minLeft,
+      width: maxRight - minLeft,
+      firstLineTop: minTop,
+      lastLineBottom: maxBottom,
+    };
   }, []);
 
   const [sentenceToolbarPos, setSentenceToolbarPos] = useState<{ top: number; left: number } | null>(null);
@@ -1932,45 +1937,83 @@ export function Reader() {
 
     const pad = 8;
     const toolMaxW = 380;
-    const estBarH = 72;
+    const estSentenceBarH = 72;
+    const estTermBarH = 96;
+    const termGap = 10;
     const clampLeft = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - toolMaxW - pad));
 
     const sr = anchor.getBoundingClientRect();
     let sTop = sr.bottom + 6;
-    if (sTop + estBarH > window.innerHeight - pad) {
-      sTop = Math.max(pad, sr.top - estBarH - 6);
+    if (sTop + estSentenceBarH > window.innerHeight - pad) {
+      sTop = Math.max(pad, sr.top - estSentenceBarH - 6);
     }
     const sLeft = clampLeft(sr.left);
     setSentenceToolbarPos({ top: sTop, left: sLeft });
 
-    const sentenceBottom = sTop + estBarH;
+    const sentenceBandTop = sTop;
+    const sentenceBandBottom = sTop + estSentenceBarH;
+
+    const bandsOverlap = (tTop: number, tBottom: number) => tBottom > sentenceBandTop + 2 && tTop < sentenceBandBottom - 2;
 
     if (selectedTermSentenceId === activeSentence.id && selectedTermRange && selectedTermText.trim()) {
-      const union = computeTermUnionRect(anchor, selectedTermRange);
-        if (union) {
-          const unionBottom = union.top + union.height;
-          const estH = 64;
-          let top = union.top - estH - 10;
-          if (top < pad) {
-            top = unionBottom + 8;
+      const layout = computeTermSelectionLayout(anchor, selectedTermRange);
+      if (layout) {
+        const { firstLineTop, lastLineBottom, left, width } = layout;
+
+        const placeAbove = firstLineTop - termGap - estTermBarH;
+        const placeBelow = lastLineBottom + termGap;
+
+        const aboveClearsSelection = placeAbove + estTermBarH <= firstLineTop - termGap;
+        const belowClearsSelection = placeBelow >= lastLineBottom + termGap;
+        const aboveInViewport = placeAbove >= pad;
+        const belowInViewport = placeBelow + estTermBarH <= window.innerHeight - pad;
+
+        let top = placeAbove;
+        let usedAbove = aboveClearsSelection && aboveInViewport;
+
+        if (!usedAbove || !aboveClearsSelection) {
+          if (belowClearsSelection && belowInViewport) {
+            top = placeBelow;
+            usedAbove = false;
+          } else if (aboveInViewport && aboveClearsSelection) {
+            top = placeAbove;
+            usedAbove = true;
+          } else if (belowInViewport) {
+            top = placeBelow;
+            usedAbove = false;
+          } else {
+            top = Math.max(pad, Math.min(placeAbove, window.innerHeight - pad - estTermBarH));
+            usedAbove = top + estTermBarH <= firstLineTop - termGap;
           }
-          if (top + estH > sentenceBottom + 4 && top < sTop + 4) {
-            top = unionBottom + 8;
+        }
+
+        if (bandsOverlap(top, top + estTermBarH)) {
+          if (usedAbove) {
+            const belowCandidate = lastLineBottom + termGap;
+            if (belowCandidate + estTermBarH <= window.innerHeight - pad && belowCandidate >= lastLineBottom + termGap) {
+              top = belowCandidate;
+            } else {
+              const aboveSentence = sentenceBandTop - termGap - estTermBarH;
+              if (aboveSentence >= pad) {
+                top = aboveSentence;
+              }
+            }
+          } else {
+            const aboveCandidate = firstLineTop - termGap - estTermBarH;
+            if (aboveCandidate >= pad && aboveCandidate + estTermBarH <= firstLineTop - termGap) {
+              top = aboveCandidate;
+            }
           }
-        if (top + estH > window.innerHeight - pad) {
-          top = Math.max(pad, union.top - estH - 8);
         }
-        if (top < pad) {
-          top = pad;
-        }
-        const tLeft = clampLeft(union.left + union.width / 2 - toolMaxW / 2);
+
+        const tLeft = clampLeft(left + width / 2 - toolMaxW / 2);
         setTermToolbarPos({ top, left: tLeft });
         return;
       }
     }
 
     setTermToolbarPos(null);
-  }, [activeSentence, computeTermUnionRect, selectedTermRange, selectedTermSentenceId, selectedTermText]);
+  }, [activeSentence, computeTermSelectionLayout, selectedTermRange, selectedTermSentenceId, selectedTermText]);
 
   useLayoutEffect(() => {
     updateFloatingToolbarPositions();
@@ -2654,7 +2697,7 @@ export function Reader() {
       {sentenceToolbarPos && activeSentence
         ? createPortal(
             <div
-              className="reader-floating-toolbar-host reader-floating-toolbar-host--sentence"
+              className="reader-floating-toolbar-host reader-floating-toolbar-host--sentence pointer-events-none"
               style={{
                 position: 'fixed',
                 top: sentenceToolbarPos.top,
@@ -2662,8 +2705,10 @@ export function Reader() {
                 zIndex: 55,
               }}
             >
-              <p className="reader-floating-toolbar-kicker">句子</p>
-              <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
+              <div className="pointer-events-auto">
+                <p className="reader-floating-toolbar-kicker">句子</p>
+                <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
+              </div>
             </div>,
             document.body,
           )
@@ -2671,7 +2716,7 @@ export function Reader() {
       {termToolbarPos && activeSentence && selectedTermText.trim()
         ? createPortal(
             <div
-              className="reader-floating-toolbar-host reader-floating-toolbar-host--term"
+              className="reader-floating-toolbar-host reader-floating-toolbar-host--term pointer-events-none"
               style={{
                 position: 'fixed',
                 top: termToolbarPos.top,
@@ -2679,12 +2724,14 @@ export function Reader() {
                 zIndex: 60,
               }}
             >
-              <p className="reader-floating-toolbar-kicker">划词</p>
-              <InlineTermToolbar
-                term={selectedTermText}
-                actions={termToolbarActions}
-                onClose={() => clearSelectedTerm('cancel-button')}
-              />
+              <div className="pointer-events-auto">
+                <p className="reader-floating-toolbar-kicker">划词</p>
+                <InlineTermToolbar
+                  term={selectedTermText}
+                  actions={termToolbarActions}
+                  onClose={() => clearSelectedTerm('cancel-button')}
+                />
+              </div>
             </div>,
             document.body,
           )

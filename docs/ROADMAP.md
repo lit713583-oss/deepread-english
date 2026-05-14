@@ -1,6 +1,13 @@
 # Roadmap
 
-## v0.3.9（当前）：Reader 信息层级 + 工具条锚定 + Vocabulary / Review 视觉 — 已完成
+## v0.3.9-r2（当前）：人工验收修复 — 已完成
+
+- Reader：划词条与选区间距、首行/末行锚点、与句子条防叠、`pointer-events` 优化；工具条视觉减轻阴影
+- Formatter 展示：`analysisHierarchy` 讲义式一级模块（核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写）；标题同义词含容易误读、题型风险
+- Vocabulary：展开态本地字段 Markdown
+- Review：答案区 Markdown + 显示后滚动；本轮复盘（state only，刷新清空）
+
+## v0.3.9：Reader 信息层级 + 工具条锚定 + Vocabulary / Review 视觉 — 已完成
 
 - Close Reading：`analysisHierarchy` 语义分组 + `DeepReadAnalysisCard` 一级模块 / 二级小节结构；保序与 formatter 行为不变
 - Reader：句子 / 划词双浮动工具条锚定与视口夹紧；划词 range 逻辑不变
