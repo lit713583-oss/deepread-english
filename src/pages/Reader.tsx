@@ -2686,12 +2686,12 @@ export function Reader() {
             >
               <div className="pointer-events-auto reader-action-dock-inner">
                 <div className="reader-action-dock__zone reader-action-dock__zone--sentence">
-                  <p className="reader-floating-toolbar-kicker">句子</p>
+                  <p className="reader-dock-zone-label">句子</p>
                   <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
                 </div>
                 {selectedTermSentenceId === activeSentence.id && selectedTermText.trim() && selectedTermRange ? (
                   <div className="reader-action-dock__zone reader-action-dock__zone--term">
-                    <p className="reader-floating-toolbar-kicker">划词</p>
+                    <p className="reader-dock-zone-label">划词</p>
                     <div className="reader-dock-term-chip" title={selectedTermText}>
                       {selectedTermText.length > 72 ? `${selectedTermText.slice(0, 72)}…` : selectedTermText}
                     </div>

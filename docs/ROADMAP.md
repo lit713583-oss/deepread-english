@@ -1,11 +1,18 @@
 # Roadmap
 
-## v0.3.9-r4（当前）：人工验收修复 — 已完成
+## v0.3.9-r5（当前）：人工验收修复 — 已完成
+
+- Reader：合并停靠栏 **仅视觉 polish**（轻玻璃、细边框阴影、统一 gap/按钮高度、Sentence / Term 两行轻分区、中性 pill）；**不改**句锚定位与交互逻辑
+- Close Reading：**独占行 `【…】` 大纲优先** `parseBracketOutlineSections`，辅以 `normalizeRawAnalysisForParsing`；`mapTitleToCanonical` 前剥离 `【】` 与 `1.` 类编号，使【1. 句子主干】等正确映射；`groupAnalysisViewSections` 分组前同步剥离；保存仍为原始文本，展示即分层
+- Vocabulary：列表 **卡片主体**（键盘可聚焦）与「查看详情」导航；展开 / 删除 / 状态 `stopPropagation`；`Layout` 在 `/vocabulary/:id` 高亮 Vocabulary
+- Dashboard：根容器 **`dashboard-page`**（max-width 与 `page-content` 对齐）；Hero panel 与 Stats / section header / 卡片栅格同一内容宽
+
+## v0.3.9-r4：人工验收修复 — 已完成
 
 - Reader：句子 + 划词 **合并停靠栏**，锚定在激活句下方（不足则上方），与句身保持间距；划词区展示选中文本 chip；Esc 先清选词再取消句；不与选区 rect 重叠的兜底翻转
-- Close Reading：展示层 **`parseRawAnalysisToViewSections`** 直接解析原始 `analysis`（`detectBlocks` + `createSections`），【原句】/ `#` / `1.` / `**` 等标题即分层，**不依赖**先点「规范化为 Markdown」；编辑按钮「一键排版」更名为「规范化为 Markdown」
-- Vocabulary：新增路由 **`/vocabulary/:id`** 词条详情页（音标、本地 / AI Markdown、来源、操作）；列表标题区可点进详情，「查看详情」+ 保留展开
-- Dashboard：Hero **玻璃卡片** + `dashboard-stack-inner` 与 Stats / Featured / Recent 统一节奏与栅格
+- Close Reading：展示层 **`parseRawAnalysisToViewSections`** 直接解析原始 `analysis`（`detectBlocks` + `createSections`）；编辑按钮「一键排版」更名为「规范化为 Markdown」
+- Vocabulary：新增路由 **`/vocabulary/:id`** 词条详情页；列表与详情初版
+- Dashboard：Hero **玻璃卡片** + stack 与 Stats / Featured / Recent 统一节奏
 
 ## v0.3.9-r3：人工验收修复 — 已完成
 
@@ -31,7 +38,7 @@
 
 **已知限制**
 
-- 超长讲义可在编辑模式下用「**规范化为 Markdown**」整理格式；右侧默认已按 `parseRawAnalysisToViewSections` 对原始文本分层展示。
+- 超长讲义可在编辑模式下用「**规范化为 Markdown**」整理格式；右侧默认已按 `parseBracketOutlineSections`（多段【】大纲）或 `parseRawAnalysisToViewSections` 对原始文本分层展示。
 
 **下一步（建议）**
 

@@ -44,6 +44,20 @@
 
 ---
 
+## v0.3.9-r5 测试笔记（Dock 视觉 + 直接解析 + Vocabulary 路由 + Dashboard）
+
+- **原因**：v0.3.9-r4 人工验收仍未通过（停靠栏视觉偏厚重、原始【】讲义保存后右侧仍单分层、词条详情路由未生效、Dashboard Hero 仍像孤立标题）。
+- **范围**：仅前端；不打 tag；保留 r4 合并停靠栏交互、字符 range 划词、mouseup 保留选区、Sentence Bank 与 Purpose / Depth / Version、Review / Vocabulary 数据兼容。
+
+### 待你验收
+
+- Reader 合并停靠栏：轻 frosted glass、分区清晰、按钮 pill 中性色；**不**挡字、不压 active sentence、不恢复贴词条或底部大浮窗。
+- Close Reading：编辑区**直接粘贴**含【原句】…【9. 轮到你仿写】的原始文本，**保存且不点**「规范化为 Markdown」，右侧须多模块、顺序与内容完整。
+- Vocabulary：卡片主体与「查看详情」进入 `/vocabulary/:id`；「展开」与删除/状态不误跳转；详情空态与返回列表。
+- Dashboard：`dashboard-page` 统一 max-width，Hero 与 Stats / Featured / Recent 左缘与 View All 对齐一致。
+
+---
+
 ## v0.3.9-r4 测试笔记（验收失败项继续修复）
 
 - **原因**：v0.3.9-r3 仍未通过（划词条仍易挡字、Close Reading 仍依赖「先排版」心智、缺词条详情页、Dashboard 标题区突兀）。

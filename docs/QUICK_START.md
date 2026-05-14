@@ -376,3 +376,11 @@ src/App.tsx                      # 已更新：添加新路由
 - **Dashboard Hero**：`dashboard-hero` 玻璃卡片 + `dashboard-stack-inner` 垂直节奏。
 - **Markdown**：`strong` 增加浅色底与字重强调。
 - **版本**：`APP_VERSION` = `0.3.9-r4`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步）。
+
+## v0.3.9-r5 验收修复（简要）
+
+- **Reader 停靠栏**：仅 CSS 与轻分区标签；更薄玻璃、轻边框阴影、统一圆角与按钮高度；Sentence / Term 两行轻 section；chip 更克制；**不改动**句锚定位与 portal 逻辑。
+- **Close Reading 直接解析**：独占行 `【标题】` 优先切分为多 section；`【1. 句子主干】` 等经装饰剥离与编号前缀后与 canonical 映射；仍保留 `parseRawAnalysisToViewSections` 与 `##` 回退路径。
+- **Vocabulary**：卡片可点击区域进入 `/vocabulary/:id`；「查看详情」Link；展开与次要操作 `stopPropagation`；侧栏 Vocabulary 在详情页保持激活。
+- **Dashboard**：统一 `dashboard-page` 容器宽度；Hero 与 Stats、Featured、Recent 同左缘与 View All 对齐。
+- **版本**：`APP_VERSION` = `0.3.9-r5`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r5`）。

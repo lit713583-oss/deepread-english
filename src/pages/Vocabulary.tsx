@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Volume2 } from 'lucide-react';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
@@ -108,6 +108,7 @@ function listToMarkdownBullets(items: string[]): string {
 }
 
 export function Vocabulary() {
+  const navigate = useNavigate();
   const [vocabulary, setVocabulary] = useState<WordEntry[]>(() => storage.getVocabulary());
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -285,9 +286,17 @@ export function Vocabulary() {
 
               return (
                 <div key={word.id} className="vocab-learn-card text-left">
-                  <Link
-                    to={`/vocabulary/${word.id}`}
-                    className="block w-full text-left transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.04]"
+                  <div
+                    role="link"
+                    tabIndex={0}
+                    className="block w-full cursor-pointer text-left transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.04]"
+                    onClick={() => navigate(`/vocabulary/${word.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate(`/vocabulary/${word.id}`);
+                      }
+                    }}
                   >
                     <div className="vocab-learn-card-head">
                       <div className="min-w-0 flex-1">
@@ -320,15 +329,24 @@ export function Vocabulary() {
                     <div className="px-4 pb-1">
                       <p className="vocab-learn-card-excerpt">{excerpt}</p>
                     </div>
-                  </Link>
+                  </div>
                   <div className="flex items-center justify-between gap-3 border-t border-slate-200/50 px-4 py-2.5 dark:border-white/10">
                     <Link
                       to={`/vocabulary/${word.id}`}
                       className="text-xs font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
+                      onClick={(event) => event.stopPropagation()}
                     >
                       查看详情
                     </Link>
-                    <button type="button" onClick={() => toggleExpandedWord(word.id)} className="shrink-0">
+                    <button
+                      type="button"
+                      className="shrink-0"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        toggleExpandedWord(word.id);
+                      }}
+                    >
                       <span className="rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-200">
                         {isExpanded ? '收起' : '展开'}
                       </span>

@@ -50,14 +50,15 @@ src/pages/
 
 ### 模块分组（保序）
 
-- **展示解析（v0.3.9-r4+）**：`parseRawAnalysisToViewSections`（`analysisFormatter.ts`）对原始 `analysis` 走 `normalizeInput` → `detectBlocks` → `createSections`，识别【原句】、`#` / `##`、`1. xxx`、`**标题**`、`xxx：` 等讲义标题，**无需先**「规范化为 Markdown」。
-- **兼容**：若极端情况下解析为空，仍回退 `splitMarkdownSectionsInDocumentOrder`（仅 `##` 切分）。
+- **展示解析（v0.3.9-r5+）**：`DeepReadAnalysisCard` 的 `toViewSections` 若检测到 **至少两段** 独占行 `【…】` 大纲，优先 `parseBracketOutlineSections`；否则 `normalizeRawAnalysisForParsing` + `parseRawAnalysisToViewSections`（`detectBlocks` + `createSections`）；仍不足则 `splitMarkdownSectionsInDocumentOrder`（`##`）。**无需先**点「规范化为 Markdown」即可多模块展示。
+- **兼容**：纯 `##` 讲义仍走文档序切分；极端空内容回退与 r4 一致。
 - `groupAnalysisViewSections`（`src/lib/analysisHierarchy.ts`）在**不改变各小节相对顺序**的前提下，将小节归入一级模块：**原句 / 核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写 / 其他**；一级 accordion，模块内为 `subsection` 卡片。
 - 小节内容仍走 `beautifySubheadingsInContent` + `SectionContent`：结构类、同义替换表、写作列表、练习区等差异化渲染。
 
-### Reader 句子 + 划词停靠栏（v0.3.9-r4+）
+### Reader 句子 + 划词停靠栏（v0.3.9-r4+，r5 视觉）
 
 - 单一 `reader-action-dock`：`InlineSentenceToolbar` 与（有选词时）`InlineTermToolbar` 同列停靠在**激活句**下/上方，与句身保持约 **12px** 间距；划词区顶部 **`reader-dock-term-chip`** 展示当前选文；**Esc** 优先清除选词（若右栏为划词面板则 `activateSentence` 恢复句面板）。
+- **v0.3.9-r5**：dock 外层 `reader-action-dock-inner` 轻 frosted、`reader-dock-zone-label` 轻量分区；按钮为中性 pill，避免厚重色块。
 - `createPortal` + `pointer-events-none` / 内层 `pointer-events-auto` 不变。
 
 ### 历史：句子工具条 vs 划词工具条（v0.3.9–r3）
@@ -68,9 +69,14 @@ src/pages/
 
 - `analysisFormatter` 增补 **容易误读**、**题型风险** 等同义标题，归入「雅思阅读」模块展示。
 
+### v0.3.9-r5 直接解析（【】大纲）与停靠栏视觉
+
+- **精读**：`parseBracketOutlineSections` 按独占行 `【标题】` 切段（≥2 段才启用）；`normalizeRawAnalysisForParsing` 处理「标题与正文同一行」；`analysisHierarchy` 分组前标题与 formatter 同样剥离 `【】` 与 `1.` 前缀，避免整段落入「其他」。
+- **Reader**：dock 仅视觉 polish，类名见 `index.css`（`reader-action-dock-inner`、`reader-dock-zone-label` 等）。
+
 ### v0.3.9-r4 直接解析与停靠栏
 
-- **精读**：`DeepReadAnalysisCard` 的 `toViewSections` 默认调用 `parseRawAnalysisToViewSections`；编辑区按钮「**规范化为 Markdown**」= 原 `formatAnalysisMarkdown`，可选。
+- **精读**：`DeepReadAnalysisCard` 的 `toViewSections` 引入直接解析路径；编辑区按钮「**规范化为 Markdown**」= 原 `formatAnalysisMarkdown`，可选。
 - **Reader**：合并停靠栏样式类 `reader-action-dock`、`reader-dock-term-chip`（`index.css`）。
 
 ---

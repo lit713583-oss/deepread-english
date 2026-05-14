@@ -7,7 +7,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [theme, setTheme] = useState(() => storage.getReaderSettings().theme);
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`);
   const navItems = [
     { to: '/', label: 'Dashboard', icon: Home },
     { to: '/reader', label: 'Reader', icon: BookOpen },

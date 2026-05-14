@@ -7,7 +7,7 @@ export function Dashboard() {
 
   return (
     <PageShell className="dashboard-home">
-      <div className="dashboard-stack-inner">
+      <div className="dashboard-page">
         <section className="dashboard-hero">
           <div className="dashboard-hero-grid">
             <div className="min-w-0">

@@ -519,4 +519,24 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r5 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/lib/analysisFormatter.ts` | `normalizeRawAnalysisForParsing`、`parseBracketOutlineSections`（独占行【】切分）；`stripHeadingDecorations` / `mapTitleToCanonical` 顺序与编号前缀剥离，识别【1. 句子主干】等 |
+| `src/lib/analysisHierarchy.ts` | 分组前对标题 `stripHeadingDecorations` + `stripNumberedPrefix`，与 formatter 映射一致 |
+| `src/components/DeepReadAnalysisCard.tsx` | `toViewSections`：≥2 段【】大纲优先，否则 `parseRawAnalysisToViewSections`，再回退 `splitMarkdownSectionsInDocumentOrder` |
+| `src/index.css` | Dock 轻 frosted、分区标签、中性 pill 按钮；修复 `@apply` 非法 opacity 类；Dashboard `dashboard-page` / hero 与栅格对齐 |
+| `src/pages/Dashboard.tsx` | 根容器 `dashboard-page`（与 CSS 一致） |
+| `src/pages/Vocabulary.tsx` + `src/components/Layout.tsx` | 卡片主体导航、`stopPropagation`、Vocabulary nav 在子路径激活 |
+| `src/lib/version.ts`、`package.json` | `0.3.9-r5` |
+
+### 验证
+
+- `npm.cmd run lint`、`npm.cmd run build` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

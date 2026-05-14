@@ -65,21 +65,23 @@ const TITLE_SYNONYM_ENTRIES: Array<{ pattern: RegExp; canonical: string }> = [
   { pattern: /^(题型风险|题型陷阱|题型易错)$/i, canonical: '题型风险' },
 ];
 
-export function mapTitleToCanonical(rawInner: string): string {
-  const t = stripHeadingDecorations(rawInner).trim();
-  if (!t) {
-    return rawInner.trim();
-  }
-  const hit = TITLE_SYNONYM_ENTRIES.find((e) => e.pattern.test(t));
-  return hit ? hit.canonical : t;
-}
-
-function stripHeadingDecorations(s: string): string {
+export function stripHeadingDecorations(s: string): string {
   return s
     .replace(/^#+\s*/, '')
     .replace(/^\*\*(.+)\*\*$/, '$1')
     .replace(/^【(.+)】$/, '$1')
     .trim();
+}
+
+export function mapTitleToCanonical(rawInner: string): string {
+  let t = stripHeadingDecorations(rawInner).trim();
+  if (!t) {
+    return rawInner.trim();
+  }
+  t = t.replace(/^\d+[.)、．]\s+/, '').trim();
+  t = t.replace(/^[（(]?[一二三四五六七八九十百千]+[）)、.．]\s*/, '').trim();
+  const hit = TITLE_SYNONYM_ENTRIES.find((e) => e.pattern.test(t));
+  return hit ? hit.canonical : t;
 }
 
 /** --- 3. detectHeading --- */
@@ -481,6 +483,62 @@ export type AnalysisViewSection = {
   content: string;
 };
 
+/** 粘贴讲义体预处理：【标题】与正文挤在同一行时拆行，便于解析 */
+export function normalizeRawAnalysisForParsing(text: string): string {
+  let s = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  s = s.replace(/(【[^】\n]{1,160}】)\s*([^\n\r])/gu, '$1\n$2');
+  return s;
+}
+
+/**
+ * 按独占行的【…】标题切分讲义（不依赖 Markdown ##）。
+ * 至少 2 个小节才返回；否则返回 null 以便走 detectBlocks 路径。
+ */
+export function parseBracketOutlineSections(raw: string): AnalysisViewSection[] | null {
+  const normalized = normalizeInput(normalizeRawAnalysisForParsing(raw));
+  const lines = normalized.split('\n');
+
+  type Piece = { title: string; bodyLines: string[] };
+  const pieces: Piece[] = [];
+  let currentTitle: string | null = null;
+  let buf: string[] = [];
+
+  const pushBuf = () => {
+    if (currentTitle === null) {
+      if (buf.some((l) => l.trim())) {
+        pieces.push({ title: '精读笔记', bodyLines: [...buf] });
+      }
+      buf = [];
+      return;
+    }
+    pieces.push({ title: currentTitle, bodyLines: [...buf] });
+    buf = [];
+  };
+
+  for (const line of lines) {
+    const t = line.trim();
+    const bm = t.match(/^【([^】]{1,200})】$/);
+    if (bm) {
+      pushBuf();
+      currentTitle = bm[1].trim();
+    } else {
+      buf.push(line);
+    }
+  }
+  pushBuf();
+
+  if (pieces.length < 2) {
+    return null;
+  }
+
+  return pieces.map((p, i) => ({
+    key: `bracket-${i}-${p.title.slice(0, 24)}`,
+    index: i + 1,
+    title: p.title,
+    content: p.bodyLines.join('\n').trim(),
+  }));
+}
+
 /**
  * 从原始精读文本直接解析小节（【原句】、# / ##、1. xxx、**标题** 等），不依赖先「规范化为 Markdown」。
  * 与 `formatAnalysisMarkdown` 共用 `detectBlocks` + `createSections` 管线，保文档顺序。
@@ -490,7 +548,7 @@ export function parseRawAnalysisToViewSections(markdown?: string): AnalysisViewS
     return [];
   }
 
-  const normalized = normalizeInput(markdown);
+  const normalized = normalizeInput(normalizeRawAnalysisForParsing(markdown));
   const blocks = detectBlocks(normalized);
   const sections = createSections(blocks);
   if (sections.length === 0) {

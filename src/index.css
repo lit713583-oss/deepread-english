@@ -242,19 +242,45 @@
   }
 
   .reader-action-dock-inner {
-    @apply rounded-2xl border border-slate-200/75 bg-white/90 p-3 shadow-lg shadow-slate-900/[0.08] backdrop-blur-md dark:border-white/10 dark:bg-slate-900/90 dark:shadow-black/25;
+    @apply rounded-xl border border-white/55 bg-white/50 p-2 shadow-sm shadow-slate-900/[0.04] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/50 dark:shadow-black/20;
+  }
+
+  .reader-dock-zone-label {
+    @apply mb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500/90 dark:text-slate-400;
   }
 
   .reader-action-dock__zone--sentence {
-    @apply pb-3;
+    @apply pb-2;
   }
 
   .reader-action-dock__zone--term {
-    @apply border-t border-slate-200/70 pt-3 dark:border-white/10;
+    @apply border-t border-slate-200/45 pt-2 dark:border-white/10;
   }
 
-  .reader-dock-term-chip {
-    @apply mb-2 max-h-[4.5rem] overflow-y-auto rounded-lg border border-sky-200/60 bg-sky-50/80 px-2.5 py-2 text-xs font-semibold leading-relaxed text-sky-950 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-100;
+  .reader-action-dock .reader-dock-term-chip {
+    @apply mb-2 max-h-[3.25rem] overflow-y-auto rounded-md border border-slate-200/50 bg-slate-100/40 px-2 py-1.5 text-[11px] font-medium leading-snug text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300;
+  }
+
+  .reader-action-dock .reader-inline-toolbar,
+  .reader-action-dock .reader-term-toolbar {
+    @apply mx-0 my-0 inline-flex max-w-full flex-wrap items-center gap-1 border-0 bg-transparent p-0 shadow-none dark:bg-transparent;
+  }
+
+  .reader-action-dock .reader-inline-toolbar-button,
+  .reader-action-dock .reader-term-toolbar .reader-inline-toolbar-button {
+    @apply h-7 min-h-[28px] rounded-full border border-slate-200/85 bg-white/75 px-2.5 text-[11px] font-medium text-slate-700 shadow-none transition-colors hover:border-slate-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-200 dark:hover:border-white/15 dark:hover:bg-white/[0.12];
+  }
+
+  .reader-action-dock .reader-inline-toolbar-button-blue,
+  .reader-action-dock .reader-inline-toolbar-button-purple,
+  .reader-action-dock .reader-inline-toolbar-button-amber,
+  .reader-action-dock .reader-inline-toolbar-button-green,
+  .reader-action-dock .reader-inline-toolbar-button-rose {
+    @apply border-slate-200/85 bg-white/75 text-slate-700 hover:border-slate-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-200 dark:hover:bg-white/[0.12];
+  }
+
+  .reader-action-dock .reader-inline-toolbar-close {
+    @apply h-7 min-h-[28px] rounded-full border border-slate-200/80 bg-slate-50/90 px-2.5 text-[11px] text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.1];
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {
@@ -317,20 +343,28 @@
     @apply rounded-xl border border-violet-200/60 bg-violet-50/25 px-1 py-1 dark:border-violet-900/45 dark:bg-violet-950/20;
   }
 
-  .dashboard-home .page-content {
-    @apply space-y-10;
+  .dashboard-home.page-shell {
+    @apply py-6 md:py-8;
   }
 
-  .dashboard-stack-inner {
-    @apply flex w-full flex-col gap-10;
+  .dashboard-home .page-content {
+    @apply space-y-0;
+  }
+
+  .dashboard-page {
+    @apply mx-auto flex w-full max-w-[1080px] flex-col gap-8 md:gap-10;
   }
 
   .dashboard-hero {
-    @apply rounded-[22px] border border-white/70 bg-white/75 p-6 shadow-[0_18px_48px_rgba(15,23,42,0.06)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none md:p-8;
+    @apply rounded-2xl border border-slate-200/55 bg-white/60 p-5 shadow-sm shadow-slate-900/[0.04] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/45 dark:shadow-none md:p-6;
   }
 
   .dashboard-hero-grid {
-    @apply flex flex-col gap-5 md:flex-row md:items-center md:justify-between md:gap-8;
+    @apply flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-6;
+  }
+
+  .dashboard-hero__actions .btn-primary {
+    @apply rounded-full px-5 py-2 text-sm font-medium shadow-sm;
   }
 
   .dashboard-hero__actions {

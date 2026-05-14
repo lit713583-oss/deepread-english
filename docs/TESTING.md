@@ -95,14 +95,30 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-## v0.3.9-r4（手动测试 — 结果不填）
+### v0.3.9-r4 人工验收补充
 
-- [ ] Reader：激活句后，句子与划词操作合并为 **停靠栏**，出现在句下方或上方；位置稳定、不随鼠标移动；划词区可见 **选中文本 chip**。
-- [ ] Reader：跨行划词时停靠栏不遮挡选区任一行；不与激活句正文重叠。
-- [ ] Reader：点击查词 / AI 解释 / 生词 / 重点 / 笔记后选词高亮仍保留；**Esc** 先清除选词（若右侧为划词面板则回到句面板）；句工具条「取消」仍取消整句激活。
-- [ ] Close Reading：粘贴含【原句】【1. 句子主干】…【9. 轮到你仿写】的**原始**文本并保存，**不点**「规范化为 Markdown」，右侧仍能一级模块 + 小节分层；点「规范化为 Markdown」后格式更规整且不丢序。
-- [ ] Close Reading：`strong` / 小标题在正文中与正文区分明显。
-- [ ] Vocabulary：从列表进入 **`/vocabulary/:id`** 详情页；音标与 Markdown 正常；状态切换与删除后列表一致。
-- [ ] Dashboard：Hero 卡片与下方 Stats / Featured / Recent 左缘与 gutter 统一；导入按钮与标题区对齐自然。
+- [x] Reader 合并停靠栏交互稳定
+  - 结果：通过
+  - 问题：交互稳定，但视觉不和谐，需要继续 polish。
 
-（本轮说明见 `docs/QUICK_START.md`、`docs/COMPLETE_DELIVERY.md`。）
+- [ ] Close Reading 直接解析原始中文精读文本
+  - 结果：未通过
+  - 问题：进入编辑精读，直接粘贴原始中文精读文本并保存后，右侧只生成一个分层，没有正确识别【原句】【1. 句子主干】等层级。
+
+- [ ] Vocabulary 词条详情页可打开
+  - 结果：未通过
+  - 问题：点击 Vocabulary 词条后没有进入 /vocabulary/:id 详情页。
+
+- [ ] Dashboard Hero 与网格对齐自然
+  - 结果：未通过
+  - 问题：Hero 标题区依然突兀，首页布局仍没有统一视觉容器。
+
+---
+
+### v0.3.9-r5（手动测试 — 结果不填）
+
+- [ ] Reader 停靠栏视觉：轻玻璃、细阴影、两行分区（Sentence / Term）、chip 可读；dark mode 对比度；整体不厚重、不与右侧 Close Reading 抢视觉。
+- [ ] Reader 停靠栏行为：仍锚定激活句下/上、不挡正文、不压 active sentence；Esc / 选词保留等行为与 r4 一致。
+- [ ] Close Reading：编辑区粘贴验收用例全文（含【原句】…【9. 轮到你仿写】），**保存且不点**「规范化为 Markdown」，右侧须 **多个一级模块/小节**，顺序与原文一致、无明显丢段；加粗小标题、列表、结构卡、同义替换、仿写区层级可辨。
+- [ ] Vocabulary：点击卡片主体进入 `/vocabulary/:id`；点击「查看详情」进入详情；点击「展开」仅展开；删除 / 状态不误跳转；详情含音标与 Markdown；无 id 的旧数据仍能打开详情（兼容策略）；找不到 id 时空态与返回。
+- [ ] Dashboard：Hero 与 Stats / Featured / Recently 同宽、左缘与「View All」右缘对齐；窄屏下 Hero 按钮换行自然。

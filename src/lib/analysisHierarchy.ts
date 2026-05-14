@@ -1,4 +1,4 @@
-import { mapTitleToCanonical } from './analysisFormatter';
+import { mapTitleToCanonical, stripHeadingDecorations } from './analysisFormatter';
 
 export type AnalysisViewSection = {
   key: string;
@@ -90,7 +90,7 @@ export function groupAnalysisViewSections(sections: AnalysisViewSection[]): Anal
   const buckets = new Map<AnalysisModuleGroupId, { subsections: AnalysisViewSection[]; first: number }>();
 
   sections.forEach((sec, docIndex) => {
-    const stripped = stripNumberedPrefix(sec.title);
+    const stripped = stripNumberedPrefix(stripHeadingDecorations(sec.title));
     const canonical = mapTitleToCanonical(stripped);
     const gid = classifyCanonicalToGroup(canonical);
     const existing = buckets.get(gid);
