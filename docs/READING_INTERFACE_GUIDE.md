@@ -64,6 +64,12 @@ src/pages/
 
 - `analysisFormatter` 增补 **容易误读**、**题型风险** 等同义标题，归入「雅思阅读」模块展示。
 
+### v0.3.9-r3 展示与工具条补充
+
+- **划词条**：`computeTermSelectionLayout` 汇总各行 `ClientRect`；`updateFloatingToolbarPositions` 以候选队列（首行上 → 末行下 → 右 → 左 → 句下）调用 `tryPosition`，凡与任一选区行 rect 或句子条带相交则丢弃该候选。
+- **小节卡片**：`close-read-subsection-title` / `close-read-subsection-body` 包裹 `SectionContent`；`MarkdownContent` 加强 `strong`、`h3`/`h4`、`blockquote`、列表间距。
+- **类型化小节**：`SectionContent` 对摘要 / 雅思（`定位词：` 等标签行分块）/ 写作（示范标题拆卡）/ 仿写占位 / 结构卡「解释」行等分支渲染；失败路径仍回退到 `MarkdownContent`。
+
 ---
 
 ## 🚀 快速开始

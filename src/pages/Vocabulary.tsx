@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Volume2 } from 'lucide-react';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
 import { lookupLocalTermDetailed } from '../lib/localDictionary';
@@ -35,10 +36,17 @@ function getWordLocalData(word: WordEntry) {
   const lookup = lookupLocalTermDetailed(word.word);
   const entry = lookup.entry;
 
+  const phonetic =
+    word.phonetic?.trim() ||
+    word.ipa?.trim() ||
+    word.pronunciation?.trim() ||
+    entry?.phonetic?.trim() ||
+    '';
+
   return {
     lookup,
     lemma: word.lemma ?? entry?.lemma,
-    phonetic: word.phonetic ?? word.pronunciation ?? entry?.phonetic,
+    phonetic: phonetic || undefined,
     partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
     meaningCn: word.meaningCn ?? entry?.meaningCn ?? word.definition,
     meaningEn: word.meaningEn ?? entry?.meaningEn,
@@ -304,6 +312,16 @@ export function Vocabulary() {
                         <h3 className="break-words text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
                           {word.word}
                         </h3>
+                        <p className="vocab-phonetic-line mt-1 flex flex-wrap items-center gap-2">
+                          {localData.phonetic ? (
+                            <span>{localData.phonetic}</span>
+                          ) : (
+                            <span className="vocab-phonetic-line--muted">暂无音标</span>
+                          )}
+                          {word.audioUrl ? (
+                            <Volume2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label="音频（预留）" />
+                          ) : null}
+                        </p>
                         <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
                           来源 · {sourceTitle}
                         </p>
@@ -329,6 +347,22 @@ export function Vocabulary() {
 
                   {isExpanded && (
                     <div className="space-y-5 border-t border-slate-200/60 bg-white/40 px-4 py-5 dark:border-white/10 dark:bg-white/[0.03]">
+                      <div className="rounded-xl border border-slate-200/60 bg-white/70 px-3 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                          音标
+                        </p>
+                        <p className="vocab-phonetic-line mt-1 flex flex-wrap items-center gap-2 text-base text-slate-800 dark:text-slate-100">
+                          {localData.phonetic ? (
+                            <span>{localData.phonetic}</span>
+                          ) : (
+                            <span className="vocab-phonetic-line--muted">暂无音标</span>
+                          )}
+                          {word.audioUrl ? (
+                            <Volume2 className="h-4 w-4 shrink-0 text-slate-400" aria-label="音频（预留）" />
+                          ) : null}
+                        </p>
+                      </div>
+
                       <div className="tool-section-muted space-y-4">
                         <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">本地词典信息</p>
                         {localData.lookup.entry || localData.meaningCn || localData.meaningEn ? (
@@ -347,12 +381,6 @@ export function Vocabulary() {
                               <span className="font-medium">命中方式：</span>
                               {localData.lookup.entry ? (localData.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
                             </p>
-                            {localData.phonetic ? (
-                              <p>
-                                <span className="font-medium">音标：</span>
-                                {localData.phonetic}
-                              </p>
-                            ) : null}
                             {localData.partOfSpeech ? (
                               <p>
                                 <span className="font-medium">词性：</span>

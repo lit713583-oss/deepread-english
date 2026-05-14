@@ -45,6 +45,10 @@
     @apply flex flex-col gap-4 md:flex-row md:items-start md:justify-between;
   }
 
+  .page-header--action-center {
+    @apply md:items-center;
+  }
+
   .page-section {
     @apply space-y-4;
   }
@@ -249,12 +253,88 @@
     @apply rounded-xl border-2 border-dashed border-amber-300/70 bg-amber-50/40 px-3 py-3 dark:border-amber-700/50 dark:bg-amber-950/25;
   }
 
+  .learn-practice-block .close-read-practice-prompt {
+    @apply mt-4 rounded-lg border border-dashed border-amber-400/60 bg-white/60 px-3 py-2 text-xs text-slate-500 dark:border-amber-800/50 dark:bg-white/[0.04] dark:text-slate-400;
+  }
+
+  .close-read-subsection-card {
+    @apply rounded-xl border border-slate-200/50 bg-white/75 shadow-sm dark:border-white/10 dark:bg-slate-950/25;
+  }
+
+  .close-read-subsection-title {
+    @apply border-b border-slate-200/50 px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-600 dark:border-white/10 dark:text-slate-300;
+  }
+
+  .close-read-subsection-body {
+    @apply px-3 py-3 text-sm leading-7 text-slate-800 dark:text-slate-100;
+  }
+
+  .close-read-summary-card {
+    @apply rounded-xl border border-sky-200/60 bg-gradient-to-b from-sky-50/80 to-white/70 px-4 py-4 text-[15px] leading-8 text-slate-800 shadow-sm dark:border-sky-900/40 dark:from-sky-950/30 dark:to-slate-950/40 dark:text-slate-100;
+  }
+
+  .ielts-reading-stack {
+    @apply space-y-3;
+  }
+
+  .ielts-reading-block {
+    @apply rounded-xl border border-emerald-200/55 bg-emerald-50/25 px-3 py-3 dark:border-emerald-900/35 dark:bg-emerald-950/15;
+  }
+
+  .ielts-reading-block-label {
+    @apply mb-2 text-xs font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-200;
+  }
+
+  .writing-demo-stack {
+    @apply space-y-3;
+  }
+
+  .writing-demo-card {
+    @apply rounded-xl border border-violet-200/70 bg-white/85 px-3 py-3 shadow-sm dark:border-violet-900/45 dark:bg-violet-950/20;
+  }
+
+  .writing-migration-shell {
+    @apply rounded-xl border border-violet-200/60 bg-violet-50/25 px-1 py-1 dark:border-violet-900/45 dark:bg-violet-950/20;
+  }
+
+  .dashboard-home .page-content {
+    @apply space-y-10;
+  }
+
+  .dashboard-home .stats-grid {
+    @apply gap-5;
+  }
+
+  .dashboard-home .section-header {
+    @apply items-center;
+  }
+
+  .dashboard-card-grid {
+    @apply grid grid-cols-1 gap-5 md:grid-cols-2;
+  }
+
+  .vocab-phonetic-line {
+    @apply mt-1 font-serif text-sm tracking-wide text-slate-600 dark:text-slate-300;
+  }
+
+  .vocab-phonetic-line--muted {
+    @apply text-xs italic text-slate-400 dark:text-slate-500;
+  }
+
+  .close-read-practice-placeholder {
+    @apply mt-4 flex min-h-[76px] items-center justify-center rounded-lg border border-dashed border-amber-400/55 bg-white/50 px-3 text-center text-xs text-slate-500 dark:border-amber-800/45 dark:bg-white/[0.04] dark:text-slate-400;
+  }
+
+  .dashboard-section-action {
+    @apply text-sm font-semibold text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-slate-100;
+  }
+
   .learn-transfer-list {
     @apply grid grid-cols-1 gap-2 sm:grid-cols-2;
   }
 
   .learn-transfer-item {
-    @apply rounded-lg border border-violet-200/60 bg-white/80 px-3 py-2 text-sm leading-6 text-slate-800 dark:border-violet-900/40 dark:bg-white/[0.05] dark:text-slate-100;
+    @apply flex items-start gap-2 rounded-lg border border-violet-200/60 bg-white/80 px-3 py-2 text-sm leading-6 text-slate-800 dark:border-violet-900/40 dark:bg-white/[0.05] dark:text-slate-100;
   }
 
   .review-stats-strip {

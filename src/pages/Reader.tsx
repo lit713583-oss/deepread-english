@@ -1883,13 +1883,11 @@ export function Reader() {
     isExplainingTerm,
   ]);
 
+  type ClientLineRect = { top: number; left: number; right: number; bottom: number };
+
   const computeTermSelectionLayout = useCallback((container: HTMLElement, range: TextRange) => {
     const spans = container.querySelectorAll<HTMLElement>('[data-start][data-end]');
-    let minTop = Number.POSITIVE_INFINITY;
-    let minLeft = Number.POSITIVE_INFINITY;
-    let maxRight = 0;
-    let maxBottom = 0;
-    let found = false;
+    const lineRects: ClientLineRect[] = [];
 
     spans.forEach((node) => {
       const start = Number.parseInt(node.dataset.start ?? '', 10);
@@ -1897,25 +1895,39 @@ export function Reader() {
       if (Number.isNaN(start) || Number.isNaN(end)) {
         return;
       }
-      if (start < range.end && end > range.start) {
-        const r = node.getBoundingClientRect();
-        found = true;
-        minTop = Math.min(minTop, r.top);
-        minLeft = Math.min(minLeft, r.left);
-        maxRight = Math.max(maxRight, r.right);
-        maxBottom = Math.max(maxBottom, r.bottom);
+      if (start >= range.end || end <= range.start) {
+        return;
+      }
+      const domRects = node.getClientRects();
+      for (let i = 0; i < domRects.length; i += 1) {
+        const r = domRects[i]!;
+        if (r.width < 0.5 && r.height < 0.5) {
+          continue;
+        }
+        lineRects.push({ top: r.top, left: r.left, right: r.right, bottom: r.bottom });
       }
     });
 
-    if (!found) {
+    if (lineRects.length === 0) {
       return null;
     }
 
+    lineRects.sort((a, b) => (a.top === b.top ? a.left - b.left : a.top - b.top));
+
+    const unionLeft = Math.min(...lineRects.map((r) => r.left));
+    const unionRight = Math.max(...lineRects.map((r) => r.right));
+    const unionTop = Math.min(...lineRects.map((r) => r.top));
+    const unionBottom = Math.max(...lineRects.map((r) => r.bottom));
+
     return {
-      left: minLeft,
-      width: maxRight - minLeft,
-      firstLineTop: minTop,
-      lastLineBottom: maxBottom,
+      lineRects,
+      unionLeft,
+      unionRight,
+      unionTop,
+      unionBottom,
+      unionWidth: unionRight - unionLeft,
+      firstLineTop: lineRects[0]!.top,
+      lastLineBottom: lineRects[lineRects.length - 1]!.bottom,
     };
   }, []);
 
@@ -1938,9 +1950,18 @@ export function Reader() {
     const pad = 8;
     const toolMaxW = 380;
     const estSentenceBarH = 72;
-    const estTermBarH = 96;
-    const termGap = 10;
+    const estTermBarH = 100;
+    const gapSel = 12;
+    const gapInline = 10;
     const clampLeft = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - toolMaxW - pad));
+
+    const rectsOverlap = (a: { t: number; b: number; l: number; r: number }, b: ClientLineRect) =>
+      !(a.r <= b.left || a.l >= b.right || a.b <= b.top || a.t >= b.bottom);
+
+    const toolbarHitsSelection = (tTop: number, tLeft: number, tH: number, tW: number, rects: ClientLineRect[]) => {
+      const tb = { t: tTop, b: tTop + tH, l: tLeft, r: tLeft + tW };
+      return rects.some((r) => rectsOverlap(tb, r));
+    };
 
     const sr = anchor.getBoundingClientRect();
     let sTop = sr.bottom + 6;
@@ -1958,56 +1979,75 @@ export function Reader() {
     if (selectedTermSentenceId === activeSentence.id && selectedTermRange && selectedTermText.trim()) {
       const layout = computeTermSelectionLayout(anchor, selectedTermRange);
       if (layout) {
-        const { firstLineTop, lastLineBottom, left, width } = layout;
+        const { lineRects, unionLeft, unionRight, unionTop, unionWidth, firstLineTop, lastLineBottom } = layout;
 
-        const placeAbove = firstLineTop - termGap - estTermBarH;
-        const placeBelow = lastLineBottom + termGap;
-
-        const aboveClearsSelection = placeAbove + estTermBarH <= firstLineTop - termGap;
-        const belowClearsSelection = placeBelow >= lastLineBottom + termGap;
-        const aboveInViewport = placeAbove >= pad;
-        const belowInViewport = placeBelow + estTermBarH <= window.innerHeight - pad;
-
-        let top = placeAbove;
-        let usedAbove = aboveClearsSelection && aboveInViewport;
-
-        if (!usedAbove || !aboveClearsSelection) {
-          if (belowClearsSelection && belowInViewport) {
-            top = placeBelow;
-            usedAbove = false;
-          } else if (aboveInViewport && aboveClearsSelection) {
-            top = placeAbove;
-            usedAbove = true;
-          } else if (belowInViewport) {
-            top = placeBelow;
-            usedAbove = false;
-          } else {
-            top = Math.max(pad, Math.min(placeAbove, window.innerHeight - pad - estTermBarH));
-            usedAbove = top + estTermBarH <= firstLineTop - termGap;
+        const tryPosition = (tTop: number, tLeft: number): boolean => {
+          if (tTop < pad || tTop + estTermBarH > window.innerHeight - pad) {
+            return false;
           }
+          if (toolbarHitsSelection(tTop, tLeft, estTermBarH, toolMaxW, lineRects)) {
+            return false;
+          }
+          if (bandsOverlap(tTop, tTop + estTermBarH)) {
+            return false;
+          }
+          return true;
+        };
+
+        const centerLeft = clampLeft(unionLeft + unionWidth / 2 - toolMaxW / 2);
+        const vCenterTop = Math.max(pad, Math.min(unionTop, window.innerHeight - estTermBarH - pad));
+
+        const candidates: Array<{ top: number; left: number }> = [
+          { top: firstLineTop - gapSel - estTermBarH, left: centerLeft },
+          { top: lastLineBottom + gapSel, left: centerLeft },
+        ];
+
+        if (unionRight + gapInline + toolMaxW <= window.innerWidth - pad) {
+          candidates.push({ top: vCenterTop, left: unionRight + gapInline });
+        }
+        if (unionLeft - gapInline - toolMaxW >= pad) {
+          candidates.push({ top: vCenterTop, left: unionLeft - gapInline - toolMaxW });
+        }
+        candidates.push({ top: sr.bottom + gapSel, left: clampLeft(sr.left) });
+
+        let top = candidates[0]!.top;
+        let left = candidates[0]!.left;
+        let found = false;
+        for (const c of candidates) {
+          if (tryPosition(c.top, c.left)) {
+            top = c.top;
+            left = c.left;
+            found = true;
+            break;
+          }
+        }
+
+        if (!found) {
+          top = sr.bottom + gapSel;
+          left = clampLeft(sr.left);
+          if (toolbarHitsSelection(top, left, estTermBarH, toolMaxW, lineRects)) {
+            top = Math.max(pad, Math.min(lastLineBottom + gapSel, window.innerHeight - pad - estTermBarH));
+          }
+          if (bandsOverlap(top, top + estTermBarH)) {
+            top = Math.min(sentenceBandBottom + gapInline, window.innerHeight - pad - estTermBarH);
+          }
+          top = Math.max(pad, Math.min(top, window.innerHeight - pad - estTermBarH));
+          left = clampLeft(left);
         }
 
         if (bandsOverlap(top, top + estTermBarH)) {
-          if (usedAbove) {
-            const belowCandidate = lastLineBottom + termGap;
-            if (belowCandidate + estTermBarH <= window.innerHeight - pad && belowCandidate >= lastLineBottom + termGap) {
-              top = belowCandidate;
-            } else {
-              const aboveSentence = sentenceBandTop - termGap - estTermBarH;
-              if (aboveSentence >= pad) {
-                top = aboveSentence;
-              }
-            }
+          const bumpDown = sentenceBandBottom + gapInline;
+          if (!toolbarHitsSelection(bumpDown, left, estTermBarH, toolMaxW, lineRects)) {
+            top = bumpDown;
           } else {
-            const aboveCandidate = firstLineTop - termGap - estTermBarH;
-            if (aboveCandidate >= pad && aboveCandidate + estTermBarH <= firstLineTop - termGap) {
-              top = aboveCandidate;
+            const bumpUp = sentenceBandTop - estTermBarH - gapInline;
+            if (bumpUp >= pad && !toolbarHitsSelection(bumpUp, left, estTermBarH, toolMaxW, lineRects)) {
+              top = bumpUp;
             }
           }
         }
 
-        const tLeft = clampLeft(left + width / 2 - toolMaxW / 2);
-        setTermToolbarPos({ top, left: tLeft });
+        setTermToolbarPos({ top, left: clampLeft(left) });
         return;
       }
     }

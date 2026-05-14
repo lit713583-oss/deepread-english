@@ -1,8 +1,17 @@
 import type { ReactNode } from 'react';
 
-export function PageShell({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
+export function PageShell({
+  children,
+  narrow = false,
+  className,
+}: {
+  children: ReactNode;
+  narrow?: boolean;
+  className?: string;
+}) {
+  const shellClass = [narrow ? 'page-shell page-shell--narrow' : 'page-shell', className].filter(Boolean).join(' ');
   return (
-    <div className={narrow ? 'page-shell page-shell--narrow' : 'page-shell'}>
+    <div className={shellClass}>
       <div className="page-content">
         {children}
       </div>
@@ -15,14 +24,17 @@ export function PageHeader({
   title,
   description,
   action,
+  alignAction = 'start',
 }: {
   eyebrow: string;
   title: string;
   description: string;
   action?: ReactNode;
+  /** `center`：大屏下标题块与右侧操作区垂直居中对齐（如 Dashboard） */
+  alignAction?: 'start' | 'center';
 }) {
   return (
-    <header className="page-header">
+    <header className={alignAction === 'center' ? 'page-header page-header--action-center' : 'page-header'}>
       <div>
         <p className="page-kicker">{eyebrow}</p>
         <h1 className="page-title mt-2">{title}</h1>
@@ -38,14 +50,16 @@ export function PageSection({
   description,
   action,
   children,
+  className,
 }: {
   title?: string;
   description?: string;
   action?: ReactNode;
   children: ReactNode;
+  className?: string;
 }) {
   return (
-    <section className="page-section">
+    <section className={['page-section', className].filter(Boolean).join(' ')}>
       {(title || description || action) && (
         <div className="section-header">
           <div>

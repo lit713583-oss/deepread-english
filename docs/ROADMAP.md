@@ -1,6 +1,13 @@
 # Roadmap
 
-## v0.3.9-r2（当前）：人工验收修复 — 已完成
+## v0.3.9-r3（当前）：人工验收修复 — 已完成
+
+- Reader：Term Tools 基于选区 `getClientRects()` 行盒检测，候选位（首行上 / 末行下 / 左右 / 句下）依次尝试，**不与任一行选区 rect 相交**、不与句子条带重叠；宿主 `pointer-events-none`、条内 `pointer-events-auto`
+- Close Reading：`DeepReadAnalysisCard` 小节 `section-card` 层级；摘要卡 / 雅思分块 / 写作示范分卡 / 仿写占位区；结构卡支持「解释」行；`MarkdownContent` 强化 `strong` / `h3`–`h4` / 列表与引用层级
+- Vocabulary：折叠 / 展开显示音标（词条字段 → 本地词典）；可选 `ipa`、`audioUrl` 字段预留
+- Dashboard：`dashboard-home` 统一节奏与网格；`PageHeader` 可选操作区垂直居中；Featured / Recent 与 Stats 同 gutter
+
+## v0.3.9-r2：人工验收修复 — 已完成
 
 - Reader：划词条与选区间距、首行/末行锚点、与句子条防叠、`pointer-events` 优化；工具条视觉减轻阴影
 - Formatter 展示：`analysisHierarchy` 讲义式一级模块（核心理解 / 细节拆解 / 雅思阅读 / 写作迁移 / 轮到你仿写）；标题同义词含容易误读、题型风险

@@ -44,6 +44,17 @@
 
 ---
 
+## v0.3.9-r3 测试笔记（验收失败项继续修复）
+
+- **原因**：v0.3.9-r2 人工验收仍未通过（多行划词条遮挡、Close Reading 模块内仍偏平、Vocabulary 缺音标、Dashboard 对齐）。
+- **范围**：仅前端展示与布局；不新增后端；不打 tag；保留 r2 的 Review 复盘与 Vocabulary / Review Markdown 行为。
+
+### 待你验收
+
+- 多行划词工具条是否完全不压字；Close Reading 二级视觉与加粗层级；生词音标行；首页网格与 header 对齐。
+
+---
+
 ## v0.3.9-r2 测试笔记（验收失败项修复）
 
 - **原因**：v0.3.9 人工验收未通过（划词条遮挡选区、讲义一级模块与期望不一致、Vocabulary/Review 答案区缺 Markdown、Review 缺轻量复盘）。

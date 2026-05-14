@@ -13,18 +13,28 @@ export function MarkdownContent({ content }: { content: string }) {
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-4 mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <h3 className="mt-5 mb-2 border-b border-slate-200/90 pb-1 text-sm font-bold tracking-tight text-slate-900 dark:border-white/10 dark:text-slate-50">
               {children}
             </h3>
           ),
-          p: ({ children }) => <p className="my-2.5">{children}</p>,
-          ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5 pl-5">{children}</ol>,
-          ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5 pl-5">{children}</ul>,
-          li: ({ children }) => <li className="pl-1">{children}</li>,
+          h4: ({ children }) => (
+            <h4 className="mt-4 mb-1.5 text-[13px] font-bold uppercase tracking-wide text-slate-800 dark:text-slate-100">
+              {children}
+            </h4>
+          ),
+          p: ({ children }) => <p className="my-2.5 leading-relaxed">{children}</p>,
+          ol: ({ children }) => <ol className="my-4 list-decimal space-y-2 pl-5 marker:text-slate-500 dark:marker:text-slate-400">{children}</ol>,
+          ul: ({ children }) => <ul className="my-4 list-disc space-y-2 pl-5 marker:text-slate-500 dark:marker:text-slate-400">{children}</ul>,
+          li: ({ children }) => <li className="pl-1 leading-relaxed">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="my-3 rounded-lg border-l-2 border-slate-300 bg-slate-50 px-4 py-3 text-slate-600 dark:border-slate-600 dark:bg-white/[0.04] dark:text-slate-300">
+            <blockquote className="my-4 rounded-lg border-l-[3px] border-slate-400/80 bg-slate-100/50 px-4 py-3 text-[0.96em] leading-relaxed text-slate-700 dark:border-slate-500 dark:bg-white/[0.05] dark:text-slate-200">
               {children}
             </blockquote>
+          ),
+          strong: ({ children }) => (
+            <strong className="rounded px-1 py-0.5 font-extrabold text-slate-950 underline decoration-amber-400/80 decoration-2 underline-offset-[3px] dark:text-amber-50 dark:decoration-amber-400/50">
+              {children}
+            </strong>
           ),
           code: ({ children }) => (
             <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[0.92em] text-slate-800 dark:bg-white/[0.08] dark:text-slate-100">

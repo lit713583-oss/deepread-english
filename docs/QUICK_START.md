@@ -359,3 +359,11 @@ src/App.tsx                      # 已更新：添加新路由
 - **Vocabulary**：展开态本地释义、例句、搭配等可走 `MarkdownContent`；折叠态仍为纯文本摘要。
 - **Review**：答案区中英、翻译、AI、本地搭配等均支持 Markdown；显示答案后 `scrollIntoView`；新增仅 state 的**本轮复盘**（已看 / 认识 / 不认识 / 跳过、错词列表、只复习不认识、重置本轮、正确率提示）。
 - **版本**：`APP_VERSION` = `0.3.9-r2`（`src/lib/version.ts`）。
+
+## v0.3.9-r3 验收修复（简要）
+
+- **Term Tools（多行）**：对选区 DOM 片段收集 `getClientRects()`，用首行顶 / 末行底锚定上下候选位；工具条矩形与**每一行**选区 rect 做相交检测；不足时尝试选区右侧、左侧，再到激活句下方；仍避免与句子工具条垂直带重叠；portal 外层 `pointer-events-none`、条内 `pointer-events-auto`。
+- **Close Reading**：一级模块不变；模块内小节为 `close-read-subsection-card`；按小节标题分流为摘要卡、雅思标签分块、写作示范分卡、结构卡（可含「解释：」附注）、细节区行首 `**加粗**` 提升为 `h4` 级展示；仿写区虚线框 + 底部占位提示（无输入存储）。
+- **Vocabulary 音标**：优先 `phonetic` → `ipa` → `pronunciation` → 本地词典 `phonetic`；折叠 / 展开均展示；无则「暂无音标」；可选 `audioUrl` 预留扬声器位（无 TTS）。
+- **Dashboard**：`PageShell` 增加 `dashboard-home`；`PageHeader` 支持 `alignAction="center"`；统计与文章卡片统一 `gap-5` 栅格；区块标题与 View All 对齐。
+- **版本**：`APP_VERSION` = `0.3.9-r3`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r3`）。

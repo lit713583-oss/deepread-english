@@ -202,6 +202,7 @@ function buildStructuredAnalysis(data?: SentenceAnalysis) {
 type StructurePart = {
   label: string;
   content: string;
+  note?: string;
   kind:
     | 'subject'
     | 'verb'
@@ -217,19 +218,33 @@ type StructurePart = {
 function parseStructureParts(content: string): StructurePart[] {
   const labelPattern =
     /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+  const explainPattern = /^解释[:：]\s*(.+)$/i;
 
-  return content
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .map((line) => line.match(labelPattern))
-    .filter((match): match is RegExpMatchArray => Boolean(match))
-    .map((match) => {
-      const label = match[1];
-      const lowerLabel = label.toLowerCase();
-      const kind =
-        label === '主谓宾'
-          ? 'other'
-          : label === '主语' || lowerLabel === 'subject'
+  const lines = content.split(/\r?\n/);
+  const parts: StructurePart[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i]!.trim();
+    const match = trimmed.match(labelPattern);
+    if (!match) {
+      continue;
+    }
+
+    const body = match[2]!.trim();
+    let note: string | undefined;
+    const nextLine = lines[i + 1]?.trim() ?? '';
+    const explain = nextLine.match(explainPattern);
+    if (explain && !nextLine.match(labelPattern)) {
+      note = explain[1]!.trim();
+      i += 1;
+    }
+
+    const label = match[1]!;
+    const lowerLabel = label.toLowerCase();
+    const kind =
+      label === '主谓宾'
+        ? 'other'
+        : label === '主语' || lowerLabel === 'subject'
           ? 'subject'
           : label === '谓语' || lowerLabel === 'verb'
             ? 'verb'
@@ -247,8 +262,10 @@ function parseStructureParts(content: string): StructurePart[] {
                         ? 'clause'
                         : 'other';
 
-      return { label, content: match[2], kind };
-    });
+    parts.push({ label, content: body, note, kind });
+  }
+
+  return parts;
 }
 
 function isStructureSection(title: string) {
@@ -262,11 +279,106 @@ function isSynonymSection(title: string) {
 }
 
 function isWritingStyleSection(title: string) {
-  return /写作可迁移表达|句式模板|雅思写作仿写示范/.test(title);
+  return /写作可迁移表达|句式模板|雅思写作仿写示范|写作迁移|可迁移表达|表达卡|模板句|应用场景|示范\s*\d/i.test(title);
 }
 
 function isPracticeSection(title: string) {
   return /轮到你仿写|仿写练习|输出任务|练习[:：]|仿写[:：]/.test(title);
+}
+
+function isSummarySection(title: string) {
+  return /核心意思|句子大意|大意|核心理解|sentence\s*gist|summary/i.test(title);
+}
+
+function isIeltsReadingSection(title: string) {
+  return /雅思阅读|阅读应试|题型风险|定位词|同义替换.*考点|IELTS\s*reading/i.test(title);
+}
+
+function isDetailBreakdownSection(title: string) {
+  return /细节拆解|语法分析|词汇精讲|难点拆解|语法点/i.test(title);
+}
+
+function promoteBoldHeadingsInMarkdown(content: string): string {
+  return content
+    .split(/\r?\n/)
+    .map((line) => {
+      if (/^\s*[-*+]\s+/.test(line)) {
+        return line;
+      }
+      const trimmed = line.trim();
+      const m = trimmed.match(/^(\*\*)([^*\n]{1,140})(\*\*)(\s*)(.*)$/);
+      if (!m) {
+        return line;
+      }
+      const title = m[2];
+      const rest = (m[5] ?? '').trim();
+      if (!rest) {
+        return `#### ${title}`;
+      }
+      return `#### ${title}\n\n${rest}`;
+    })
+    .join('\n');
+}
+
+type LabeledContentBlock = { label: string; body: string };
+
+function parseIeltsLabeledBlocks(content: string): { preamble: string; blocks: LabeledContentBlock[] } | null {
+  const labelLine = /^(定位词|关键词|同义替换|容易误读|理解误区|题型风险|题型技巧|干扰项)[:：]\s*(.*)$/i;
+  const lines = content.split(/\r?\n/);
+  const preambleLines: string[] = [];
+  const blocks: { label: string; body: string[] }[] = [];
+  let current: { label: string; body: string[] } | null = null;
+
+  for (const raw of lines) {
+    const t = raw.trim();
+    const m = t.match(labelLine);
+    if (m) {
+      if (current) {
+        blocks.push({ label: current.label, body: [...current.body] });
+      }
+      current = { label: m[1]!, body: m[2]?.trim() ? [m[2]!.trim()] : [] };
+    } else if (current) {
+      current.body.push(raw);
+    } else {
+      preambleLines.push(raw);
+    }
+  }
+  if (current) {
+    blocks.push({ label: current.label, body: [...current.body] });
+  }
+  if (blocks.length < 2) {
+    return null;
+  }
+  return {
+    preamble: preambleLines.join('\n').trim(),
+    blocks: blocks.map((b) => ({ label: b.label, body: b.body.join('\n').trim() })),
+  };
+}
+
+function splitWritingDemonstrationChunks(content: string): string[] | null {
+  const lines = content.split(/\r?\n/);
+  const chunks: string[] = [];
+  let buf: string[] = [];
+  const heading =
+    /^(#{1,4}\s*)?(\*\*\s*)?(示范\s*\d+|表达卡|模板卡|示例卡|应用场景\s*\d)(\s*\*\*)?\s*[:：]?\s*$/i;
+
+  const flush = () => {
+    const joined = buf.join('\n').trim();
+    if (joined) {
+      chunks.push(joined);
+    }
+    buf = [];
+  };
+
+  for (const line of lines) {
+    if (heading.test(line.trim())) {
+      flush();
+    }
+    buf.push(line);
+  }
+  flush();
+
+  return chunks.length >= 2 ? chunks : null;
 }
 
 type SynonymRow = { original?: string; replacement?: string; meaningCn?: string };
@@ -659,14 +771,9 @@ export function DeepReadAnalysisCard({
                   {!isCollapsed && (
                     <div className="space-y-3 px-1.5 pb-2 pt-0.5">
                       {mod.subsections.map((section) => (
-                        <div
-                          key={section.key}
-                          className="rounded-xl border border-slate-200/40 bg-white/65 px-3 py-3 dark:border-white/10 dark:bg-slate-950/20"
-                        >
-                          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
-                            {section.title}
-                          </p>
-                          <div className="mt-2 overflow-x-auto text-sm leading-7">
+                        <div key={section.key} className="close-read-subsection-card">
+                          <p className="close-read-subsection-title">{section.title}</p>
+                          <div className="close-read-subsection-body overflow-x-auto">
                             <SectionContent section={section} />
                           </div>
                         </div>
@@ -761,6 +868,9 @@ function SectionContent({ section }: { section: AnalysisSection }) {
     return (
       <div className="learn-practice-block">
         <MarkdownContent content={beautified} />
+        <p className="close-read-practice-placeholder" role="note">
+          在此构思你的仿写句子（无需保存）…
+        </p>
       </div>
     );
   }
@@ -797,21 +907,64 @@ function SectionContent({ section }: { section: AnalysisSection }) {
     }
   }
 
+  if (isSummarySection(section.title)) {
+    return (
+      <div className="close-read-summary-card">
+        <MarkdownContent content={beautified} />
+      </div>
+    );
+  }
+
+  if (isIeltsReadingSection(section.title)) {
+    const ieltsBlocks = parseIeltsLabeledBlocks(beautified);
+    if (ieltsBlocks) {
+      return (
+        <div className="ielts-reading-stack">
+          {ieltsBlocks.preamble ? <MarkdownContent content={ieltsBlocks.preamble} /> : null}
+          {ieltsBlocks.blocks.map((block) => (
+            <div key={block.label} className="ielts-reading-block">
+              <p className="ielts-reading-block-label">{block.label}</p>
+              <div className="text-sm leading-relaxed">
+                <MarkdownContent content={block.body} />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+  }
+
   if (isWritingStyleSection(section.title)) {
+    const demos = splitWritingDemonstrationChunks(beautified);
+    if (demos?.length) {
+      return (
+        <div className="writing-demo-stack">
+          {demos.map((chunk, idx) => (
+            <div key={`demo-${idx}-${chunk.slice(0, 12)}`} className="writing-demo-card">
+              <MarkdownContent content={chunk} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     const bullets = parseBulletLearningItems(beautified);
     if (bullets?.length) {
       return (
         <div className="learn-transfer-list">
           {bullets.map((item, idx) => (
             <div key={`${idx}-${item.slice(0, 24)}`} className="learn-transfer-item">
-              {item}
+              <span className="mr-2 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded bg-violet-100 text-[10px] font-bold text-violet-800 dark:bg-violet-900/50 dark:text-violet-100">
+                {idx + 1}
+              </span>
+              <span>{item}</span>
             </div>
           ))}
         </div>
       );
     }
     return (
-      <div className="rounded-xl border border-violet-200/60 bg-violet-50/25 px-1 py-1 dark:border-violet-900/45 dark:bg-violet-950/20">
+      <div className="writing-migration-shell">
         <MarkdownContent content={beautified} />
       </div>
     );
@@ -819,33 +972,43 @@ function SectionContent({ section }: { section: AnalysisSection }) {
 
   const structureParts = isStructureSection(section.title) ? parseStructureParts(beautified) : [];
 
-  if (structureParts.length === 0) {
-    return <MarkdownContent content={beautified} />;
+  if (structureParts.length > 0) {
+    const structureLinePattern =
+      /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+    const explainLinePattern = /^解释[:：]\s*.+$/i;
+    const remainingContent = beautified
+      .split(/\r?\n/)
+      .filter((line) => {
+        const t = line.trim();
+        return !structureLinePattern.test(t) && !explainLinePattern.test(t);
+      })
+      .join('\n')
+      .trim();
+
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 min-[560px]:grid-cols-2">
+          {structureParts.map((part, index) => (
+            <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-3 ${structurePartClasses[part.kind]}`}>
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] opacity-80">{part.label}</div>
+              <div className="mt-2 text-sm font-semibold leading-7">{part.content}</div>
+              {part.note ? (
+                <p className="mt-2 border-t border-slate-200/50 pt-2 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-300">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">解释 · </span>
+                  {part.note}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+        {remainingContent ? <MarkdownContent content={remainingContent} /> : null}
+      </div>
+    );
   }
 
-  const structureLinePattern =
-    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
-  const remainingContent = beautified
-    .split(/\r?\n/)
-    .filter((line) => !structureLinePattern.test(line.trim()))
-    .join('\n')
-    .trim();
+  if (isDetailBreakdownSection(section.title)) {
+    return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
+  }
 
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-2">
-        {structureParts.map((part, index) => (
-          <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-2.5 ${structurePartClasses[part.kind]}`}>
-            <div className="text-xs font-semibold uppercase tracking-[0.12em] opacity-70">
-              {part.label}
-            </div>
-            <div className="mt-1 text-sm font-medium leading-6">
-              {part.content}
-            </div>
-          </div>
-        ))}
-      </div>
-      {remainingContent ? <MarkdownContent content={remainingContent} /> : null}
-    </div>
-  );
+  return <MarkdownContent content={beautified} />;
 }

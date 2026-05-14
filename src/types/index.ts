@@ -16,6 +16,8 @@ export type WordEntry = {
   id: string;
   word: string;
   pronunciation?: string;
+  /** 可选 IPA，与 phonetic 二选一或并存；旧数据可无 */
+  ipa?: string;
   lemma?: string;
   phonetic?: string;
   partOfSpeech?: string;
@@ -33,6 +35,8 @@ export type WordEntry = {
   sourceText?: string;
   contextualMeaning?: string;
   aiExplanation?: string;
+  /** 预留：未来朗读/发音链接；无则不展示图标 */
+  audioUrl?: string;
   status?: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
 };
 
