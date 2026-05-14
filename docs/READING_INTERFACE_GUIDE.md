@@ -48,14 +48,20 @@ src/pages/
 
 ## v0.3.9 精读展示层级与 Reader 工具条
 
+### v0.3.9-r9 Popover 关闭、音标解析、默认收起、Markdown 强调
+
+- **Popover 关闭**：在 `termPopover` 打开期间，`document` 监听 **`pointerup`（冒泡）**：若 `event.target` 不在 `[data-term-popover="true"]` 内则 `closeTermPopover()`。这样句 dock / 划词 dock 的 `mousedown preventDefault` 不再抢先于「关闭」逻辑，按钮的 **click** 仍能触发。popover 根节点仍 `stopPropagation` mousedown/click 以免误触底层。
+- **音标**：`explainTermInSentence` 的 user prompt 强制 `## 音标` 等六段结构；`parsePhoneticFromAiContent` 优先截取 `## 音标` 段，再匹配 `/.../`、`[...]` 或「无稳定 IPA」类说明；popover 标题行 `termPopoverPhoneticDisplay` 在字段为空时从 `explanation` **lazy** 解析。
+- **Close Reading 默认收起**：一级模块 `collapsedKeys` 初始含全部 `moduleKeys`；`sectionStateKey` / `moduleKeys` 变化时用 `requestAnimationFrame` 重置折叠，避免 lint 对 effect 同步 setState 的告警；Reader 内卡片 **`key={activeSentence?.id}`** 保证换句重置 UI 状态。
+- **Articles 收起**：`deepread.readerLeftSidebarCollapsed` + `PanelLeftClose` / `PanelLeftOpen`（与拖拽 `layout.leftWidth` 并存）。
+- **Markdown 强调**：`parseIeltsLabeledBlocks` 识别 `**表达**：` 等；标签行用 `MarkdownContent`；写作示范 `splitWritingDemonstrationChunks` 扩展 Coach 相关标题；仿写区 prompt/模板改 `MarkdownContent`。
+
 ### v0.3.9-r8 Term Popover / Writing History / IELTS Coach
 
-- **Popover 定位**：`TermExplanationPopover` 默认贴近 selected term 的右侧，空间不足时依次尝试左侧、下方、上方与居中兜底；避开选区与 `reader-action-dock-inner`。
-- **拖拽**：popover header 支持 pointer drag，拖拽期间禁选文本并夹紧 viewport；“重置位置”按钮重新使用自动定位。关闭 popover 或切换句子后不保留手动位置。
-- **点击关闭**：点击 popover 外部会关闭 popover；点击 active sentence 只关闭 popover、不取消句子；阅读区真正空白仍按 r7 规则清 selected term / active sentence。
-- **音标**：term chip 旁展示 phonetic / IPA / pronunciation。来源优先级为 term annotation → Vocabulary → local dictionary → AI 内容解析；缺失时展示“暂无音标”，并在保存 annotation 时持久化。
-- **Writing Practice History**：`WritingPracticeBlock` 的历史入口按 `articleId + sentenceId + sectionTitle` 聚合同一题，支持打开旧批改 popover、复制、删除单条、confirm 后清空当前题历史。
-- **IELTS Reading-to-Writing Coach**：新增内部值 `ielts_reading_writing_coach`，Settings 与 Reader Purpose 均可选择“雅思读写迁移”；AI prompt 使用 `src/lib/prompts/ieltsReadingWritingCoach.ts`，输出仍沿用【原句】【1. 句子主干】…【9. 轮到你仿写】结构，direct parser 可继续分层。
+- **Popover 定位**（仍有效）：贴近 selected term，避开 dock；可拖拽与重置。
+- **点击关闭（r9 修订）**：r8 曾用 `window` `pointerdown` capture，易与 dock 的 `mousedown preventDefault` 冲突；**r9 起**改为 `document` **`pointerup`** 冒泡关闭，dock 按钮可正常触发 onClick。
+- **音标（r9 修订）**：r8 起字段优先级已存在；r9 强化 prompt、`## 音标` 段解析与 popover **lazy** 解析。
+- **Writing Practice History**、**IELTS Coach**：行为同 r8。
 
 ### 模块分组（保序）
 

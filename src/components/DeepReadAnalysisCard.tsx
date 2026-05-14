@@ -342,7 +342,12 @@ function promoteBoldHeadingsInMarkdown(content: string): string {
 type LabeledContentBlock = { label: string; body: string };
 
 function parseIeltsLabeledBlocks(content: string): { preamble: string; blocks: LabeledContentBlock[] } | null {
-  const labelLine = /^(定位词|关键词|同义替换|容易误读|理解误区|题型风险|题型技巧|干扰项)[:：]\s*(.*)$/i;
+  const knownLabels =
+    '定位词|关键词|同义替换|容易误读|理解误区|题型风险|题型技巧|干扰项|表达|功能|适合话题|适合\\s*Task|核心词|替换词|定位';
+  const labelLine = new RegExp(
+    `^\\s*(?:#{1,4}\\s+)?(?:\\*{1,2}\\s*)?(?:\\d+[.)、．]\\s*)?(${knownLabels})(?:\\s*\\*{1,2})?\\s*[:：]\\s*(.*)$`,
+    'i',
+  );
   const lines = content.split(/\r?\n/);
   const preambleLines: string[] = [];
   const blocks: { label: string; body: string[] }[] = [];
@@ -355,7 +360,7 @@ function parseIeltsLabeledBlocks(content: string): { preamble: string; blocks: L
       if (current) {
         blocks.push({ label: current.label, body: [...current.body] });
       }
-      current = { label: m[1]!, body: m[2]?.trim() ? [m[2]!.trim()] : [] };
+      current = { label: m[1]!.trim(), body: m[2]?.trim() ? [m[2]!.trim()] : [] };
     } else if (current) {
       current.body.push(raw);
     } else {
@@ -379,7 +384,7 @@ function splitWritingDemonstrationChunks(content: string): string[] | null {
   const chunks: string[] = [];
   let buf: string[] = [];
   const heading =
-    /^(#{1,4}\s*)?(\*\*\s*)?(示范\s*\d+|表达卡|模板卡|示例卡|应用场景\s*\d)(\s*\*\*)?\s*[:：]?\s*$/i;
+    /^(#{1,4}\s*)?(\*{1,2}\s*)?(示范\s*\d+|表达卡|模板卡|示例卡|应用场景\s*\d|写作迁移|读写衔接|迁移表达|表达|功能|适合话题|适合\s*Task|Coach)(\s*\*{1,2})?\s*[:：]?.*$/i;
 
   const flush = () => {
     const joined = buf.join('\n').trim();
@@ -516,9 +521,19 @@ export function DeepReadAnalysisCard({
   const sectionStateKey = `${cardTranslation ?? ''}\n${cardAnalysis ?? ''}`;
   const [collapsedState, setCollapsedState] = useState<{ stateKey: string; keys: Set<string> }>({
     stateKey: sectionStateKey,
-    keys: new Set(),
+    keys: new Set(moduleKeys),
   });
-  const collapsedKeys = collapsedState.stateKey === sectionStateKey ? collapsedState.keys : new Set<string>();
+
+  const moduleKeySig = useMemo(() => moduleKeys.join('\u0001'), [moduleKeys]);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      setCollapsedState({ stateKey: sectionStateKey, keys: new Set(moduleKeys) });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [sectionStateKey, moduleKeySig, moduleKeys]);
+
+  const collapsedKeys = collapsedState.stateKey === sectionStateKey ? collapsedState.keys : new Set(moduleKeys);
 
   const allCollapsed = moduleKeys.length > 0 && moduleKeys.every((key) => collapsedKeys.has(key));
 
@@ -769,12 +784,12 @@ export function DeepReadAnalysisCard({
               return (
                 <section
                   key={moduleKey}
-                  className="rounded-2xl border border-slate-200/55 bg-slate-50/45 p-1.5 dark:border-white/10 dark:bg-white/[0.04]"
+                  className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-1.5 shadow-sm shadow-slate-900/[0.04] dark:border-white/12 dark:bg-white/[0.045] dark:shadow-none"
                 >
                   <button
                     type="button"
                     onClick={() => toggleSection(moduleKey)}
-                    className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-white/70 dark:hover:bg-white/[0.06]"
+                    className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2.5 py-2.5 text-left transition-colors hover:border-slate-200/80 hover:bg-white/75 dark:hover:border-white/10 dark:hover:bg-white/[0.07]"
                   >
                     <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 text-slate-600 shadow-sm shadow-slate-200/50 dark:bg-white/[0.08] dark:text-slate-200 dark:shadow-none">
                       <ModuleIcon className="h-4 w-4" />
@@ -895,9 +910,9 @@ function buildPracticePrompt(content: string) {
   const promptLine = lines.find((line) => /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line));
 
   return {
-    template: templateLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, ''),
+    template: templateLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').trim(),
     prompt:
-      promptLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, '') ||
+      promptLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').trim() ||
       '请使用这个模板写 1 个 IELTS Task 2 句子。',
   };
 }
@@ -1081,11 +1096,15 @@ function WritingPracticeBlock({
       <MarkdownContent content={content} />
       <div className="writing-practice-workspace">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-200">Writing Practice</p>
-        <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-50">{prompt}</p>
+        <div className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-50">
+          <MarkdownContent content={prompt} />
+        </div>
         {template ? (
           <div className="writing-practice-template">
             <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700 dark:text-violet-200">Template</span>
-            <p className="mt-1 font-medium">{template}</p>
+            <div className="mt-1 font-medium">
+              <MarkdownContent content={template} />
+            </div>
           </div>
         ) : null}
         <textarea
@@ -1202,9 +1221,9 @@ function SectionContent({
               <tbody>
                 {rows.map((row, idx) => (
                   <tr key={`${row.original}-${idx}`} className="border-b border-emerald-100/80 last:border-0 dark:border-emerald-900/30">
-                    <td className="px-3 py-2 align-top text-slate-900 dark:text-slate-100">{row.original}</td>
-                    <td className="px-3 py-2 align-top text-slate-800 dark:text-slate-200">{row.replacement}</td>
-                    <td className="px-3 py-2 align-top text-slate-700 dark:text-slate-300">{row.meaningCn}</td>
+                    <td className="px-3 py-2 align-top text-slate-900 dark:text-slate-100"><MarkdownContent content={row.original ?? ''} /></td>
+                    <td className="px-3 py-2 align-top text-slate-800 dark:text-slate-200"><MarkdownContent content={row.replacement ?? ''} /></td>
+                    <td className="px-3 py-2 align-top text-slate-700 dark:text-slate-300"><MarkdownContent content={row.meaningCn ?? ''} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -1232,7 +1251,9 @@ function SectionContent({
           {ieltsBlocks.preamble ? <MarkdownContent content={ieltsBlocks.preamble} /> : null}
           {ieltsBlocks.blocks.map((block) => (
             <div key={block.label} className="ielts-reading-block">
-              <p className="ielts-reading-block-label">{block.label}</p>
+              <div className="ielts-reading-block-label">
+                <MarkdownContent content={block.label.includes('**') ? block.label : `**${block.label}**`} />
+              </div>
               <div className="text-sm leading-relaxed">
                 <MarkdownContent content={block.body} />
               </div>
@@ -1241,6 +1262,7 @@ function SectionContent({
         </div>
       );
     }
+    return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
   }
 
   if (isWritingStyleSection(section.title)) {
@@ -1266,7 +1288,7 @@ function SectionContent({
               <span className="mr-2 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded bg-violet-100 text-[10px] font-bold text-violet-800 dark:bg-violet-900/50 dark:text-violet-100">
                 {idx + 1}
               </span>
-              <span>{item}</span>
+              <span className="min-w-0 flex-1"><MarkdownContent content={item} /></span>
             </div>
           ))}
         </div>
@@ -1300,12 +1322,12 @@ function SectionContent({
           {structureParts.map((part, index) => (
             <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-3 ${structurePartClasses[part.kind]}`}>
               <div className="text-xs font-semibold uppercase tracking-[0.12em] opacity-80">{part.label}</div>
-              <div className="mt-2 text-sm font-semibold leading-7">{part.content}</div>
+              <div className="mt-2 text-sm font-semibold leading-7"><MarkdownContent content={part.content} /></div>
               {part.note ? (
-                <p className="mt-2 border-t border-slate-200/50 pt-2 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-300">
+                <div className="mt-2 border-t border-slate-200/50 pt-2 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:text-slate-300">
                   <span className="font-bold text-slate-800 dark:text-slate-100">解释 · </span>
-                  {part.note}
-                </p>
+                  <MarkdownContent content={part.note} />
+                </div>
               ) : null}
             </div>
           ))}

@@ -1,6 +1,13 @@
 # Roadmap
 
-## v0.3.9-r8（当前）：Term Popover Position + Phonetics + Writing History + IELTS Coach Mode — 已完成
+## v0.3.9-r9（当前）：Popover Close + IPA Prompt + Collapsed Close Reading + Sidebar + Markdown Emphasis — 已完成
+
+- Reader：AI 语境解释 popover 用 **`pointerup` 文档监听** 关闭，避免 action dock `preventDefault` 导致「点了 dock 不关 / 按钮无反馈」；点击 popover 内不关闭；关闭时同步清 `termPopoverPos`
+- Term：`createTermPrompt` 强化六段 Markdown 与音标节；`parsePhoneticFromAiContent` 解析 `## 音标` 与 `/.../`、`[...]`、「无稳定 IPA」；popover 头 `termPopoverPhoneticDisplay` 支持从 explanation **lazy** 解析
+- Close Reading：`DeepReadAnalysisCard` 一级模块默认收起、换句 `key` 重置；模块 header 边框对比略增强；雅思 / 仿写 / 同义表等补 **MarkdownContent**
+- Reader UI：dock **max-width** 收敛（约 360px）、内层更薄；左侧 Articles **collapse** 状态 `deepread.readerLeftSidebarCollapsed` 与拖拽宽度并存（r8 起已具备，r9 对齐验收）
+
+## v0.3.9-r8：Term Popover Position + Phonetics + Writing History + IELTS Coach Mode — 已完成
 
 - Reader：Term Explanation Popover 默认贴近 selected term，自动避开选区与 dock；header 可拖拽，支持重置位置，并夹紧 viewport
 - Term Phonetics：popover term chip 显示 phonetic / IPA / pronunciation；优先从 annotation、Vocabulary、本地词典、AI 内容解析获取，缺失显示“暂无音标”

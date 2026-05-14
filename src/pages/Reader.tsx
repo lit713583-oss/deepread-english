@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, GripHorizontal, Highlighter, Languages, MessageSquare, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, GripHorizontal, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -100,6 +100,8 @@ type TermPopoverState = {
   model?: string;
   generatedAt?: string;
 };
+
+const READER_LEFT_SIDEBAR_COLLAPSED_KEY = 'deepread.readerLeftSidebarCollapsed';
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
 type ClearSelectedTermReason =
@@ -334,13 +336,31 @@ function getTermAnnotationRanges(sentence: string, annotations: TermAnnotation[]
 }
 
 function parsePhoneticFromAiContent(content: string): string {
-  const lineMatch = content.match(/(?:音标|IPA|pronunciation|phonetic)\s*[:：]\s*(\/[^/\n]{2,80}\/|\[[^\]\n]{2,80}\]|[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]{2,80})/i);
+  const trimmed = content.trim();
+  if (!trimmed) {
+    return '';
+  }
+
+  const ipaSection = trimmed.match(/##\s*音标\s*([\s\S]*?)(?=\n##\s+[^\s#]|\n##\s*$|$)/i);
+  const searchIn = ipaSection?.[1]?.trim() ? ipaSection[1] : trimmed;
+
+  const noStable = searchIn.match(/无稳定\s*IPA[^。\n]*/i) ?? searchIn.match(/(?:无法|难以)给出[^。\n]{0,56}IPA[^。\n]*/i);
+  if (noStable?.[0]) {
+    return noStable[0].trim();
+  }
+
+  const lineMatch = searchIn.match(/(?:音标|IPA|pronunciation|phonetic)\s*[:：]\s*(\/[^/\n]{2,120}\/|\[[^\]\n]{2,120}\])/i);
   if (lineMatch?.[1]) {
     return lineMatch[1].trim();
   }
 
-  const ipaMatch = content.match(/\/[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]+\/|\[[A-Za-zɑɔɒæəɜɪʊʌθðʃʒŋˈˌː.\-\s]+\]/);
-  return ipaMatch?.[0]?.trim() ?? '';
+  const slash = searchIn.match(/\/[^/\n]{2,120}\//);
+  if (slash?.[0]) {
+    return slash[0].trim();
+  }
+
+  const bracket = searchIn.match(/\[[^\]\n]{2,120}\]/);
+  return bracket?.[0]?.trim() ?? '';
 }
 
 function resolveTermPhonetic(params: {
@@ -356,18 +376,30 @@ function resolveTermPhonetic(params: {
     params.annotation?.phonetic?.trim() ||
     params.annotation?.ipa?.trim() ||
     params.annotation?.pronunciation?.trim() ||
+    parsedFromAi ||
     vocabularyEntry?.phonetic?.trim() ||
     vocabularyEntry?.ipa?.trim() ||
     vocabularyEntry?.pronunciation?.trim() ||
     localLookup.entry?.phonetic?.trim() ||
-    parsedFromAi ||
     '';
 
   return {
     phonetic: phonetic || undefined,
-    ipa: params.annotation?.ipa ?? vocabularyEntry?.ipa,
+    ipa: params.annotation?.ipa?.trim() || (parsedFromAi ? parsedFromAi : vocabularyEntry?.ipa?.trim()) || undefined,
     pronunciation: params.annotation?.pronunciation ?? vocabularyEntry?.pronunciation,
   };
+}
+
+function termPopoverPhoneticDisplay(popover: TermPopoverState): string {
+  const fromFields = popover.phonetic?.trim() || popover.ipa?.trim() || popover.pronunciation?.trim();
+  if (fromFields) {
+    return fromFields;
+  }
+  const parsed = parsePhoneticFromAiContent(popover.explanation);
+  if (parsed) {
+    return parsed;
+  }
+  return '暂无音标';
 }
 
 function truncateTermPreview(term: string) {
@@ -516,7 +548,7 @@ function TermExplanationPopover({
   onResetPosition: () => void;
   onDragStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
-  const phonetic = popover.phonetic || popover.ipa || popover.pronunciation || '暂无音标';
+  const phonetic = termPopoverPhoneticDisplay(popover);
 
   return (
     <div
@@ -618,6 +650,7 @@ export function Reader() {
   const [isExplainingTerm, setIsExplainingTerm] = useState(false);
   const [readerSettings, setReaderSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
+  const [isLeftSidebarCollapsed, setIsLeftSidebarCollapsed] = useState(() => localStorage.getItem(READER_LEFT_SIDEBAR_COLLAPSED_KEY) === 'true');
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const activeAnalyzeControllerRef = useRef<AbortController | null>(null);
   const lastAnalyzeOptionsRef = useRef<CloseReadingAnalyzeOptions | null>(null);
@@ -864,6 +897,14 @@ export function Reader() {
     window.setTimeout(() => setNotice(''), 2500);
   };
 
+  const toggleLeftSidebarCollapsed = useCallback(() => {
+    setIsLeftSidebarCollapsed((current) => {
+      const next = !current;
+      localStorage.setItem(READER_LEFT_SIDEBAR_COLLAPSED_KEY, String(next));
+      return next;
+    });
+  }, []);
+
   const clearSelectedTerm = useCallback((reason: ClearSelectedTermReason) => {
     void reason;
     selectedTermRangeRef.current = null;
@@ -909,6 +950,7 @@ export function Reader() {
 
   const closeTermPopover = useCallback(() => {
     setTermPopover(null);
+    setTermPopoverPos(null);
     setIsTermPopoverManual(false);
   }, []);
 
@@ -2254,19 +2296,19 @@ export function Reader() {
       return;
     }
 
-    const handleOutsidePointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) {
+    const handleDocPointerUp = (event: PointerEvent) => {
+      if (event.button !== 0) {
         return;
       }
-      if (target.closest('[data-term-popover="true"]') || target.closest('.reader-action-dock')) {
+      const target = event.target as HTMLElement | null;
+      if (!target || target.closest('[data-term-popover="true"]')) {
         return;
       }
       closeTermPopover();
     };
 
-    window.addEventListener('pointerdown', handleOutsidePointerDown, true);
-    return () => window.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+    document.addEventListener('pointerup', handleDocPointerUp);
+    return () => document.removeEventListener('pointerup', handleDocPointerUp);
   }, [closeTermPopover, termPopover]);
 
   const readerFontSizePx = readerSettings.fontSize === 'small'
@@ -2388,8 +2430,8 @@ export function Reader() {
     }
 
     const pad = 8;
-    const gap = 16;
-    const dockMaxW = Math.min(520, window.innerWidth - pad * 2);
+    const gap = 14;
+    const dockMaxW = Math.min(360, window.innerWidth - pad * 2);
     const clampLeftDock = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - dockMaxW - pad));
 
     const sr = anchor.getBoundingClientRect();
@@ -2492,17 +2534,43 @@ export function Reader() {
 
   return (
     <div className="relative flex h-[calc(100vh-86px)] bg-stone-100 dark:bg-[#151718]">
-      <div
-        className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
-        style={{ width: layout.leftWidth }}
-      >
-        <div className="p-4">
-          <h3 className="mb-1 font-semibold text-slate-900 dark:text-slate-50">
-            Articles
-          </h3>
-          <p className="mb-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
-            Local reading library
-          </p>
+      {isLeftSidebarCollapsed ? (
+        <div className="workspace-pane flex w-11 shrink-0 items-start justify-center border-r px-1 py-4">
+          <button
+            type="button"
+            onClick={toggleLeftSidebarCollapsed}
+            className="reader-sidebar-toggle"
+            aria-label="展开文章列表"
+            title="展开 Articles"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <div
+          className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
+          style={{ width: layout.leftWidth }}
+        >
+          <div className="p-4">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="mb-1 font-semibold text-slate-900 dark:text-slate-50">
+                Articles
+              </h3>
+              <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                Local reading library
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleLeftSidebarCollapsed}
+              className="reader-sidebar-toggle"
+              aria-label="收起文章列表"
+              title="收起 Articles"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          </div>
           {articles.length > 0 ? (
             <div className="space-y-2">
               {articles.map((article) => (
@@ -2553,18 +2621,21 @@ export function Reader() {
               </Link>
             </div>
           )}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div
-        role="separator"
-        aria-label="Resize article list"
-        className="splitter"
-        onPointerDown={(event) => {
-          event.preventDefault();
-          setDragTarget('left');
-        }}
-      />
+      {!isLeftSidebarCollapsed ? (
+        <div
+          role="separator"
+          aria-label="Resize article list"
+          className="splitter"
+          onPointerDown={(event) => {
+            event.preventDefault();
+            setDragTarget('left');
+          }}
+        />
+      ) : null}
 
       <div
         ref={readerPaperRef}
@@ -2774,6 +2845,7 @@ export function Reader() {
 
       <div
         data-interactive="true"
+        data-reader-close-reading-panel="true"
         className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
         style={{ width: layout.rightWidth }}
       >
@@ -3061,6 +3133,7 @@ export function Reader() {
 
           {panelState.type === 'sentence' && (
             <DeepReadAnalysisCard
+              key={activeSentence?.id ?? 'sentence-panel'}
               sentence={panelState.text}
               articleId={selectedDoc?.id}
               sentenceId={activeSentence?.id}
@@ -3107,6 +3180,7 @@ export function Reader() {
 
           {panelState.type === 'loading' && (
             <DeepReadAnalysisCard
+              key={`${activeSentence?.id ?? 'none'}-loading`}
               sentence={panelState.text}
               analysisPurpose={readerSettings.analysisPurpose}
               outputDepth={readerSettings.outputDepth}
@@ -3119,6 +3193,7 @@ export function Reader() {
 
           {panelState.type === 'error' && (
             <DeepReadAnalysisCard
+              key={`${activeSentence?.id ?? 'none'}-error`}
               sentence={panelState.text}
               analysisPurpose={readerSettings.analysisPurpose}
               outputDepth={readerSettings.outputDepth}

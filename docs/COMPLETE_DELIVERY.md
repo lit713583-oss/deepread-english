@@ -604,4 +604,22 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r9 追加交付（验收修复，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/pages/Reader.tsx` | Term popover：`document` `pointerup` 关闭（替代 `window` `pointerdown` capture）；`closeTermPopover` 同时清 `termPopoverPos`；右栏 `data-reader-close-reading-panel`；`parsePhoneticFromAiContent` / `termPopoverPhoneticDisplay` / `resolveTermPhonetic` 增强；dock `max` 360；`DeepReadAnalysisCard` 增加 `key` |
+| `src/lib/ai.ts` | `createTermPrompt`：六段标题与音标节硬性要求、无 IPA 须说明 |
+| `src/components/DeepReadAnalysisCard.tsx` | 折叠状态 `rAF` 重置；雅思 `parseIeltsLabeledBlocks` 扩展标签与 `**表达**：`；分块失败回退 `promoteBoldHeadingsInMarkdown`；仿写 prompt/模板 `MarkdownContent`；同义表单元格类型安全；`splitWritingDemonstrationChunks` 扩展标题；模块 header 样式 |
+| `src/index.css` | dock 更窄更轻、zone label 更弱、chip 与 dock-inner 调整；`ielts-reading-block-label` 支持内嵌 markdown |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 v0.3.9-r9 |
+
+### 验证
+
+- `npm.cmd run lint`、`npm.cmd run build` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

@@ -183,19 +183,39 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-## v0.3.9-r8 手动测试项（结果不填）
+### v0.3.9-r8 人工验收补充
 
-- [ ] 在 Reader 选中单词 / 词组后点击“AI 语境解释”，popover 默认贴近选区且不遮挡 selected term。
-- [ ] 当右侧空间不足时，term popover 能自动换到左侧 / 下方 / 居中兜底，并且不压住 action dock。
-- [ ] 拖拽 term popover header 后，卡片随鼠标移动且不会拖出 viewport；拖拽时正文不被选中。
-- [ ] 点击“重置位置”后，term popover 回到自动定位位置。
-- [ ] 点击 popover 外部会关闭 popover；点击 active sentence 只关闭 popover，不取消 active sentence；点击真正正文空白按 r7 规则取消句子与 dock。
-- [ ] Term popover 中显示 phonetic / IPA / pronunciation；没有来源时显示“暂无音标”。
-- [ ] Vocabulary 中已有音标的词，打开已保存 term annotation 时能复用音标；刷新后音标仍在。
-- [ ] AI 语境解释命中已有 annotation 时直接打开旧 popover，不重新调用 API。
-- [ ] “轮到你仿写 / Practice”区批改一次后，历史记录入口出现，并显示用户仿写、批改摘要、时间、provider / model。
-- [ ] 刷新页面后，当前题历史记录仍存在；点击历史项能重新打开批改结果 popover。
-- [ ] 历史记录支持复制批改结果、删除单条、confirm 后清空当前题历史。
-- [ ] Settings 中可选择“雅思读写迁移”；Reader 右侧 Purpose 中也能快速切换该模式。
-- [ ] 使用“雅思读写迁移”生成精读后，结果包含主干、核心意思、语法、雅思阅读重点、同义替换、写作表达、句式模板、仿写任务。
-- [ ] 该模式输出保存后，Close Reading direct parser 仍能多模块、多 section 展示。
+- [ ] 点击句子 dock 时关闭 AI 语境解释 popover
+  - 结果：未通过
+  - 问题：AI 语境解释悬浮卡片弹出后，点击句子的悬浮操作框，popover 没有关闭。
+
+- [ ] AI 语境解释显示真实音标
+  - 结果：未通过
+  - 问题：term chip 附近显示“暂无音标”，需要优化查词 prompt 和保存字段，尽量让 AI 返回 IPA / phonetic。
+
+- [x] 已标注词组复用旧解释
+  - 结果：通过
+  - 问题：再次点击已标注词可以直接打开旧解释。
+
+- [ ] Close Reading 模块默认全部收起
+  - 结果：未通过
+  - 问题：右侧 Close Reading 默认展开过多，信息密度太高，应默认全部收起或只展开当前/第一个模块。
+
+- [ ] 左侧 Articles 可完全收起
+  - 结果：未通过
+  - 问题：左侧 Articles / Local reading library 只能调整大小，不能一键收起隐藏。
+
+- [ ] 雅思读写迁移模式 Markdown 加粗正常
+  - 结果：未通过
+  - 问题：右侧卡片里出现 **表达** 这类 raw Markdown，没有被渲染成加粗。
+
+---
+
+### v0.3.9-r9（手动测试 — 结果不填）
+
+- [ ] AI 语境解释 popover：打开后依次在 **句 dock、划词 dock、当前句文本、其他句、右侧 Close Reading、正文空白** 松开鼠标，确认关闭语义符合预期（空白仍清 active/选词；他句切换 active；popover 内操作不误关）。
+- [ ] Esc 顺序：popover → 选词 → 取消句；dock 上按钮点击仍有正常反馈。
+- [ ] 音标：新查词常见词是否出现 `/.../`；旧缓存 explanation 含 IPA 是否自动显示；「无稳定 IPA」类说明是否展示。
+- [ ] Close Reading：一级模块默认收起；「全部展开 / 收起」；换句后回到默认收起。
+- [ ] Articles：收起 / 展开、刷新保持、展开后拖拽宽度仍可用。
+- [ ] IELTS Coach / 写作迁移 / 仿写区：不再出现裸露 `**表达**`、`**功能**` 等。

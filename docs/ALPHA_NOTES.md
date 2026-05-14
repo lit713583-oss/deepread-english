@@ -44,6 +44,21 @@
 
 ---
 
+## v0.3.9-r9 测试笔记（Popover Close + IPA + Collapsed Reading + Sidebar + Markdown）
+
+- **原因**：v0.3.9-r8 人工验收仍有问题（dock 点击不关 popover、音标多为「暂无」、Close Reading 默认过密、Articles 收起验收项、Coach 区 raw `**`）。
+- **范围**：仅前端交互与展示；不新增后端、不打 tag；保留 term range、`deepread.termAnnotations`、仿写历史、IELTS Coach、direct parser。
+
+### 待你验收
+
+- popover：`pointerup` 在 dock / 句面 / 右栏 / 空白关闭；popover 内不关闭；Esc 顺序不变；dock 按钮仍有正常点击反馈。
+- 音标：新解释与旧 annotation（explanation 内含 IPA）均能显示；无则「暂无音标」。
+- Close Reading：默认一级全收起；手动展开本会话保持；换句收起。
+- Articles：收起 / 展开与 `readerLeftSidebarCollapsed`；展开后宽度与拖拽仍可用。
+- Markdown：Coach / 仿写 / 雅思分块等处无裸露 `**标签**`。
+
+---
+
 ## v0.3.9-r8 测试笔记（Term Popover Position + Phonetics + Writing History + IELTS Coach Mode）
 
 - **原因**：v0.3.9-r7 人工验收仍有问题（term popover 位置不可控、缺音标、仿写批改无历史、缺专业读写迁移模式）。

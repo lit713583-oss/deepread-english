@@ -1,11 +1,19 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
-## v0.3.9-r8 快速入口
+## v0.3.9-r9 快速入口
+
+- **AI 语境解释 popover**：在句 dock、划词 dock、右侧 Close Reading、正文其他句子等处 **松开鼠标（pointerup）** 会关闭 popover；点 popover 内不关闭；Esc 仍为先 popover → 再清选词 → 再取消句。
+- **音标**：`explainTermInSentence` 强制 `## 音标` 等结构；保存与展示时解析 `/.../`、`[...]` 或「无稳定 IPA」；popover 头也会在 explanation 内 lazy 解析。
+- **Close Reading**：一级模块默认收起；换句后卡片 `key` 重置；仍支持「全部展开 / 全部收起」。
+- **Articles**：标题栏 **PanelLeftClose** 收起左侧栏，`deepread.readerLeftSidebarCollapsed` 持久化；窄 rail **PanelLeftOpen** 恢复，拖拽宽度仍有效。
+- **Coach / 写作区 Markdown**：仿写区 prompt/模板、雅思分块标签、同义表单元格等走 `MarkdownContent`，避免 `**表达**` 原样输出。
+
+## v0.3.9-r8 快速入口（历史）
 
 - Reader：选中词/词组后点 **AI 语境解释**，结果会在靠近选区的独立悬浮卡显示；卡片顶部可拖拽，点重置位置可回到自动定位。
-- Term popover：标题区显示音标，优先使用 annotation / Vocabulary / 本地词典 / AI 内容解析；没有音标时显示“暂无音标”。
-- Close Reading：在 Settings 或 Reader 右侧 Purpose 中选择 **雅思读写迁移**，会使用 IELTS Reading-to-Writing Coach prompt，输出主干、语法、雅思阅读、同义替换、写作迁移、模板和仿写任务。
-- 仿写练习：在“轮到你仿写 / Practice”区输入句子并批改；历史记录会保存到 `deepread.writingPracticeReviews`，可查看、复制、删除或清空当前题历史。
+- Term popover：标题区显示音标，优先使用 annotation / Vocabulary / 本地词典 / AI 内容解析；没有音标时显示「暂无音标」。
+- Close Reading：在 Settings 或 Reader 右侧 Purpose 中选择 **雅思读写迁移**，会使用 IELTS Reading-to-Writing Coach prompt。
+- 仿写练习：在「轮到你仿写 / Practice」区输入句子并批改；历史记录写入 `deepread.writingPracticeReviews`。
 
 ## ✨ 已生成的完整组件
 
@@ -409,11 +417,13 @@ src/App.tsx                      # 已更新：添加新路由
 - **仿写批改**：“轮到你仿写 / Practice” section 增加 textarea、本地草稿、AI 批改按钮与独立批改 popover；结果写入 `deepread.writingPracticeReviews`。
 - **版本**：`APP_VERSION` = `0.3.9-r7`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r7`）。
 
-## v0.3.9-r8 Term Popover Position + Phonetics + Writing History + IELTS Coach Mode（简要）
+## v0.3.9-r9 Popover Close + IPA + Collapsed Reading + Sidebar + Markdown（简要）
 
-- **Term popover 定位**：AI / 本地解释 popover 自动贴近 selected term，优先右侧、再左侧 / 下方 / 上方 / 居中；避开 selected term 与 action dock。
-- **可拖拽与重置**：popover 顶部 header 可拖拽，位置限制在 viewport 内；“重置位置”按钮回到自动定位。点击句子仅关闭 popover，阅读区空白仍按 r7 规则取消选中。
-- **音标**：term chip 旁显示 phonetic / IPA / pronunciation，来源优先 annotation → Vocabulary → 本地词典 → AI 内容解析；无来源显示“暂无音标”，保存 annotation 时持久化。
-- **仿写历史**：Practice 区新增历史记录入口，按 `articleId + sentenceId + sectionTitle` 聚合；支持打开旧批改、复制、删除单条、confirm 清空当前题历史。
-- **雅思读写迁移**：新增 `ielts_reading_writing_coach` 模式，Settings 与 Reader Purpose 均可选“雅思读写迁移”；使用完整 IELTS Reading-to-Writing Coach prompt，保持【原句】【1】…【9】可直接解析结构。
-- **版本**：`APP_VERSION` = `0.3.9-r8`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` 同步 `0.3.9-r8`）。
+- **Popover 关闭**：`document` 上 `pointerup` 关闭（避免 dock `mousedown preventDefault` 抢在捕获阶段关 popover 导致按钮「没反应」）；popover 内 `mousedown/click` 仍 `stopPropagation`；关闭时清除 `termPopoverPos`。
+- **音标**：`createTermPrompt` 强化 `## 音标` 与「无稳定 IPA」说明；`parsePhoneticFromAiContent` 解析 `## 音标` 段与 `/.../`、`[...]`；`termPopoverPhoneticDisplay` 在字段为空时从 explanation lazy 解析；`resolveTermPhonetic` 合并 ipa。
+- **Close Reading 默认收起**：`DeepReadAnalysisCard` 对 `moduleKeys` 变化用 `rAF` 重置折叠；Reader 侧 `key={activeSentence?.id}` 换句重挂；模块 header 视觉加强。
+- **左侧 Articles**：`PanelLeftClose` / `PanelLeftOpen` + `deepread.readerLeftSidebarCollapsed`（r8 已接，r9 文档对齐验收项）。
+- **Markdown**：雅思分块 `parseIeltsLabeledBlocks` 支持 `**表达**：` 等；未命中分块时回退 `promoteBoldHeadingsInMarkdown`；仿写 prompt/模板与同义表单元格补 `MarkdownContent`；dock `max-w` 收敛。
+- **版本**：`APP_VERSION` = `0.3.9-r9`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` / `package-lock.json` 同步）。
+
+## v0.3.9-r8 Term Popover Position + Phonetics + Writing History + IELTS Coach Mode（简要）
