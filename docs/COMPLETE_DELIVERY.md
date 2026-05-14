@@ -642,4 +642,24 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 
 ---
 
+## v0.3.9-r10-fix 热修（AI 开场白清理，2026-05-14）
+
+### 代码与行为
+
+| 项 | 说明 |
+|---|---|
+| `src/lib/analysisSanitizer.ts` | `sanitizeAnalysisContent`：仅清理开头 1–5 行寒暄/对话开场；保留 `【…】`、`##`、`1. xxx` 等正式行；剥空回退原文；折叠多余空行 |
+| `src/lib/analysisSanitizer.test.ts` | Vitest 金样例（中英开场、`Good` 不误删） |
+| `src/pages/Reader.tsx` | AI 精读返回后、`handleSaveSentenceNote`、`handleSaveEditedAnalysis` 写入前调用 sanitizer |
+| `src/lib/storage.ts` | `normalizeSentenceNote` 对 `analysis` 读库轻量清理，兼容旧 localStorage |
+| `src/lib/ai.ts`、`src/lib/prompts/ieltsReadingWritingCoach.ts` | prompt 末尾强化「禁止寒暄、禁止开场模板、直接从正式板块起笔」 |
+| `vite.config.ts`、`package.json` | 增加 `vitest` 与 `npm run test` |
+| `README.md`、`package.json`、`package-lock.json`、`src/lib/version.ts` | 同步 `0.3.9-r10-fix` |
+
+### 验证
+
+- `npm.cmd run lint`（2 条既有 `react-hooks/exhaustive-deps` **warning**）、`npm.cmd run build`、`npm.cmd run test` 已通过（本地）。
+
+---
+
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`

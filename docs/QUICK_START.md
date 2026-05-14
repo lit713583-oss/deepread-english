@@ -1,7 +1,8 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
-## v0.3.9-r10 快速入口
+## v0.3.9-r10-fix 快速入口
 
+- **AI 精读开场白**：模型偶发「好的，我们开始分析…」等寒暄时，保存与读库展示会经 `sanitizeAnalysisContent` 剥离开头非正式行；仍保留 r10 全部 UI 与交互。
 - **AI 语境解释 popover**：默认宽度在 **420–560px** 间随视口 clamp、高度至 **min(480px, 72vh, viewport−80px)**；**header / footer 固定**，正文 `Markdown` 在卡片内滚动；**右下角 resize**（`sessionStorage` 记本轮宽高）；**手动拖拽**后 `manualPosition` 为真：滚动 **Reader 纸面、右侧栏、Layout 的 main 容器** 以及 **`window` 捕获阶段滚动** 时**只做 viewport 夹紧**，不重算到选词附近；**「重置位置」** 仅恢复自动锚点、**保留当前尺寸**；关闭 / 换句 / 换词清空手动位。
 - **Dock**：本句 / 选词分区；按钮约 **36–38px** 高、横向 `gap` 加大；**「保存到句子库」** / **「已在句子库」**（状态）；**「加入生词本」** / **「已在生词本」**（状态）；底部快捷键提示已对齐文案。
 - **Settings**：与 Dashboard 等一致的 **`PageShell` 宽度**；标题区 **Settings + Sliders** 组合图标；Display / Reading & AI **即时持久化**；**「保存 AI 设置」** 仅写 AI Provider；**「清除 AI 设置」** 独立危险按钮。
@@ -433,5 +434,15 @@ src/App.tsx                      # 已更新：添加新路由
 - **左侧 Articles**：`PanelLeftClose` / `PanelLeftOpen` + `deepread.readerLeftSidebarCollapsed`（r8 已接，r9 文档对齐验收项）。
 - **Markdown**：雅思分块 `parseIeltsLabeledBlocks` 支持 `**表达**：` 等；未命中分块时回退 `promoteBoldHeadingsInMarkdown`；仿写 prompt/模板与同义表单元格补 `MarkdownContent`；dock `max-w` 收敛。
 - **版本**：`APP_VERSION` = `0.3.9-r9`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` / `package-lock.json` 同步）。
+
+## v0.3.9-r10 Popover sizing / resize / manualPosition + Global Display + Dock save 语义（简要）
+
+- **Popover / Dock / Settings / Close Reading 底部状态**：见上文「v0.3.9-r10-fix 快速入口」中除「AI 精读开场白」外的条目（r10 主体能力）。
+- **版本**：`APP_VERSION` = `0.3.9-r10`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` / `package-lock.json` 同步）。
+
+## v0.3.9-r10-fix AI Preamble Cleanup（简要）
+
+- **sanitizeAnalysisContent**：写入与读库 normalize 时剥离开头寒暄；`analyzeSentence` / IELTS Coach prompt 同步禁止开场白。
+- **版本**：`APP_VERSION` = `0.3.9-r10-fix`，`APP_LAST_UPDATED` = `2026-05-14`（`package.json` / `package-lock.json` 同步）。
 
 ## v0.3.9-r8 Term Popover Position + Phonetics + Writing History + IELTS Coach Mode（简要）

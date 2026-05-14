@@ -6,7 +6,7 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 
 - Dashboard overview with quick access to reading and import flows
 - Article import by pasted text, with title, source, category, paragraphs, and word count
-- Reader with article switching, a unified sentence action dock, persistent AI term annotations, draggable term explanation popovers with phonetics, mock translation, AI close reading with grouped close-reading panels, vocabulary saving, and sentence note saving
+- Reader with article switching, a unified sentence action dock, persistent AI term annotations, draggable term explanation popovers with phonetics, mock translation, AI close reading with grouped close-reading panels (preamble lines from the model are stripped before persistence via `src/lib/analysisSanitizer.ts`), vocabulary saving, and sentence note saving
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
 - IELTS Reading-to-Writing Coach close reading mode for reading analysis, synonym mining, writing transfer, templates, and guided imitation practice
 - Vocabulary manager with search, sorting, filtering, delete, clear, and local status
@@ -39,6 +39,12 @@ Run lint checks:
 
 ```bash
 npm.cmd run lint
+```
+
+Unit tests (Vitest):
+
+```bash
+npm.cmd run test
 ```
 
 ## Configure DeepSeek or GLM API Key

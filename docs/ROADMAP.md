@@ -1,6 +1,11 @@
 # Roadmap
 
-## v0.3.9-r10（当前）：Popover Size + Manual Position + Resize + Global Display + Settings UI + Save Semantics — 已完成
+## v0.3.9-r10-fix（当前）：AI 精读开场白清理 — 已完成
+
+- `sanitizeAnalysisContent`：入库与读库 normalize 时剥离开头寒暄；`analyzeSentence` / IELTS Coach prompt 禁止开场白
+- **保留** r10：Popover sizing / resize / manualPosition、Global Display Settings、Reader Dock save 语义、direct parser、IELTS Coach、Writing Practice Review、Vocabulary / Review / Backup / Settings 行为
+
+## v0.3.9-r10：Popover Size + Manual Position + Resize + Global Display + Settings UI + Save Semantics — 已完成
 
 - Reader：AI 语境解释 popover **更大默认尺寸**（宽度 clamp 420–560px、高度至 `72vh` 且受 viewport 上限）；**flex 布局**固定 header/footer、内容区滚动；**右下角 resize**（`pointerCapture` + `user-select: none`）；**手动拖拽后** `manualPosition` 为真时：监听 **Reader 纸面、右栏、`main` 与 `window`（scroll `capture`）** 与 `resize`，**仅 clamp**、不重算到选词侧；尺寸 **sessionStorage** 会话内保持；**重置位置** 只恢复自动锚点、保留当前宽高
 - Dock：按钮约 **36–38px**、分区 **本句 / 选词**；句子 **「保存到句子库」** / **「已在句子库」**（状态）；选词 **「加入生词本」** / **「已在生词本」**（状态）；dock 最大宽约 **480px** 仍克制

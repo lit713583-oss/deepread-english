@@ -57,6 +57,11 @@
 - **Close Reading 底部**：**已自动保存 / 已更新句子库 / 手动编辑**；未入库次要按钮 **「保存到句子库」**；已入库 **「已在句子库」** 状态条（去掉与已自动保存重复的「已写入句子库」chip）。
 - **Vocabulary 详情**：**标为已掌握 / 标为学习中 / 标记需复习 / 删除词条** 中文操作标签。
 
+## v0.3.9-r10-fix：AI 精读开场白清理
+
+- **现象**：部分模型在 Close Reading 正文前输出「好的，我们开始分析这个句子。」等对话式开场，无学习价值且污染句子库。
+- **处理**：`src/lib/analysisSanitizer.ts` 的 `sanitizeAnalysisContent` 仅剥离开头最多 5 行、且匹配寒暄规则的非正式行；遇 `【…】`、`##`、编号小节等正式标题即停止；若剥完为空则回退原文。Reader 保存链路、`storage.normalizeSentenceNote` 读库展示与 `analyzeSentence` / IELTS Coach prompt 约束同步收紧。
+
 ---
 
 ## v0.3.9-r9 测试笔记（Popover Close + IPA + Collapsed Reading + Sidebar + Markdown）

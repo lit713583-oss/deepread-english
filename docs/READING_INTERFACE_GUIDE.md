@@ -101,6 +101,7 @@ src/pages/
 ### v0.3.9-r6 Direct Parser + Term Annotation Cache
 
 - **Direct parser pipeline**：`parseRawAnalysisToViewSections` 现在直接调用 `normalizeRawAnalysisInput` → `detectOutlineBlocks` → `buildHierarchicalAnalysisTree` → `mapTreeToViewSections`。支持 `【原句】`、`【1. 句子主干】`、`【一、...】`、`1. xxx`、`三、xxx`、`**句子结构**`、`xxx：` 等标题；保存编辑区原始中文精读文本后，右侧立即按模块 / section 展示。
+- **Analysis sanitizer（v0.3.9-r10-fix）**：`sanitizeAnalysisContent` 在写入句子库与读库 `normalizeSentenceNote` 时移除正文最前几行中的 AI 寒暄/对话开场（不碰 `【…】`、`##`、编号小节等正式标题行，不误删正文中的 “Good,” 等）。解析仍对 sanitizer **之后**的字符串做 direct parser，层级识别不变。
 - **Markdown 规范化定位**：「规范化为 Markdown」仍保留，但只是辅助整理按钮；展示层不依赖用户先点击它。
 - **Term annotation storage**：AI 语境解释成功后写入 `deepread.termAnnotations`。优先匹配 `sourceArticleId + sentenceId + startOffset + endOffset`，旧数据可用 `selectedText` / Vocabulary AI 内容 fallback。
 - **Reader 状态层级**：`reader-inline-selected-term` 表示临时选中；`reader-inline-term-annotation` 表示已保存 AI annotation；`reader-inline-note` / `reader-inline-user-note` 保留重点和笔记态。点击已保存 annotation 直接打开旧 AI 内容，不重新请求。

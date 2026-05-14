@@ -182,7 +182,13 @@ ${input.paragraphText?.trim() || '无'}
 本地预处理信息：
 ${formatPreprocessForPrompt(input)}
 
-输出必须包含：主干、核心意思、细节拆解与语法分析、雅思阅读重点、同义替换、写作可迁移表达、句式模板、雅思写作仿写示范、轮到你仿写。`;
+输出必须包含：主干、核心意思、细节拆解与语法分析、雅思阅读重点、同义替换、写作可迁移表达、句式模板、雅思写作仿写示范、轮到你仿写。
+
+【输出收尾 — 必须遵守】
+- 禁止寒暄、致谢、对话式回应。
+- 禁止输出「好的，我们开始分析」「下面开始分析」「以下是对这个句子的分析」及同类开场。
+- 禁止英文开场如 Sure / Certainly / Of course / Here is the analysis / Let's analyze this sentence。
+- 第一个非空行必须从【原句】或第一个正式【...】板块标题开始；禁止在【原句】前写任何导入段。`;
   }
 
   const structurePreamble =
@@ -284,7 +290,13 @@ ${structurePreamble}
 - expression:
 - meaning:
 - example:
-${examSection}`;
+${examSection}
+
+【输出收尾 — 必须遵守】
+- 不要输出寒暄、致谢、对话式开场。
+- 不要输出「好的，我们开始分析」「下面开始分析」「以下是对这个句子的分析」及同类句式。
+- 不要输出英文开场如 Sure / Here is the analysis / Let's analyze this sentence。
+- 正文必须从「## 1. 精准语境翻译」起笔（custom_note 模式则从第一个实质 ## 标题或要点起笔）；禁止在第一个正式 ## 标题前写任何导入段。`;
 }
 
 function createTranslationPrompt(text: string, context?: string): string {

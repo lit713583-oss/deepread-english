@@ -8,6 +8,7 @@ import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
+import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
@@ -1766,7 +1767,7 @@ export function Reader() {
     });
 
     try {
-      const analysis = await analyzeSentence({
+      const analysisRaw = await analyzeSentence({
         text: activeSentence.text,
         previousSentence: activeSentenceContext.previousSentence,
         nextSentence: activeSentenceContext.nextSentence,
@@ -1776,6 +1777,7 @@ export function Reader() {
         outputDepth: depth,
         signal: abortController.signal,
       });
+      const analysis = sanitizeAnalysisContent(analysisRaw);
       const analysisMetadata = createAnalysisMetadata(readerSettings);
       const hadSentenceNote = Boolean(activeSentence.savedNote);
       const updatedNote = upsertSentenceNote({
@@ -1859,11 +1861,12 @@ export function Reader() {
       return;
     }
 
+    const analysis = panelState.analysis ? sanitizeAnalysisContent(panelState.analysis) : panelState.analysis;
     const note = upsertSentenceNote({
       sentence: activeSentence,
       translation: panelState.translation,
       localTranslationHint: panelState.localTranslationHint,
-      analysis: panelState.analysis,
+      analysis,
       analysisPurpose: panelState.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose,
       outputDepth: panelState.outputDepth ?? resolveReaderPurposeDepth(readerSettings).depth,
       analysisVersion: panelState.analysisVersion,
@@ -1902,11 +1905,12 @@ export function Reader() {
     }
 
     const editedAt = new Date().toISOString();
+    const cleanedAnalysis = analysis ? sanitizeAnalysisContent(analysis) : analysis;
     const note = upsertSentenceNote({
       sentence: activeSentence,
       translation: panelState.type === 'sentence' ? panelState.translation : activeSentence.savedNote?.translation,
       localTranslationHint: panelState.type === 'sentence' ? panelState.localTranslationHint : activeSentence.savedNote?.localTranslationHint,
-      analysis,
+      analysis: cleanedAnalysis,
       analysisPurpose: panelState.type === 'sentence'
         ? panelState.analysisPurpose ?? activeSentence.savedNote?.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose
         : activeSentence.savedNote?.analysisPurpose ?? resolveReaderPurposeDepth(readerSettings).purpose,

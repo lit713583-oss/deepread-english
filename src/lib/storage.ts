@@ -1,4 +1,5 @@
 import type { AiProvider, AiSettings, Document, ReaderLayoutSettings, ReaderNote, SentenceNote, Settings, TermAnnotation, WordEntry, WritingPracticeReview } from '../types';
+import { sanitizeAnalysisContent } from './analysisSanitizer';
 import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
 import {
   analysisPurposeToLegacyMode,
@@ -158,12 +159,15 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
       ? note.status
       : 'learning';
 
+  const rawAnalysis = note.analysis ?? '';
+  const analysis = rawAnalysis ? sanitizeAnalysisContent(rawAnalysis) : '';
+
   return {
     ...note,
     id: note.id ?? `sentence_${Date.now()}`,
     sentenceId: note.sentenceId,
     sentence: note.sentence ?? '',
-    analysis: note.analysis ?? '',
+    analysis,
     analysisDetailLevel:
       note.analysisDetailLevel === 'concise' ||
       note.analysisDetailLevel === 'standard' ||
