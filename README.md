@@ -1,6 +1,15 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.8` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r8-fix`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.0` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-ecdict`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2 ECDICT Indexed Dictionary Engine
+
+- Added IndexedDB-based local dictionary engine to support large-scale dictionary data without bloating the JS bundle.
+- Users can import ECDICT CSV files (770k+ entries) via Settings → ECDICT Local Dictionary Engine.
+- Reader local dictionary lookup now checks: imported dictionary → ECDICT IndexedDB → built-in dictionary.
+- Vocabulary / Review pages reuse ECDICT fields (phonetic, definitions, examples, tags, etc.).
+- Large ECDICT data is not exported in regular backups; users can re-import CSV if needed.
+- ECDICT attribution: MIT License, source: https://github.com/skywind3000/ECDICT
 
 ## v0.4.1-r8-fix dictionary popover position lock after resize
 
@@ -52,9 +61,10 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 - **Library** at `/library`: search title and body, filter by category and tags, sort (recently opened / added / title / progress), continue reading, open in Reader, delete with confirm
 - Article import at `/import`: pasted **plain text** or **Markdown**, live preview (title, word/sentence/paragraph counts), optional auto-title from first line, tags, duplicate-safe titles, then open in Reader
 - Reader: article list sorted by **last opened**, per-article **progress** bars, sticky reading header in the center scroll area, **resume scroll** near the last read sentence, progress updates on sentence activation and scroll (debounced), `/reader?doc=` URL sync; unified sentence dock, term annotations, draggable term popover, mock translation, AI close reading (sanitized persistence via `src/lib/analysisSanitizer.ts`), vocabulary and sentence note saving
-- Dictionary Provider Layer: imported JSON/CSV dictionary first, built-in project-authored learning dictionary second, optional online provider placeholder disabled by default; phrase/exact lookup runs before conservative lemma candidates (`studies → study`, `changing → change`, `species` preserved); local lookup does not call AI or spend tokens
+- Dictionary Provider Layer: imported JSON/CSV dictionary first, **ECDICT IndexedDB dictionary second**, built-in project-authored learning dictionary third, optional online provider placeholder disabled by default; phrase/exact lookup runs before conservative lemma candidates (`studies → study`, `changing → change`, `species` preserved); local lookup does not call AI or spend tokens
 - Dictionary Lookup Card: local lookup popover uses compact quick-card sections for phonetic, part of speech, Chinese/English meanings, examples, synonyms, IELTS replacements, tags, source badge, and friendly empty state; the card is draggable, resizable, safe-clamped, and remembers local lookup size
 - Settings → Dictionary Import: import JSON / CSV entries into `deepread.importedDictionary`, show import count, clear imported entries with confirmation, and keep source / license / attribution fields when provided
+- Settings → ECDICT Local Dictionary Engine: import ECDICT CSV files into IndexedDB, display import progress, show meta information (source, license, entry count, import date), clear ECDICT data with confirmation
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
 - IELTS Reading-to-Writing Coach close reading mode for reading analysis, synonym mining, writing transfer, templates, and guided imitation practice
 - Vocabulary manager with search, sorting, filtering, delete, clear, and local status
@@ -135,6 +145,7 @@ Main keys:
 - `deepread.writingPracticeReviews`
 - `deepread.currentArticleId`
 - `deepread.aiSettings`
+- **IndexedDB**: `deepread-dictionary` (ECDICT entries and meta)
 
 The app has no backend database and no cloud sync.
 
@@ -155,7 +166,7 @@ Open `Backup` in the app.
 - No login or account system
 - No cloud sync
 - No PDF or EPUB import
-- No real dictionary integration
+- ~~No real dictionary integration~~ → **v0.4.2: ECDICT IndexedDB engine added**
 - No full SRS algorithm
 - No TTS
 - IELTS support is focused on reading-to-writing close reading; it does not yet include full test simulation or scoring modules

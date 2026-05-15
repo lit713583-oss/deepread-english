@@ -1,5 +1,6 @@
 import type { DictionaryProvider } from './types';
 import { importedDictionaryProvider } from './importedDictionary';
+import { indexedDbEcdictDictionaryProvider } from './indexedDbEcdictDictionary';
 import { localBuiltInDictionaryProvider } from './localBuiltInDictionary';
 
 export const optionalOnlineDictionaryProvider: DictionaryProvider = {
@@ -15,6 +16,7 @@ export const optionalOnlineDictionaryProvider: DictionaryProvider = {
 export function getDictionaryProviders(): DictionaryProvider[] {
   return [
     importedDictionaryProvider,
+    indexedDbEcdictDictionaryProvider,
     localBuiltInDictionaryProvider,
     optionalOnlineDictionaryProvider,
   ];

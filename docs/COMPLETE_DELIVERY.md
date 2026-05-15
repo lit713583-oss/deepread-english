@@ -1,5 +1,24 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.2 ECDICT Indexed Dictionary Engine（追加交付）
+
+**日期：** 2026-05-15
+
+**范围：** 新增 IndexedDB 本地词典引擎，支持导入 ECDICT CSV（77 万+ 词条），Reader / Vocabulary / Review 复用 ECDICT 字段。
+
+| 能力 | 说明 |
+|------|------|
+| IndexedDB Storage | `src/lib/dictionary/indexedDbDictionary.ts`：基于 IndexedDB 存储大型词典数据，不阻塞主线程，支持分批导入 |
+| ECDICT CSV Import | Settings → ECDICT Local Dictionary Engine 可导入 ECDICT CSV；显示导入进度、元信息（来源、许可证、词条数、导入日期） |
+| Dictionary Provider Layer | Reader 本地查词顺序：imported dictionary → ECDICT IndexedDB → built-in dictionary；不调用 AI |
+| Vocabulary / Review Reuse | 加入生词本时自动写入 ECDICT 字段（音标、释义、例句、标签等）；Vocabulary 列表与详情页、Review 答案区优先展示这些字段 |
+| Backup Strategy | 普通备份不导出 ECDICT entries，只导出 meta 信息；用户可重新导入 CSV |
+| License & Attribution | ECDICT 为 MIT License，来源 https://github.com/skywind3000/ECDICT；请保留原始 LICENSE 与 attribution |
+| Performance | App 启动时不加载全部 ECDICT entries；Reader 查词只查当前 term；导入时分批写入 IndexedDB |
+| Engineering | `APP_VERSION` = `0.4.2-ecdict`；`package.json` = `0.4.2-alpha.0`；新增 papaparse 依赖 |
+
+---
+
 ## v0.4.1-r8-fix Dictionary Popover Manual Position Lock（追加交付）
 
 **日期：** 2026-05-15
@@ -796,3 +815,42 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 ---
 
 **需要帮助？** 参考 `docs/QUICK_START.md` 或 `docs/READING_INTERFACE_GUIDE.md`
+
+
+
+### v0.4.1-r8-fix 人工验收结果
+
+- [x] 本地查词 popover resize 后滚动不跳页面中心
+  - 结果：通过
+  - 问题：无
+
+- [x] 本地查词 popover 拖拽 + resize 后滚动不回跳
+  - 结果：通过
+  - 问题：无
+
+- [x] 重置位置按钮可重新锚定到选词附近
+  - 结果：通过
+  - 问题：无
+
+- [x] 文章切换进度不回跳
+  - 结果：通过
+  - 问题：无
+
+- [x] 同标题同内容文章去重正常
+  - 结果：通过
+  - 问题：无
+
+- [x] AI 语境解释 popover 未受影响
+  - 结果：通过
+  - 问题：无
+
+- [x] npm.cmd run lint / build / v0.4:smoke 已通过
+  - 结果：通过
+  - 问题：仅有 Vite chunk size warning，不影响通过
+
+### v0.4.1-r8-fix 验收结论
+
+- 结论：通过
+- 是否建议打 tag：是
+- tag 建议：v0.4.1-r8-fix
+- 备注：本版本修复本地查词 popover resize 后滚动跳中心问题，可作为 v0.4.1 Dictionary Provider Layer 的稳定收口版本。

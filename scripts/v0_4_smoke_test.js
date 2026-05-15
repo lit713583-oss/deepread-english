@@ -33,6 +33,9 @@ const coreFiles = [
   'src/lib/dictionary/types.ts',
   'src/lib/dictionary/lookup.ts',
   'src/lib/dictionary/importedDictionary.ts',
+  'src/lib/dictionary/indexedDbDictionary.ts',
+  'src/lib/dictionary/indexedDbEcdictDictionary.ts',
+  'src/lib/dictionary/ecdictParser.ts',
   'src/pages/Reader.tsx',
   'src/pages/ImportArticle.tsx',
   'src/pages/Dashboard.tsx',
@@ -74,8 +77,9 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.1-r8-fix');
+  mustInclude('src/lib/version.ts', '0.4.2-ecdict');
   mustInclude('src/pages/Settings.tsx', 'Dictionary Import');
+  mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
   mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');
@@ -85,6 +89,7 @@ try {
   mustInclude('src/lib/dictionary/lookup.ts', 'generateLemmaCandidates');
   mustInclude('src/lib/dictionary/lookup.ts', "studies: 'study'");
   mustInclude('src/lib/dictionary/lookup.ts', "'species'");
+  mustInclude('src/lib/dictionary/providers.ts', 'indexedDbEcdictDictionaryProvider');
 
   console.log('v0.4 smoke: OK');
 } catch (err) {

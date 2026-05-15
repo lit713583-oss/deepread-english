@@ -1,5 +1,15 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.2 ECDICT Indexed Dictionary Engine
+
+- **版本**：`APP_VERSION` = `0.4.2-ecdict`；`package.json` = `0.4.2-alpha.0`；`APP_LAST_UPDATED` = `2026-05-15`。
+- **IndexedDB 词典引擎**：新增 `src/lib/dictionary/indexedDbDictionary.ts`，基于 IndexedDB 存储大型词典数据，不阻塞主线程，支持分批导入。
+- **ECDICT CSV 导入**：Settings → ECDICT Local Dictionary Engine 可导入 ECDICT CSV（77 万+ 词条），显示导入进度、元信息（来源、许可证、词条数、导入日期）。
+- **查词优先级**：Reader 本地查词顺序为 imported dictionary → ECDICT IndexedDB → built-in dictionary；不调用 AI。
+- **Vocabulary / Review 复用**：加入生词本时自动写入 ECDICT 字段（音标、释义、例句、标签等）；Vocabulary 列表与详情页、Review 答案区优先展示这些字段。
+- **备份策略**：普通备份不导出 ECDICT entries，只导出 meta 信息；用户可重新导入 CSV。
+- **许可证说明**：ECDICT 为 MIT License，来源 https://github.com/skywind3000/ECDICT；请保留原始 LICENSE 与 attribution。
+
 ## v0.4.1-r8-fix Dictionary Popover Manual Position Lock
 
 - **版本**：`APP_VERSION` = `0.4.1-r8-fix`；`package.json` = `0.4.1-alpha.8`；`APP_LAST_UPDATED` = `2026-05-15`。

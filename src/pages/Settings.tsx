@@ -14,6 +14,7 @@ import {
   importLocalDictionaryJson,
   readImportedDictionary,
 } from '../lib/dictionary/importedDictionary';
+import { getDictionaryMeta, clearIndexedDictionary } from '../lib/dictionary/indexedDbDictionary';
 import { persistReaderDisplayPreferences } from '../lib/displaySettings';
 import { storage } from '../lib/storage';
 import { syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
@@ -66,8 +67,12 @@ export function Settings() {
   const [autoSavedFlash, setAutoSavedFlash] = useState(false);
   const [dictionaryImportMessage, setDictionaryImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [importedDictionaryCount, setImportedDictionaryCount] = useState(() => readImportedDictionary().length);
+  const [ecdictMeta, setEcdictMeta] = useState<Awaited<ReturnType<typeof getDictionaryMeta>> | null>(null);
+  const [ecdictImportProgress, setEcdictImportProgress] = useState<{ current: number; total: number } | null>(null);
+  const [ecdictImporting, setEcdictImporting] = useState(false);
   const autoSaveTimerRef = useRef<number | null>(null);
   const dictionaryFileInputRef = useRef<HTMLInputElement | null>(null);
+  const ecdictFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const flashAutoSaved = useCallback(() => {
     setAutoSavedFlash(true);
@@ -158,6 +163,69 @@ export function Settings() {
     clearImportedDictionary();
     setImportedDictionaryCount(0);
     setDictionaryImportMessage({ type: 'success', text: '已清空用户导入词库。' });
+  };
+
+  // Load ECDICT meta on mount
+  useEffect(() => {
+    void getDictionaryMeta().then(setEcdictMeta);
+  }, []);
+
+  const handleEcdictImportFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setDictionaryImportMessage({ type: 'error', text: 'ECDICT 仅支持 CSV 格式文件。' });
+      return;
+    }
+
+    try {
+      setEcdictImporting(true);
+      setEcdictImportProgress({ current: 0, total: 0 });
+      
+      const { importEcdictCsv } = await import('../lib/dictionary/ecdictParser');
+      const result = await importEcdictCsv(file, (current, total) => {
+        setEcdictImportProgress({ current, total });
+      });
+
+      const meta = await getDictionaryMeta();
+      setEcdictMeta(meta);
+
+      const errorMsg = result.errors.length > 0 ? `。错误：${result.errors.slice(0, 3).join('；')}` : '';
+      setDictionaryImportMessage({
+        type: 'success',
+        text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条${errorMsg}`,
+      });
+    } catch (error) {
+      setDictionaryImportMessage({
+        type: 'error',
+        text: `ECDICT 导入失败：${error instanceof Error ? error.message : String(error)}`,
+      });
+    } finally {
+      setEcdictImporting(false);
+      setEcdictImportProgress(null);
+      if (ecdictFileInputRef.current) {
+        ecdictFileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleClearEcdictDictionary = async () => {
+    if (!window.confirm('确定清空 ECDICT 本地词典吗？此操作不可恢复，需要重新导入 CSV 文件。')) {
+      return;
+    }
+
+    try {
+      await clearIndexedDictionary();
+      setEcdictMeta(null);
+      setDictionaryImportMessage({ type: 'success', text: '已清空 ECDICT 本地词典。' });
+    } catch (error) {
+      setDictionaryImportMessage({
+        type: 'error',
+        text: `清空失败：${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
   };
 
   return (
@@ -454,6 +522,101 @@ export function Settings() {
             }}
             className="hidden"
           />
+        </div>
+      </section>
+
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h2 className="setting-card-title">ECDICT Local Dictionary Engine</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {ecdictMeta
+                ? `已导入 ${ecdictMeta.entriesCount.toLocaleString()} 条词条（${new Date(ecdictMeta.importedAt).toLocaleDateString()}）`
+                : '未导入 ECDICT 词典'}
+            </p>
+          </div>
+        </div>
+        <div className="space-y-4">
+          <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-sm leading-6 text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-200">
+            ECDICT 是开源英汉词典数据（MIT License）。可导入大型 CSV 文件，支持 77 万+ 词条。请保留原始 LICENSE 与 attribution。
+            <br />
+            <span className="text-xs opacity-80">来源：https://github.com/skywind3000/ECDICT</span>
+          </p>
+
+          {ecdictImportProgress && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+              <div className="mb-1 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <span>导入进度</span>
+                <span>
+                  {ecdictImportProgress.current.toLocaleString()} / {ecdictImportProgress.total.toLocaleString()}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div
+                  className="h-full bg-blue-600 transition-all duration-300"
+                  style={{
+                    width: `${ecdictImportProgress.total > 0 ? (ecdictImportProgress.current / ecdictImportProgress.total) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => ecdictFileInputRef.current?.click()}
+              disabled={ecdictImporting}
+              className="btn-primary sm:flex-1 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {ecdictImporting ? '导入中...' : '导入 ECDICT CSV'}
+            </button>
+            <button
+              type="button"
+              onClick={handleClearEcdictDictionary}
+              disabled={!ecdictMeta || ecdictImporting}
+              className="btn-danger sm:w-auto sm:px-6 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              清空 ECDICT 词典
+            </button>
+          </div>
+          <input
+            ref={ecdictFileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(event) => {
+              void handleEcdictImportFile(event.target.files?.[0]);
+            }}
+            className="hidden"
+          />
+
+          {ecdictMeta && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">Source:</span>{' '}
+                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.source}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">License:</span>{' '}
+                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.license}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">Entries:</span>{' '}
+                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.entriesCount.toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">Imported:</span>{' '}
+                  <span className="text-slate-900 dark:text-slate-100">{new Date(ecdictMeta.importedAt).toLocaleDateString()}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+            注意：大型 ECDICT 数据不随普通备份导出，可重新导入 CSV。Reader 本地查词会自动使用 ECDICT 数据。
+          </p>
         </div>
       </section>
 

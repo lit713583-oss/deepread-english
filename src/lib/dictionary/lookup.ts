@@ -135,26 +135,68 @@ function lookupProviderSync(provider: DictionaryProvider, candidate: string): Di
   return provider.lookupSync?.(candidate) ?? null;
 }
 
-export function lookupProviderWithCandidates(provider: DictionaryProvider, term: string): DictionaryLookupResult | null {
-  const normalizedQuery = normalizeDictionaryTerm(term);
-  const phrase = normalizedQuery.includes(' ');
-  const exact = lookupProviderSync(provider, normalizedQuery);
-  if (exact?.entry) {
-    return withMatch(exact, phrase ? 'phrase' : 'exact', phrase ? 0.97 : 0.99, normalizedQuery);
-  }
-  if (phrase) {
+async function lookupProviderAsync(provider: DictionaryProvider, candidate: string): Promise<DictionaryLookupResult | null> {
+  if (provider.isEnabled && !provider.isEnabled()) {
     return null;
   }
-  for (const lemma of generateLemmaCandidates(normalizedQuery)) {
-    const lemmaResult = lookupProviderSync(provider, lemma);
-    if (lemmaResult?.entry) {
-      return withMatch(lemmaResult, 'lemma', 0.86, normalizedQuery);
-    }
-  }
-  return null;
+  return await provider.lookup(candidate);
 }
 
 export const buildLemmaCandidates = generateLemmaCandidates;
+
+export async function lookupDictionary(term: string): Promise<DictionaryLookupResult | null> {
+  const normalizedQuery = normalizeDictionaryTerm(term);
+  if (!normalizedQuery) {
+    return null;
+  }
+
+  const providers = getDictionaryProviders();
+  const phrase = normalizedQuery.includes(' ');
+
+  // First try sync providers
+  for (const provider of providers) {
+    if (provider.lookupSync) {
+      const exact = lookupProviderSync(provider, normalizedQuery);
+      if (exact?.entry) {
+        return withMatch(exact, phrase ? 'phrase' : 'exact', phrase ? 0.97 : 0.99, normalizedQuery);
+      }
+    }
+  }
+
+  // Then try async providers
+  for (const provider of providers) {
+    const exact = await lookupProviderAsync(provider, normalizedQuery);
+    if (exact?.entry) {
+      return withMatch(exact, phrase ? 'phrase' : 'exact', phrase ? 0.97 : 0.99, normalizedQuery);
+    }
+  }
+
+  if (!phrase) {
+    // Try lemma matches with sync providers
+    for (const lemma of generateLemmaCandidates(normalizedQuery)) {
+      for (const provider of providers) {
+        if (provider.lookupSync) {
+          const lemmaResult = lookupProviderSync(provider, lemma);
+          if (lemmaResult?.entry) {
+            return withMatch(lemmaResult, 'lemma', 0.86, normalizedQuery);
+          }
+        }
+      }
+    }
+
+    // Then try lemma matches with async providers
+    for (const lemma of generateLemmaCandidates(normalizedQuery)) {
+      for (const provider of providers) {
+        const lemmaResult = await lookupProviderAsync(provider, lemma);
+        if (lemmaResult?.entry) {
+          return withMatch(lemmaResult, 'lemma', 0.86, normalizedQuery);
+        }
+      }
+    }
+  }
+
+  return null;
+}
 
 export function lookupDictionarySync(term: string): DictionaryLookupResult | null {
   const normalizedQuery = normalizeDictionaryTerm(term);
@@ -184,8 +226,4 @@ export function lookupDictionarySync(term: string): DictionaryLookupResult | nul
   }
 
   return null;
-}
-
-export async function lookupDictionary(term: string): Promise<DictionaryLookupResult | null> {
-  return lookupDictionarySync(term);
 }
