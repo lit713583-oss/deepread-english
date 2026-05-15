@@ -1,5 +1,19 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+
+**日期：** 2026-05-16
+
+**范围：** Sentence dock 不再遮挡选中句子、本地查词 popover 重新排版为学习卡结构、词汇详情多上下文显示、词汇详情顶栏和分类修复。
+
+| 能力 | 说明 |
+|------|------|
+| Sentence dock non-overlap | sentence action dock 使用碰撞检测确保不覆盖选中/激活句子；`resolveFloatingPosition` 将 active sentence rect 加入 unsafe zones |
+| Dictionary popover re-layout | 本地查词 popover 改为学习卡结构排版，分区清晰：音标、词性、释义、例句、用法 chips |
+| Multiple contexts display | 同一词在不同句子中出现时显示多个 `contexts[]` 条目，每个 context 保留原文句子+选中文本+AI 解释；`addWordEntry` 按 sentenceId+selectedText 合并 |
+| Vocabulary Detail topbar/classification | 顶栏专业化显示修正；`hasLocal`/`hasAi` 精确化——纯本地无 AI 区、纯 AI 无伪本地、两栏无重复字段 |
+| 工程 | `APP_VERSION` = `0.4.2-r10`；`package.json` = `0.4.2-alpha.9` |
+
 ## v0.4.2-r7 Dictionary UX Stabilization（本轮交付）
 
 **日期：** 2026-05-14

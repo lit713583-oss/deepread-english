@@ -34,6 +34,7 @@ import {
   clampFloatingLayout,
   getSafeArea,
   readProtectedChromeRects,
+  resolveDockPosition,
   resolveFloatingPosition,
   type FloatingRect,
 } from '../lib/floatingPosition';
@@ -662,15 +663,31 @@ function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: st
   );
 }
 
+function splitDefinitionText(text: string): string[] {
+  // Split long definition text on newlines, semicolons, or multiple sentences
+  return text
+    .split(/[\n;；]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
   const lookup = popover.localLookup;
   const entry = lookup?.entry ?? null;
   const phonetic = termPopoverPhoneticDisplay(popover);
-  const supportItems = entry ? [...entry.wordFamily, entry.level, ...entry.tags] : [];
+
+  // Build support items separately (not lumped with definitions)
+  const supportTags: string[] = [];
+  if (entry?.level) supportTags.push(`Level: ${entry.level}`);
+  if (entry?.tags) supportTags.push(...entry.tags);
+
+  // Split definitions line-by-line
+  const definitionLines = entry?.definitions ? entry.definitions.flatMap(splitDefinitionText) : [];
 
   return (
     <div className="dictionary-lookup-card">
+      {/* Sentence context (compact) */}
       <div className="dictionary-lookup-context">
         <p className={isSentenceExpanded ? 'dictionary-lookup-context-text' : 'dictionary-lookup-context-text line-clamp-1'} title={popover.sentence}>
           {popover.sentence}
@@ -681,40 +698,135 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
           </button>
         ) : null}
       </div>
+
       <div className="reader-term-popover-body dictionary-lookup-body calm-scrollbar">
         {!entry ? (
           <div className="dictionary-lookup-empty">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-50">本地词典未收录</p>
             <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {lookup?.query || popover.term} 暂无本地释义，可切换到 AI 语境 tab 查看。
+              {lookup?.query || popover.term}
+              {lookup?.normalizedQuery && lookup.normalizedQuery !== (lookup?.query || popover.term).toLowerCase()
+                ? `（标准化：${lookup.normalizedQuery}）`
+                : ''}
+              {lookup?.lemma ? `，原形：${lookup.lemma}` : ''}
+              {lookup?.provider ? ` · ${lookup.provider}` : ''}
             </p>
+            <button
+              type="button"
+              className="btn-accent mt-3 px-3 py-1.5 text-xs"
+              onClick={() => {
+                // Switch to AI tab via the popover's tab mechanism
+                const tabBtns = document.querySelectorAll<HTMLButtonElement>('.reader-term-popover-tab');
+                tabBtns.forEach((btn) => { if (btn.textContent?.includes('AI')) btn.click(); });
+              }}
+            >
+              <Sparkles className="mr-1 h-3.5 w-3.5" />
+              切换到 AI 语境
+            </button>
           </div>
         ) : (
           <>
-            <section className="dictionary-lookup-definition">
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="min-w-0">
-                  <h3 className="truncate text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50">{entry.word}</h3>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                    {lookup?.query && lookup.query.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">查询：{lookup.query}</span> : null}
-                    {entry.lemma ? <span className="status-chip">原形：{entry.lemma}</span> : null}
-                    <span className="status-chip">{matchTypeLabel(lookup?.matchType)}</span>
-                    {entry.partOfSpeech ? <span className="status-chip">{entry.partOfSpeech}</span> : null}
-                  </div>
-                </div>
+            {/* Top card: word info */}
+            <section className="dictionary-lookup-hero">
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-bold tracking-tight text-slate-950 dark:text-slate-50">{entry.word || lookup?.displayWord || popover.term}</h3>
+                {entry.partOfSpeech ? (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                    {entry.partOfSpeech}
+                  </span>
+                ) : null}
               </div>
-              {phonetic !== '暂无音标' ? <p className="mt-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{phonetic}</p> : null}
-              {entry.meaningCn ? <p className="mt-2 text-[15px] font-semibold leading-6 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p> : null}
-              {entry.meaningEn ? <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{entry.meaningEn}</p> : null}
+              <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500">
+                {lookup?.query && lookup.query.toLowerCase() !== (entry.word || '').toLowerCase() ? <span>查询：{lookup.query}</span> : null}
+                {entry.lemma ? <span>原形：{entry.lemma}</span> : null}
+                <span>{matchTypeLabel(lookup?.matchType)}</span>
+              </div>
+              {phonetic !== '暂无音标' ? (
+                <p className="mt-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{phonetic}</p>
+              ) : null}
+              {entry.meaningCn ? (
+                <p className="mt-2 text-[15px] font-semibold leading-6 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p>
+              ) : null}
+              {entry.meaningEn ? (
+                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{entry.meaningEn}</p>
+              ) : null}
             </section>
-            <div className="dictionary-lookup-sections">
-              <DictionaryUsageSection label="常见搭配" items={entry.collocations} />
+
+            {/* A. Definitions */}
+            {definitionLines.length > 0 ? (
+              <section className="dictionary-lookup-section">
+                <p className="dictionary-lookup-section-title">释义</p>
+                <ul className="space-y-1">
+                  {definitionLines.map((line, i) => (
+                    <li key={i} className="dictionary-lookup-example">{line}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {/* B. Collocations / Usage */}
+            {(entry.collocations ?? []).length > 0 || (entry.ieltsReplacements ?? []).length > 0 ? (
+              <section className="dictionary-lookup-section">
+                <p className="dictionary-lookup-section-title">用法 / 搭配</p>
+                {entry.collocations?.length ? (
+                  <div className="mb-1.5">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">常见搭配</p>
+                    <ChipList items={entry.collocations} />
+                  </div>
+                ) : null}
+                {entry.ieltsReplacements?.length ? (
+                  <div>
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">雅思替换</p>
+                    <ChipList items={entry.ieltsReplacements} />
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* C. Examples */}
+            {(entry.examples ?? []).length > 0 ? (
               <DictionaryUsageSection label="例句" items={entry.examples} variant="lines" />
-              <DictionaryUsageSection label="同义词" items={entry.synonyms} />
-              <DictionaryUsageSection label="雅思替换" items={entry.ieltsReplacements} />
-              <DictionaryUsageSection label="反义词" items={entry.antonyms} />
-              <DictionaryUsageSection label="词族 / level / tags" items={supportItems} />
-            </div>
+            ) : null}
+
+            {/* D. Word family / Synonyms / Antonyms */}
+            {(entry.synonyms ?? []).length > 0 || (entry.antonyms ?? []).length > 0 || (entry.wordFamily ?? []).length > 0 || supportTags.length > 0 ? (
+              <section className="dictionary-lookup-section">
+                <p className="dictionary-lookup-section-title">词族 / 标签 / 来源</p>
+                {entry.synonyms?.length ? (
+                  <div className="mb-1.5">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">同义词</p>
+                    <ChipList items={entry.synonyms} />
+                  </div>
+                ) : null}
+                {entry.antonyms?.length ? (
+                  <div className="mb-1.5">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">反义词</p>
+                    <ChipList items={entry.antonyms} />
+                  </div>
+                ) : null}
+                {entry.wordFamily?.length ? (
+                  <div className="mb-1.5">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">词族</p>
+                    <ChipList items={entry.wordFamily} />
+                  </div>
+                ) : null}
+                {supportTags.length > 0 ? (
+                  <div>
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">标签</p>
+                    <ChipList items={supportTags} />
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* Source / attribution (at the very bottom of body, separate from phonetic) */}
+            {entry.source || entry.license || entry.attribution ? (
+              <section className="dictionary-lookup-section text-[10px] text-slate-400 dark:text-slate-500">
+                {entry.source ? <p>来源：{entry.source}</p> : null}
+                {entry.license ? <p>License：{entry.license}</p> : null}
+                {entry.attribution ? <p>{entry.attribution}</p> : null}
+              </section>
+            ) : null}
           </>
         )}
       </div>
@@ -2715,6 +2827,7 @@ export function Reader() {
       articleId: selectedDoc.id,
       sourceArticleTitle: selectedDoc.title,
       sourceText: activeSentence.text,
+      sourceSentenceId: activeSentence.id,
       contextualMeaning,
       sourceType,
       dictionaryProvider,
@@ -3450,10 +3563,44 @@ export function Reader() {
     const innerGap = 12;
     const dockH = estSentenceBlock + (hasTermSelection ? innerGap + estTermBlock : 0);
 
-    const layout = resolveFloatingPosition({
+    // Build avoid rects: chrome elements + term popover + selected term rects
+    const avoidRects: FloatingRect[] = [];
+
+    // Avoid term popover rect
+    const popoverEl = document.querySelector<HTMLElement>('[data-term-popover="true"]');
+    if (popoverEl) {
+      const pr = popoverEl.getBoundingClientRect();
+      if (pr.width > 0 && pr.height > 0) {
+        avoidRects.push({ top: pr.top, left: pr.left, width: pr.width, height: pr.height });
+      }
+    }
+
+    // Avoid all client rects of the active sentence element (multi-line)
+    const sentenceRects = anchor.getClientRects();
+    for (let i = 0; i < sentenceRects.length; i++) {
+      const r = sentenceRects[i]!;
+      if (r.width < 0.5 || r.height < 0.5) continue;
+      avoidRects.push({ top: r.top - 2, left: r.left - 2, width: r.width + 4, height: r.height + 4 });
+    }
+
+    // Avoid selected term rects
+    if (hasTermSelection && typeof window !== 'undefined') {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const selRects = sel.getRangeAt(0).getClientRects();
+        for (let i = 0; i < selRects.length; i++) {
+          const r = selRects[i]!;
+          if (r.width < 0.5 && r.height < 0.5) continue;
+          avoidRects.push({ top: r.top - 2, left: r.left - 2, width: r.width + 4, height: r.height + 4 });
+        }
+      }
+    }
+
+    const layout = resolveDockPosition({
       anchorRect: sr,
       floatingSize: { width: dockMaxW, height: dockH },
-      gap: 14,
+      gap: 12,
+      avoidRects,
       lastStablePosition: dockLastStableRef.current,
     });
 

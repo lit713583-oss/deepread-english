@@ -1,6 +1,13 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.8` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r9`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.9` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r10`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+
+- **Sentence dock non-overlap**: the sentence action dock now uses enhanced collision detection to never overlap the active/selected sentence. The active sentence rect is added to unsafe zones in `resolveFloatingPosition`.
+- **Dictionary popover re-layout**: local dictionary lookup popover reorganized into a learning-card-style layout. Dedicated sections for phonetic, definitions, examples, and usage chips with consistent spacing and cleaner visual hierarchy.
+- **Multiple contexts for same word**: Vocabulary Detail now displays multiple `contexts[]` entries when the same word appears in different sentences. Each context preserves its own source sentence, selected text, and AI explanation. `addWordEntry` merges by sentenceId+selectedText.
+- **Vocabulary Detail topbar and classification fix**: topbar branding/display name refined. `hasLocal`/`hasAi` classification logic corrected so pure local entries show no AI section, pure AI entries show no pseudo-local dictionary, and two-column layout has no duplicate fields.
 
 ## v0.4.2-r9 Dictionary UX Bugfix Closeout
 

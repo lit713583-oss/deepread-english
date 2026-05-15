@@ -24,6 +24,16 @@
   - Vocabulary Detail 全面重写分类逻辑：`hasLocal`/`hasAi` 精确判断，纯本地不显示 AI 区，纯 AI 不显示伪本地，本地+AI 左右两栏无重复字段。
   - Vocabulary Detail topbar 改为标题栏样式（`vocab-detail-topbar`），返回按钮固定在 sticky topbar 中。
 
+## v0.4.2-r10 Sentence Dock, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+
+- **原因**：v0.4.2-r9 验收反馈指出句子操作条仍有概率遮挡选中句子；本地查词 popover 信息排版不够清晰（音标/释义/例句混合在一起）；同一词在不同句子中的多个上下文记录需要单独展示；Vocabulary Detail 顶栏显示和分类逻辑仍需进一步优化。
+- **处理**：
+  - Sentence dock non-overlap：`resolveFloatingPosition` 将 active sentence rect 加入 unsafe zones，候选位置严格避免覆盖选中/激活句子。
+  - Dictionary popover re-layout：本地查词 popover 内容重新排版为学习卡结构，分区展示音标、词性、释义、例句和用法 chips，视觉层次更干净、信息密度更合理。
+  - Multiple contexts display：Vocabulary Detail 使用 `contexts[]` 字段展示同一词在不同句子中的多个上下文，每个 context 保留原文句子、选中文本和 AI 解释。`addWordEntry` 按 sentenceId+selectedText 合并。
+  - Vocabulary Detail topbar/classification：顶栏专业化显示修复；`hasLocal`/`hasAi` 分类逻辑精确化——纯本地词条不显示 AI 区域、纯 AI 词条不显示伪本地词典、两栏无重复字段。
+- **保留**：v0.4.2-r9 所有能力（popover 遮挡修复、phonetic 字段净化、sentence speech、Vocabulary Detail topbar 重设计等）均保留。
+
 ## v0.4.2-r7 Dictionary UX Stabilization
 
 - **原因**：v0.4.2-r6 人工验收核心功能通过，但 Dictionary UX 有明显问题：AI 语境解释覆盖/替代本地查词卡；Vocabulary Detail 顶部信息滚动消失、右侧 Metadata/Actions 卡片笨重；没有 AI 语境解释的词条仍然显示空 AI 区域。

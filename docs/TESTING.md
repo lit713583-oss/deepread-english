@@ -234,6 +234,95 @@ Use this checklist before tagging a local MVP build.
 - [ ] 文章切换正常。
 - [ ] Popover drag / resize / position lock 正常。
 
+### v0.4.2-r9 人工验收结果
+
+- [ ] Sentence Action Dock 不遮挡选中句子
+  - 结果：未通过
+  - 问题：未查词时 dock 尚可；一旦查词 popover 打开，句子操作条会挪位置并遮挡选中句子。
+
+- [ ] Popover 不遮挡选中词
+  - 结果：未完全通过
+  - 问题：Popover 有时贴近选词，但仍可能配合 dock 造成遮挡，需要统一 collision 处理。
+
+- [x] phonetic 字段不再显示 github.com / URL / MIT / ECDICT
+  - 结果：基本通过
+  - 问题：仍需继续观察，但本轮未再重点发现 /github.com/。
+
+- [x] answer / equipped / affected / environment 查词覆盖
+  - 结果：基本通过
+  - 问题：answer 等词可继续回归测试。
+
+- [x] 句子操作条支持朗读句子
+  - 结果：通过
+  - 问题：无。
+
+- [ ] 同一词不同句子的多个 context 不互相覆盖
+  - 结果：未通过
+  - 问题：同词不同句子生成 AI 并加入生词本后，Vocabulary Detail 里看不到多个上下文记录。
+
+- [ ] Vocabulary Detail 本地词典与 AI 语境分类清晰
+  - 结果：未通过
+  - 问题：存在重复字段、AI 区混入本地词典内容、纯本地词条仍显示 AI 区等问题。
+
+- [ ] Vocabulary Detail sticky topbar 专业化
+  - 结果：未通过
+  - 问题：topbar 仍不像页面标题栏，视觉和内容不统一。
+
+### v0.4.2-r9 验收结论
+
+- 结论：未通过，需要 r10 修复。
+- 是否建议打 tag：不建议。
+- 下一步：v0.4.2-r10 修复 dock 遮挡、popover UI、contexts 显示和 Vocabulary Detail topbar / 分类。
+- 备注：r9 修复了一部分查词和朗读问题，但 Reader dock 与 Vocabulary Detail 仍存在阻断级体验问题。
+
+## v0.4.2-r10 Reader Dock Non-overlap + Dictionary Popover UX + Vocabulary Context Detail Fix（手动测试 — 结果不填）
+
+### Reader 句子操作条不遮挡
+- [ ] 查词后 sentence dock 不遮挡 active sentence
+- [ ] popover 与 dock 同时存在时不遮挡选词
+- [ ] 页面中间选词、跨行选词，dock 不覆盖句子
+- [ ] 打开查词 popover 后 dock 不跳到句子上方或中间
+- [ ] 滚动时 active sentence 仍在视口内，dock 跟随但不遮挡文字
+- [ ] active sentence 移出视口，dock 停在最近安全边界，不跳右下角
+
+### Popover 本地词典内容分区
+- [ ] popover 本地词典内容分区清晰（主释义卡 → 释义 → 用法/搭配 → 例句 → 词族/标签/来源）
+- [ ] 主释义卡显示 word / partOfSpeech / 中文释义 / 英文释义 / 命中方式
+- [ ] 释义区不把所有 definition 堆成巨大段落
+- [ ] 遇 \n、分号、多词性时拆行显示
+- [ ] 例句不和释义混在一起
+- [ ] source URL 只出现在来源区，不出现在音标或释义里
+- [ ] 空状态不撑大（显示词条 + 提示 + 切 AI 按钮）
+- [ ] 底部复制/加入生词本/生成AI按钮稳定可见，不被内容挤走
+- [ ] studies / studying / agriculture / economic 显示清晰可读
+
+### 多 context 可见
+- [ ] 同词不同句子生成 AI 并加入生词本后，Vocabulary Detail 可见多个 context
+- [ ] 后一个 context 不覆盖前一个
+- [ ] 多条 context 用 accordion 显示，默认展开最近一个
+- [ ] 每条 context 显示 sourceSentence / selectedText / AI explanation / metadata
+
+### Vocabulary Detail 分类正确
+- [ ] 纯本地词条无 AI 区
+- [ ] 纯 AI 词条无伪本地区
+- [ ] 本地 + AI 无重复字段
+- [ ] 本地词典栏展示 dictionary data，不混入 AI context
+- [ ] AI context 不出现 phonetic / partOfSpeech / meaningCn / meaningEn（除非 AI Markdown 自然生成）
+
+### Vocabulary Detail topbar 专业化
+- [ ] topbar 像页面标题栏，不像悬浮大卡
+- [ ] 返回按钮 sticky 可见
+- [ ] 滚动 Detail 时 word / actions 一直可见
+- [ ] 视觉：背景 subtle/frosted，只保留底部 hairline，无大圆角，高度克制
+- [ ] topbar 不遮挡下面本地/AI 内容
+
+### 回归
+- [ ] ECDICT 查词正常
+- [ ] 文章切换正常
+- [ ] Popover drag / resize / position lock 正常
+- [ ] 句子朗读正常
+- [ ] Vocabulary 列表正常
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

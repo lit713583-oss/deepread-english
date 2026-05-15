@@ -149,6 +149,87 @@ export function getSafeArea(pad = 8): FloatingBounds {
   };
 }
 
+export function resolveDockPosition(opts: {
+  anchorRect?: FloatingRect | null;
+  floatingSize: Pick<FloatingRect, 'width' | 'height'>;
+  bounds?: FloatingBounds;
+  protectedRects?: FloatingRect[];
+  avoidRects?: FloatingRect[];
+  gap?: number;
+  lastStablePosition?: FloatingRect | null;
+}): FloatingRect {
+  // Like resolveFloatingPosition but prefers BELOW the anchor first (dock should never float above sentence text)
+  const {
+    anchorRect,
+    floatingSize,
+    bounds,
+    protectedRects,
+    avoidRects = [],
+    gap = 12,
+    lastStablePosition,
+  } = opts;
+
+  const chromeRects = protectedRects ?? readProtectedChromeRects();
+  const safeBounds = bounds ?? getSafeArea(8);
+  const width = floatingSize.width;
+  const height = floatingSize.height;
+  const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
+
+  if (!anchorVisible) {
+    if (lastStablePosition) {
+      return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
+    }
+    const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
+    const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
+    return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  }
+
+  const anchorMidX = anchorRect!.left + anchorRect!.width / 2;
+  const safeLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
+  const safeTop = safeBounds.top + gap;
+
+  const unsafeRects = [...chromeRects, ...avoidRects];
+  if (anchorRect && hasVisibleArea(anchorRect)) {
+    unsafeRects.push({
+      top: anchorRect.top - 4,
+      left: anchorRect.left - 4,
+      width: anchorRect.width + 8,
+      height: anchorRect.height + 8,
+    });
+  }
+
+  // Dock-priority candidates: below → bottom boundary → above (last resort) → center
+  const candidates: Array<{ left: number; top: number }> = [
+    // 1. Below anchor, centered
+    { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+    // 2. Below anchor, left-aligned
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+    // 3. Bottom of safe area (temporary dock)
+    { left: anchorMidX - width / 2, top: safeBounds.bottom - height - gap },
+    // 4. Bottom boundary, left-aligned
+    { left: anchorRect!.left, top: safeBounds.bottom - height - gap },
+    // 5. Above anchor, centered (last resort)
+    { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+    // 6. Above anchor, left-aligned
+    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+    // 7. Center of viewport
+    { left: safeLeft, top: Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2) },
+    // 8. Top of safe area
+    { left: safeLeft, top: safeTop },
+  ];
+
+  const anchorPadded = unsafeRects[unsafeRects.length - 1]!;
+  for (const candidate of candidates) {
+    const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    const overlapsAnchor = rectsIntersect(clamped, anchorPadded);
+    if (!overlapsAnchor && !unsafeRects.slice(0, -1).some((r) => rectsIntersect(clamped, r))) {
+      return clamped;
+    }
+  }
+
+  return clampFloatingLayout({ left: safeLeft, top: safeTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+}
+
 export function resolveFloatingPosition({
   anchorRect,
   floatingSize,

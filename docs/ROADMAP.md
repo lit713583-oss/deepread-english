@@ -1,15 +1,14 @@
 # Roadmap
 
-## v0.4.2-r9 Dictionary UX Bugfix Closeout（当前）
+## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish（当前）
 
-- **Popover 遮挡修复**：`resolveFloatingPosition` 增加 selection rect 碰撞检测，候选位置排序确保不盖住选词。
-- **Phonetic 字段净化**：新增 `isValidPhonetic`/`sanitizePhoneticDisplay`，过滤 URL/license/非音标字符串。
-- **Sentence speech**：句子操作条增加“朗读句子”按钮（Web Speech API）。
-- **WordContext 多上下文**：新增 `contexts` 数组，同一词不同句子不互相覆盖。`addWordEntry` 按 sentenceId+selectedText 合并。
-- **Vocabulary Detail 显示修复**：`hasLocal`/`hasAi` 精确判断；纯本地无 AI 区、纯 AI 无伪本地、两栏无重复字段。
-- **Vocabulary Detail topbar 重设计**：标题栏样式替代浮框卡片，返回按钮 sticky。
-- **离线 TTS 调研**：Piper TTS 方案记录在 ALPHA_NOTES，本轮不实现。
-- **工程**：`APP_VERSION` = `0.4.2-r9`；`package.json` = `0.4.2-alpha.8`。
+- **Sentence dock non-overlap**：sentence action dock 使用改进的碰撞检测，active sentence rect 加入 `resolveFloatingPosition` unsafe zones，确保 dock 不覆盖选中/激活句子。
+- **Dictionary popover re-layout**：本地查词 popover 重新排版为学习卡结构，音标/词性/释义/例句/用法 chips 分区清晰，视觉层次更干净。
+- **Multiple contexts display**：同一词在不同句子中出现时分别存储并显示多个 `contexts[]` 条目，各自保留原文句子和 AI 解释。`addWordEntry` 按 sentenceId+selectedText 合并。
+- **Vocabulary Detail topbar/classification**：顶栏专业化显示和 `hasLocal`/`hasAi` 分类逻辑修复；纯本地无 AI 区、纯 AI 无伪本地、两栏无重复字段。
+- **工程**：`APP_VERSION` = `0.4.2-r10`；`package.json` = `0.4.2-alpha.9`。
+
+## v0.4.2-r9 Dictionary UX Bugfix Closeout
 
 ## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech（已验收未通过）
 

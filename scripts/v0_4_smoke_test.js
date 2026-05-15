@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r9');
+  mustInclude('src/lib/version.ts', '0.4.2-r10');
   mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
   mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
   mustInclude('src/types/index.ts', 'WordContext');
@@ -138,6 +138,20 @@ try {
   mustInclude('src/lib/dictionary/lookup.ts', "studies: 'study'");
   mustInclude('src/lib/dictionary/lookup.ts', "'species'");
   mustInclude('src/lib/dictionary/providers.ts', 'indexedDbEcdictDictionaryProvider');
+
+  // v0.4.2-r10: dock positioning decoupled from popover
+  mustInclude('src/lib/floatingPosition.ts', 'resolveDockPosition');
+  mustInclude('src/pages/Reader.tsx', 'resolveDockPosition');
+  mustInclude('src/pages/Reader.tsx', 'sentenceRects');
+  // v0.4.2-r10: popover local tab UI restructured
+  mustInclude('src/pages/Reader.tsx', 'splitDefinitionText');
+  mustInclude('src/pages/Reader.tsx', 'dictionary-lookup-hero');
+  // v0.4.2-r10: multiple contexts display
+  mustInclude('src/pages/VocabularyDetail.tsx', 'ContextAccordion');
+  mustInclude('src/pages/VocabularyDetail.tsx', 'contexts');
+  // v0.4.2-r10: context merge fix
+  mustInclude('src/lib/storage.ts', 'sourceSentenceId');
+  mustInclude('src/pages/Reader.tsx', 'sourceSentenceId: activeSentence.id');
 
   console.log('v0.4 smoke: OK');
 } catch (err) {

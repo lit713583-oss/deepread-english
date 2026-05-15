@@ -452,6 +452,10 @@
     @apply mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-50;
   }
 
+  .dictionary-lookup-hero {
+    @apply rounded-lg border border-slate-200/50 bg-white/55 p-2.5 dark:border-white/10 dark:bg-white/[0.04];
+  }
+
   .dictionary-lookup-definition {
     @apply rounded-lg bg-white/55 p-2.5 dark:bg-white/[0.04];
   }

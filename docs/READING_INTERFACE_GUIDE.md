@@ -16,6 +16,13 @@ src/pages/
 
 ---
 
+## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+
+- **Sentence dock non-overlap**: `resolveFloatingPosition` enhanced to include the active sentence rect in unsafe zones, ensuring the sentence action dock never covers the active/selected sentence text.
+- **Dictionary popover learning-card layout**: local dictionary lookup popover reorganized into a structured learning-card format. Clear dedicated sections for phonetic, part of speech, definitions, examples, and usage chips with consistent spacing and typography.
+- **Multiple contexts in Vocabulary Detail**: the `contexts[]` field on `WordEntry` stores multiple source-sentence records for the same word across different sentences. Vocabulary Detail displays a collapsible list of all contexts, each with its source sentence text and AI explanation (if available). `addWordEntry` merges by sentenceId+selectedText.
+- **Vocabulary Detail topbar polish and classification fix**: sticky topbar displays the word/phrase name with proper branding. `hasLocal`/`hasAi` classification logic corrected: pure local entries show no AI section, pure AI entries show no pseudo-local dictionary, and two-column layout has no duplicate fields.
+
 ## v0.4.2-r7 Dictionary UX Stabilization
 
 - **Reader 查词 Popover Local / AI tabs**：`TermExplanationPopover` 重写为 tab 结构，`LocalDictionaryContent` 和 `AiContextContent` 组件分离。默认 Local tab，AI tab 有缓存直接显示，无缓存显示生成按钮。AI 生成后同一 popover 内可自由切换，不再覆盖本地查词卡。

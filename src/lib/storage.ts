@@ -630,15 +630,19 @@ export const storage = {
       const contexts = existing.contexts ?? [];
 
       // Check if a context with the same sentence already exists
-      const sameContextIdx = contexts.findIndex((c) =>
-        c.sentenceId === newContext.sentenceId && c.selectedText.toLowerCase() === newContext.selectedText.toLowerCase()
-      );
+      // Match by: same sentenceId AND same selectedText (case-insensitive)
+      // Fallback for legacy entries without sentenceId: match by sourceSentence + selectedText
+      const sameContextIdx = contexts.findIndex((c) => {
+        const sameSentence = c.sentenceId === newContext.sentenceId || c.sourceSentence === newContext.sourceSentence;
+        const sameText = c.selectedText.toLowerCase() === newContext.selectedText.toLowerCase();
+        return sameSentence && sameText;
+      });
 
       if (sameContextIdx >= 0) {
-        // Update existing context
+        // Update existing context (keep id, update timestamp)
         contexts[sameContextIdx] = { ...contexts[sameContextIdx], ...newContext, id: contexts[sameContextIdx].id, updatedAt: new Date().toISOString() };
       } else {
-        // Push new context
+        // Push new context — different sentence, keep both
         contexts.push(newContext);
       }
 
@@ -684,6 +688,7 @@ export const storage = {
       sourceType: params.sourceType ?? (params.contextualMeaning ? 'ai_context' : 'local_dictionary'),
       dictionaryProvider: params.dictionaryProvider ?? dictionaryPatch.dictionaryProvider,
       aiContextMetadata: params.aiContextMetadata,
+      contexts: [newContext],
       status: 'new',
     };
 
