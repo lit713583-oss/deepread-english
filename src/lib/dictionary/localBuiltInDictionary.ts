@@ -195,6 +195,7 @@ export function normalizeBuiltInEntry(seed: BuiltInEntrySeed): DictionaryEntry {
   const meaningEn = seed.meaningEn.trim();
   return {
     word: seed.word,
+    normalizedWord: seed.word.toLowerCase().trim().replace(/\s+/g, ' '),
     lemma,
     phonetic: seed.phonetic ?? '',
     ipa: seed.ipa ?? seed.phonetic ?? '',

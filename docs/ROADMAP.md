@@ -1,14 +1,18 @@
 # Roadmap
 
-## v0.4.2-r3 Dictionary Import Button Wiring Fix（当前）— 待人工验收
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix（当前）— 待人工验收
 
-- **导入入口隔离**：ECDICT 和 Custom Small Dictionary Import 使用完全独立的 refs、handlers、states、error messages，互不污染。
-- **ECDICT guard 修复**："检测到这像是 ECDICT CSV" 提示只出现在 Custom 区域，不再出现在 ECDICT 区域。
-- **按钮 wiring 修复**：Custom 导入按钮确保 `type="button"`、onClick 触发 file input click、onChange 调用 custom handler。
-- **ECDICT 字段验证**：ECDICT 导入时先验证 CSV header 包含 word / translation / definition，不匹配时显示专属错误。
-- **文件输入重置**：每次处理后 `event.currentTarget.value = ''`。
-- **错误分区**：ECDICT errors 只在 ECDICT card，Custom errors 只在 Custom card。
-- **工程**：`APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2`。
+- **BOM 处理**：CSV header `﻿word` (UTF-8 BOM) 正确识别；PapaParse `transformHeader` 使用 `normalizeCsvHeaderKey`。
+- **KeyPath 校验**：entries 写入前过滤无 `normalizedWord` 条目；aliases 写入前过滤无 `normalizedAlias` / `normalizedWord` 条目。
+- **Alias 键名规范化**：Alias 对象键名统一为 `normalizedAlias` / `normalizedWord`，匹配 IndexedDB schema。
+- **Exchange 过滤**：`parseEcdictExchange` 过滤空字符串、`#NAME?`、null/undefined。
+- **原子导入**：`clearIndexedDictionary()` 先清后导，全量成功后写 meta。
+- **错误提示**：原始 IDB keyPath 错误转译为可读中文。
+- **工程**：`APP_VERSION` = `0.4.2-r4`；`package.json` = `0.4.2-alpha.3`。
+
+## v0.4.2-r3 Dictionary Import Button Wiring Fix（已验收未通过）
+
+- **导入入口隔离**、**ECDICT guard 修复**、**按钮 wiring 修复** 等。
 
 ## v0.4.2-r2 ECDICT Import Reliability + UX Guard（已验收未通过）
 

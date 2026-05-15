@@ -200,9 +200,9 @@ export function Settings() {
     }
 
     try {
-      // Validate that headers look like ECDICT CSV
-      const headerSlice = await file.slice(0, 2048).text();
-      const firstLine = headerSlice.split('\n')[0].toLowerCase();
+      // Validate that headers look like ECDICT CSV (strip BOM first)
+      const headerSlice = (await file.slice(0, 2048).text()).replace(/^\uFEFF/, '');
+      const firstLine = headerSlice.split('\n')[0].toLowerCase().trim();
       const ecdictFields = ['word', 'translation', 'definition'];
       const missingFields = ecdictFields.filter(f => !firstLine.includes(f));
       if (missingFields.length > 0) {
@@ -232,9 +232,18 @@ export function Settings() {
         text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名，跳过 ${result.skipped} 条${corruptedWarning}${errorMsg}`,
       });
     } catch (error) {
+      const rawMessage = error instanceof Error ? error.message : String(error);
+      console.error('ECDICT import error:', error);
+
+      let userMessage = rawMessage;
+      // Translate raw IndexedDB keypath errors to readable messages
+      if (rawMessage.includes("Failed to execute 'put' on 'IDBObjectStore'") || rawMessage.includes('key path did not yield a value')) {
+        userMessage = 'ECDICT 写入 IndexedDB 失败：某条词条缺少 normalizedWord 或 alias 缺少 normalizedAlias。请检查 CSV header 是否为原始 ECDICT 格式（word, phonetic, definition, translation, pos, collins, oxford, tag, bnc, frq, exchange）。';
+      }
+
       setEcdictImportMessage({
         type: 'error',
-        text: `ECDICT 导入失败：${error instanceof Error ? error.message : String(error)}`,
+        text: `ECDICT 导入失败：${userMessage}`,
       });
     } finally {
       setIsEcdictImporting(false);

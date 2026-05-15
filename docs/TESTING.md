@@ -2,6 +2,30 @@
 
 Use this checklist before tagging a local MVP build.
 
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath（手动测试 — 结果不填）
+
+### ECDICT CSV with UTF-8 BOM
+- [ ] 准备或使用带 UTF-8 BOM 的小型 ecdict-test.csv（header 第一列为 `﻿word`）。
+- [ ] 点击 ECDICT "导入 ECDICT CSV"，选择此文件。
+- [ ] 导入成功，不显示 IndexedDB keyPath 错误（`Failed to execute 'put' on 'IDBObjectStore'...`）。
+- [ ] 导入完成后显示 entriesCount / aliasesCount / importedAt。
+- [ ] Reader 中查词能命中 ECDICT 导入的词条。
+
+### ECDICT entries / aliases KeyPath 校验
+- [ ] 在 DevTools → Application → IndexedDB → deepread-dictionary 中检查 entries store，所有记录均有 `normalizedWord` 字段。
+- [ ] 在 aliases store 中，所有记录均有 `normalizedAlias` 和 `normalizedWord` 字段。
+- [ ] 无 `#name?` 记录出现在 entries 或 aliases store 中。
+
+### ECDICT 导入失败不回写成功 meta
+- [ ] 导入无效文件时，错误显示后可读中文提示（非 raw `IDBObjectStore` 错误）。
+- [ ] 失败后 Settings 不显示 "已导入" 状态。
+- [ ] 再次导入有效 ECDICT CSV 可成功。
+
+### Custom 区域不受影响
+- [ ] Custom "导入自定义 JSON / CSV 小词库" 导入普通 JSON 小词库正常。
+- [ ] ECDICT guard 提示只出现在 Custom 区域。
+- [ ] ECDICT 区域不显示 Custom 的 guard 提示。
+
 ## v0.4.2-r3 Dictionary Import Button Wiring（手动测试 — 结果不填）
 
 ### Settings - ECDICT Local Dictionary Engine

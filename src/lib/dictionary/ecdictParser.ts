@@ -3,6 +3,10 @@ import { normalizeTerm } from './lookup';
 
 type EcdictRow = Record<string, string>;
 
+function normalizeCsvHeaderKey(key: string): string {
+  return key.replace(/^\uFEFF/, '').trim();
+}
+
 // Part of speech inference patterns from translation
 const POS_PATTERNS = [
   /^n\.\s*/i,
@@ -141,6 +145,13 @@ export function parseEcdictTags(
   return { tags: [...new Set(tags)], level };
 }
 
+function isValidEcdictWord(s: string): boolean {
+  if (!s || !s.trim()) return false;
+  const trimmed = s.trim();
+  if (trimmed === '#NAME?' || trimmed === '#name?' || trimmed === '') return false;
+  return true;
+}
+
 export function parseEcdictExchange(exchange: string): {
   lemma?: string;
   aliases: string[];
@@ -159,7 +170,7 @@ export function parseEcdictExchange(exchange: string): {
     if (colonIndex !== -1 && colonIndex < part.length - 1) {
       const type = part.substring(0, colonIndex).trim();
       const word = part.substring(colonIndex + 1).trim();
-      if (word) {
+      if (isValidEcdictWord(word)) {
         aliases.push(word);
 
         // Type '0' indicates the lemma
@@ -228,6 +239,9 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
   }
 
   const normalizedWord = normalizeTerm(word);
+  if (!normalizedWord || normalizedWord === '#name?') {
+    return null;
+  }
   const meaningEn = definitionsEn.length > 0 ? definitionsEn.join('; ') : definition;
 
   // Parse detail field for examples and collocations
@@ -250,6 +264,7 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
 
   return {
     word,
+    normalizedWord,
     lemma: lemma || normalizedWord,
     phonetic,
     ipa: phonetic,
@@ -298,6 +313,10 @@ export async function importEcdictCsv(
           return;
         }
 
+        // Clear any stale data before importing
+        const { clearIndexedDictionary } = await import('./indexedDbDictionary');
+        await clearIndexedDictionary();
+
         // Dynamically import PapaParse
         const Papa = await import('papaparse');
         
@@ -305,6 +324,7 @@ export async function importEcdictCsv(
           header: true,
           skipEmptyLines: true,
           dynamicTyping: false,
+          transformHeader: normalizeCsvHeaderKey,
         });
 
         if (parseResult.errors.length > 0) {
@@ -324,7 +344,7 @@ export async function importEcdictCsv(
         for (let i = 0; i < rows.length; i += batchSize) {
           const batch = rows.slice(i, i + batchSize);
           const entries: DictionaryEntry[] = [];
-          const allAliases: Array<{ alias: string; word: string }> = [];
+          const allAliases: Array<{ normalizedAlias: string; normalizedWord: string }> = [];
 
           for (let j = 0; j < batch.length; j++) {
             const rowIndex = i + j;
@@ -345,10 +365,18 @@ export async function importEcdictCsv(
                 // Collect aliases from exchange field
                 const { aliases } = parseEcdictExchange(row.exchange || '');
                 for (const alias of aliases) {
-                  if (alias !== entry.word) {
-                    allAliases.push({ 
-                      alias: normalizeTerm(alias), 
-                      word: normalizeTerm(entry.word) 
+                  const normalizedAlias = normalizeTerm(alias);
+                  const normalizedWord = normalizeTerm(entry.word);
+                  if (
+                    normalizedAlias &&
+                    normalizedWord &&
+                    normalizedAlias !== normalizedWord &&
+                    normalizedAlias !== '#name?' &&
+                    normalizedWord !== '#name?'
+                  ) {
+                    allAliases.push({
+                      normalizedAlias,
+                      normalizedWord,
                     });
                   }
                 }

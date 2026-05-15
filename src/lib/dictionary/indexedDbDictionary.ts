@@ -103,12 +103,24 @@ export async function upsertDictionaryEntriesBatch(entries: DictionaryEntry[]): 
     return;
   }
 
+  const validEntries = entries.filter((e) => {
+    if (!e.normalizedWord || e.normalizedWord === '#name?') {
+      console.error('Skipping entry with missing normalizedWord', e.word);
+      return false;
+    }
+    return true;
+  });
+
+  if (validEntries.length === 0) {
+    return;
+  }
+
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction([ENTRIES_STORE], 'readwrite');
     const store = transaction.objectStore(ENTRIES_STORE);
 
-    for (const entry of entries) {
+    for (const entry of validEntries) {
       store.put(entry);
     }
 
@@ -186,8 +198,24 @@ export async function lookupIndexedDictionary(term: string): Promise<DictionaryE
   }
 }
 
-export async function upsertAliasBatch(aliases: Array<{ alias: string; word: string }>): Promise<void> {
+export async function upsertAliasBatch(aliases: Array<{ normalizedAlias: string; normalizedWord: string }>): Promise<void> {
   if (aliases.length === 0) {
+    return;
+  }
+
+  const validAliases = aliases.filter((a) => {
+    if (!a.normalizedAlias || a.normalizedAlias === '#name?') {
+      console.error('Skipping alias with missing normalizedAlias', a);
+      return false;
+    }
+    if (!a.normalizedWord || a.normalizedWord === '#name?') {
+      console.error('Skipping alias with missing normalizedWord', a);
+      return false;
+    }
+    return true;
+  });
+
+  if (validAliases.length === 0) {
     return;
   }
 
@@ -196,8 +224,8 @@ export async function upsertAliasBatch(aliases: Array<{ alias: string; word: str
     const transaction = db.transaction([ALIASES_STORE], 'readwrite');
     const store = transaction.objectStore(ALIASES_STORE);
 
-    for (const { alias, word } of aliases) {
-      store.put({ normalizedAlias: alias, normalizedWord: word });
+    for (const alias of validAliases) {
+      store.put(alias);
     }
 
     transaction.oncomplete = () => resolve();

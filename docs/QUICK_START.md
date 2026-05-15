@@ -1,8 +1,19 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix
+
+- **版本**：`APP_VERSION` = `0.4.2-r4`；`package.json` = `0.4.2-alpha.3`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **BOM 处理**：CSV header `﻿word` (UTF-8 BOM) 现在通过 `normalizeCsvHeaderKey` 和 PapaParse `transformHeader` 正确识别。
+- **KeyPath 校验**：`upsertDictionaryEntriesBatch` 写入前过滤缺少 `normalizedWord` 的条目；`upsertAliasBatch` 写入前过滤缺少 `normalizedAlias` 或 `normalizedWord` 的别名。无效条目跳过并 `console.error`，不引发崩溃。
+- **Alias 键名规范化**：Alias 对象统一使用 `normalizedAlias` / `normalizedWord` 键名，匹配 IndexedDB alias store 的 schema。
+- **Exchange 解析**：`parseEcdictExchange` 过滤空字符串、`#NAME?`、null/undefined。
+- **原子导入**：每次导入前先 `clearIndexedDictionary()`，仅在全量成功后写入 meta，失败不留下半坏状态。
+- **错误提示**：原始 `IDBObjectStore` keyPath 错误被转译为可读中文提示。
+- **保留 v0.4.2-r3**：导入入口完全隔离、ECDICT guard 只在 Custom 区域、按钮 wiring 修复、错误分区。
+
 ## v0.4.2-r3 Dictionary Import Button Wiring Fix
 
-- **版本**：`APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **版本**：历史 `APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2`。
 - **导入入口完全隔离**：ECDICT Local Dictionary Engine 和 Custom Small Dictionary Import 使用完全独立的 file input ref、button handler、import handler、loading state、progress state、error state、success state。
 - **ECDICT guard 显示修复**："检测到这像是 ECDICT CSV" 提示只出现在 Custom Small Dictionary Import 区域，ECDICT 区域永远不会显示此提示。
 - **按钮 wiring 修复**：Custom 导入按钮 `type="button"`，点击触发 `customDictionaryFileInputRef.current?.click()`，隐藏 input 存在且 onChange 调用 `handleImportCustomDictionary`。

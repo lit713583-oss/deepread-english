@@ -47,6 +47,7 @@ export function normalizeLocalDictionaryEntry(input: EntryInput): DictionaryEntr
 
   return {
     word,
+    normalizedWord: word.toLowerCase().trim().replace(/\s+/g, ' '),
     lemma,
     phonetic,
     ipa,

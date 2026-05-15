@@ -1,20 +1,24 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
-## v0.4.2-r3 Dictionary Import Button Wiring Fix（本轮交付）
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix（本轮交付）
 
 **日期：** 2026-05-14
 
-**范围：** 修复 Settings 两个词典导入入口的按钮 wiring 和错误显示串线问题。
+**范围：** 修复 UTF-8 BOM 导致的 IndexedDB keyPath 写入错误，增加 entries/aliases 写入前的防御性校验，确保小型 ecdict-test.csv 导入成功。
 
 | 能力 | 说明 |
 |------|------|
-| 导入入口完全隔离 | ECDICT 和 Custom Small Dictionary Import 使用完全独立的 file input ref、button handler、import handler、loading state、progress state、error state、success state |
-| ECDICT guard 显示修复 | "检测到这像是 ECDICT CSV" 提示只出现在 Custom 区域，不再出现在 ECDICT 区域 |
-| Custom import 按钮 wiring | 按钮 `type="button"`、onClick 触发 `customDictionaryFileInputRef.current?.click()`、隐藏 input 存在且 onChange 调用 `handleImportCustomDictionary` |
-| ECDICT 字段验证 | ECDICT 导入前用 `file.slice(0, 2048)` 验证 CSV header 包含 word / translation / definition，不匹配时显示专属错误 |
-| 文件输入重置 | onChange 后 `event.currentTarget.value = ''` |
-| 错误分区 | ECDICT errors 只在 ECDICT card，Custom errors 只在 Custom card，互不串线 |
-| 工程 | `APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2` |
+| CSV BOM 处理 | `normalizeCsvHeaderKey` 去掉 `﻿`，PapaParse `transformHeader` 使用此函数；`﻿word` 被正确识别为 `word` |
+| entries KeyPath 校验 | `parseEcdictCsvRow` 返回 null for 空 `normalizedWord`；`upsertDictionaryEntriesBatch` 写入前 `filter(e => e.normalizedWord)` 二次防御 |
+| aliases KeyPath 校验 | Alias 对象键名 `normalizedAlias`/`normalizedWord`；`upsertAliasBatch` 写入前校验两个字段均非空且非 `#name?` |
+| Exchange 解析过滤 | `isValidEcdictWord` 过滤空字符串、`#NAME?`、null/undefined |
+| 原子导入 | `importEcdictCsv` 开始时 `clearIndexedDictionary()`，全量成功后写 meta |
+| 错误翻译 | Settings.tsx catch 中翻译 `IDBObjectStore` keyPath 错误为可读中文 |
+| 工程 | `APP_VERSION` = `0.4.2-r4`；`package.json` = `0.4.2-alpha.3` |
+
+## v0.4.2-r3 Dictionary Import Button Wiring Fix（已验收未通过）
+
+**范围：** 导入入口隔离、按钮 wiring、错误分区。
 
 ## v0.4.2 ECDICT Indexed Dictionary Engine（追加交付）
 

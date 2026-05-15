@@ -6,20 +6,25 @@
 
 ---
 
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix
+
+- **原因**：v0.4.2-r3 人工验收失败。导入小型 ecdict-test.csv 时报 `Failed to execute 'put' on 'IDBObjectStore': Evaluating the object store's key path did not yield a value.` 错误。
+- **根因分析**：CSV header 第一列带 UTF-8 BOM (`﻿word` 而非 `word`)，导致 `row.word` 为 undefined → `normalizedWord` 为空 → 写入 IndexedDB entries store 时缺少 keyPath 字段。Alias 对象使用 `alias`/`word` 键名而非 `normalizedAlias`/`normalizedWord`，写入 aliases store 时同样缺少 keyPath。
+- **处理**：
+  - `ecdictParser.ts` 新增 `normalizeCsvHeaderKey` 函数，去掉 header key 开头的 BOM 字符，PapaParse 使用 `transformHeader` 选项。
+  - `parseEcdictCsvRow` 增加 `normalizedWord` 非空校验，为空或 `#name?` 时返回 null。
+  - `parseEcdictExchange` 增加 `isValidEcdictWord` 过滤，排除空字符串、`#NAME?` 等。
+  - Alias 收集使用 `normalizedAlias` / `normalizedWord` 键名，增加非空和 `#name?` 校验。
+  - `indexedDbDictionary.ts` 中 `upsertDictionaryEntriesBatch` 写入前过滤无 `normalizedWord` 条目。`upsertAliasBatch` 写入前过滤无 `normalizedAlias` / `normalizedWord` 条目，接受 `normalizedAlias`/`normalizedWord` 键名。
+  - `importEcdictCsv` 开始时先 `clearIndexedDictionary()`，仅在全量成功后写 meta，失败不留下半坏状态。
+  - `Settings.tsx` header 验证增加 BOM 剥离；catch 中翻译原始 IDB `put` 错误为可读中文。
+- **保留**：v0.4.2-r3 导入入口隔离、v0.4.2-r2 IndexedDB storage / ECDICT import / Dictionary Provider Layer。
+
 ## v0.4.2-r3 Dictionary Import Button Wiring Fix
 
 - **原因**：v0.4.2-r2 人工验收失败。Custom import 按钮点着没反应；ECDICT guard 提示出现在 ECDICT 区域而非 Custom 区域；两个导入入口共用 `dictionaryImportMessage` / `fileInputRef` / `handleDictionaryImport` 等状态导致串线。
-- **处理**：
-  - 完全隔离两个导入入口：各自的 file input ref、button handler、import handler、loading state、progress state、error state、success state。
-  - ECDICT guard 只在 Custom 区域的 `handleImportCustomDictionary` 中检测并显示，使用独立的 `customDictionaryMessage` 状态。
-  - ECDICT 区域使用独立的 `ecdictImportMessage` 状态，永远不显示 Custom 的 guard 提示。
-  - ECDICT 导入前先验证 CSV header（word / translation / definition），不匹配时显示 “这不像原始 ECDICT CSV”。
-  - 文件输入 onChange 中重置 `event.currentTarget.value`。
-- **命名规范**：
-  - ECDICT：`ecdictFileInputRef`、`handleImportEcdictCsv`、`isEcdictImporting`、`ecdictProgress`、`ecdictImportMessage`
-  - Custom：`customDictionaryFileInputRef`、`handleImportCustomDictionary`、`customDictionaryMessage`
-- **保留**：v0.4.2-r2 的所有能力（IndexedDB storage、ECDICT CSV import、Dictionary Provider Layer、Vocabulary/Review reuse、Backup strategy）均保留。
-- **待观察**：实际导入大型 ECDICT CSV（77 万+ 词条）时的性能和内存占用；Custom import 连续多次导入不同文件时的状态清理。
+- **处理**：完全隔离两个导入入口：各自的 file input ref、button handler、import handler、loading state、progress state、error state、success state。ECDICT guard 只在 Custom 区域显示。
+- **保留**：v0.4.2-r2 的所有能力均保留。
 
 ## v0.4.2-r2 ECDICT Import Reliability + UX Guard
 

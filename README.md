@@ -1,20 +1,25 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.2` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r3`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.3` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r4`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix
+
+- **Fixed UTF-8 BOM handling**: CSV header `﻿word` (with BOM) is now correctly recognized via `normalizeCsvHeaderKey` and PapaParse `transformHeader`.
+- **Fixed IndexedDB keyPath errors**: `upsertDictionaryEntriesBatch` filters entries missing `normalizedWord`; `upsertAliasBatch` filters aliases missing `normalizedAlias` or `normalizedWord`. Invalid entries are skipped with `console.error` instead of crashing the import.
+- **Alias key normalization**: Alias objects now use `normalizedAlias`/`normalizedWord` keys matching the IndexedDB alias store schema.
+- **Exchange parsing**: `parseEcdictExchange` rejects empty strings, `#NAME?`, and null/undefined values.
+- **Atomic import**: `clearIndexedDictionary()` is called before each import; meta is only written on full success so failed imports don't leave stale data.
+- **Error messages**: Raw `IDBObjectStore` keypath errors are translated to readable Chinese messages with troubleshooting hints.
+- **v0.4.2-r3 (retained)**: Fully isolated import entry points, ECDICT guard only in Custom area, button wiring fix, error partitioning.
 
 ## v0.4.2-r3 Dictionary Import Button Wiring Fix
 
 - **ECDICT and Custom Small Dictionary Import are now fully isolated** with separate file input refs, button handlers, import handlers, loading/progress states, and error/success messages.
 - ECDICT guard message ("检测到这像是 ECDICT CSV...") now only appears in the Custom Small Dictionary Import section, never in the ECDICT section.
-- ECDICT section validates CSV headers before importing and shows its own error ("这不像原始 ECDICT CSV...") for invalid files.
-- Custom import button wiring fixed: `type="button"`, hidden file input with proper `accept`, `onChange` calls dedicated handler, file input resets after selection.
-- Both sections reset file input value after each import so the same file can be re-selected.
+- ECDICT section validates CSV headers before importing and shows its own error for invalid files.
+- Custom import button wiring fixed.
+- Both sections reset file input value after each import.
 - Error messages are strictly partitioned: ECDICT errors only appear in ECDICT card, Custom errors only in Custom card.
-- **v0.4.2-r2 improvements (retained):**
-  - Fixed page refresh issue during ECDICT import.
-  - Enhanced import reliability with progress tracking and validation.
-  - Added protection against mistakenly importing ECDICT CSV into Custom Dictionary Import.
-  - ECDICT area moved above Custom Dictionary Import for better UX.
 
 ## v0.4.2 ECDICT Indexed Dictionary Engine
 

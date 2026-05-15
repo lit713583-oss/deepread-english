@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r3');
+  mustInclude('src/lib/version.ts', '0.4.2-r4');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
@@ -85,6 +85,21 @@ try {
   mustInclude('src/pages/Settings.tsx', 'customDictionaryFileInputRef');
   mustInclude('src/pages/Settings.tsx', 'handleImportEcdictCsv');
   mustInclude('src/pages/Settings.tsx', 'handleImportCustomDictionary');
+
+  // v0.4.2-r4: BOM handling in ecdictParser
+  mustInclude('src/lib/dictionary/ecdictParser.ts', 'normalizeCsvHeaderKey');
+  // transformHeader is used in PapaParse config with normalizeCsvHeaderKey
+  const ecdictParserContent = readUtf8('src/lib/dictionary/ecdictParser.ts');
+  if (!ecdictParserContent.includes('transformHeader') || !ecdictParserContent.includes('normalizeCsvHeaderKey')) {
+    throw new Error('ecdictParser.ts missing BOM-safe transformHeader');
+  }
+
+  // v0.4.2-r4: keyPath guards in indexedDbDictionary
+  mustInclude('src/lib/dictionary/indexedDbDictionary.ts', 'validEntries');
+  mustInclude('src/lib/dictionary/indexedDbDictionary.ts', 'validAliases');
+  mustInclude('src/lib/dictionary/indexedDbDictionary.ts', 'normalizedAlias');
+  mustInclude('src/lib/dictionary/indexedDbDictionary.ts', 'normalizedWord');
+
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
   mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');

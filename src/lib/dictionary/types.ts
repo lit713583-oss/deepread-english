@@ -6,6 +6,7 @@ export type DictionaryMatchType = 'exact' | 'lemma' | 'phrase' | 'fuzzy' | 'none
 
 export type DictionaryEntry = {
   word: string;
+  normalizedWord: string;
   lemma: string;
   phonetic: string;
   ipa: string;
