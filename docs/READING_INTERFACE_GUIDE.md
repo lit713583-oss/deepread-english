@@ -16,6 +16,11 @@ src/pages/
 
 ---
 
+## v0.4.1-r6：Floating Layer Safe Positioning + Article Identity by ID
+
+- **Safe positioning**：统一使用 `src/lib/floatingPosition.ts` 中的 `resolveFloatingPosition` 和 `clampFloatingLayout`。所有浮动层（dock, popover）均基于 viewport 坐标，并严格避开 `[data-app-topbar]`, `[data-reader-article-heading]`, `[data-reader-tools-header]`。
+- **Article identity**：Reader、Library、Dashboard 及 Storage 逻辑全面收敛到 `article.id`。同标题文章现在拥有独立 ID，进度与笔记互不干扰。
+
 ## v0.4.1-r5：Dictionary Popover Safe Position + Size Memory + Compact UI
 
 - 本地查词 popover 继续挂到 `document.body` portal，并明确用 viewport `fixed` 坐标；定位来源使用 `getBoundingClientRect()`，不依赖 document scroll 坐标。

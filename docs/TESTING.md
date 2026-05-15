@@ -20,6 +20,16 @@ Use this checklist before tagging a local MVP build.
 - Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
+## v0.4.1-r6 Manual Tests (do not pre-fill pass/fail)
+
+- Floating layer safe positioning: open sentence action dock and local dictionary popover, scroll the Reader body, and confirm they never jump to the page top or cover the DeepRead English topbar.
+- Article heading safety: while the popover is open, scroll enough that the center article heading/progress is sticky; confirm the popover stays below it or clamps away from it.
+- Reader Tools safety: open 本地查词 near the right side, scroll the right Reader Tools panel, and confirm the popover does not cover the Reader Tools header.
+- Drag semantics: drag the popover to a custom position, then scroll Reader body/right panel/left panel; it should only clamp inside the safe area and must not jump back to the selected word.
+- Resize memory: resize the local dictionary card, close it, look up another word, and confirm the new card uses the last width/height while staying inside the viewport.
+- Same-title articles: import two articles with the exact same title. Confirm Library shows two separate cards. Confirm Reader left list shows two items. Click each one and confirm URL `?doc=` changes to different IDs. Confirm progress is saved independently for each.
+- Delete isolation: delete one of the same-title articles and confirm the other remains intact with its own progress and notes.
+
 ## v0.4.1-r5 Manual Tests (do not pre-fill pass/fail)
 
 - Local lookup safe top: open 本地查词, scroll the Reader article body with the mouse wheel, and confirm the popover never jumps to the page top or covers DeepRead English topbar.

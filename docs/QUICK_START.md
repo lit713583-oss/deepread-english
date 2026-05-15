@@ -1,5 +1,12 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID
+
+- **版本**：`APP_VERSION` = `0.4.1-r6`；`package.json` = `0.4.1-alpha.5`；`APP_LAST_UPDATED` = `2026-05-15`。
+- **Safe positioning**：统一使用 `src/lib/floatingPosition.ts` 进行定位。句子 dock 和本地查词 popover 均使用 `position: fixed`，并通过 `getSafeArea` 避开顶栏、文章标题 heading 和 Reader Tools header。滚动时不再跳到页面顶部或遮挡标题。
+- **Article identity**：彻底修复同标题文章被识别为同一篇的问题。所有逻辑（切换、进度、删除、URL）现在严格基于 `article.id`。导入同标题文章会生成不同 ID 并作为独立文档处理。
+- **保留 r5/r4/r3/r2**：本地查词 popover resize 尺寸记忆、Reader 三栏 chrome 去卡片化、文章切换稳定性、lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI、AI 语境解释手动触发、删除当前文章安全逻辑均保留。
+
 ## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI
 
 - **版本**：`APP_VERSION` = `0.4.1-r5`；`package.json` = `0.4.1-alpha.4`；`APP_LAST_UPDATED` = `2026-05-14`。

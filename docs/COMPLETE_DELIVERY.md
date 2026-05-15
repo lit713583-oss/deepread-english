@@ -1,5 +1,23 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID（追加交付）
+
+**日期：** 2026-05-15
+
+**范围：** 修复浮动层定位遮挡标题栏问题，以及同标题文章身份识别阻断 bug。
+
+| 能力 | 说明 |
+|------|------|
+| Safe Positioning Helper | 统一使用 `src/lib/floatingPosition.ts` 的 `resolveFloatingPosition` 和 `clampFloatingLayout`。所有浮动层均基于 viewport fixed 坐标，严格避开 `[data-app-topbar]`, `[data-reader-article-heading]`, `[data-reader-tools-header]` |
+| No Jump to Top | 滚动 Reader 正文、左栏或右栏时，句子 dock 和本地查词 popover 不再跳到页面顶部，也不会遮住文章标题 heading |
+| Manual Drag Clamp | 拖拽或 resize 后，滚动只做 safe area clamp，不回跳到选词旁或默认位置 |
+| Article Identity by ID | 彻底移除按 title 识别文章的逻辑。Reader、Library、Dashboard 及 Storage 的所有切换、进度、删除操作现在严格基于 `article.id` |
+| Same-title Articles | 导入两篇同标题文章会生成不同 ID，在 Library 和 Reader 中显示为两个独立卡片，进度与笔记互不干扰 |
+| Retained Features | r5/r4/r3/r2 的所有能力（resize 记忆、chrome 去卡片化、lemma lookup、Dictionary Provider Layer 等）均保留 |
+| 工程 | `APP_VERSION` = `0.4.1-r6`；`package.json` = `0.4.1-alpha.5` |
+
+---
+
 ## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI（追加交付）
 
 **日期：** 2026-05-14

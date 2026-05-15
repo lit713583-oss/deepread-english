@@ -1,6 +1,16 @@
 # Roadmap
 
-## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI（当前）— 待人工验收
+## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID（当前）— 待人工验收
+
+- **Safe positioning**：统一使用 `src/lib/floatingPosition.ts` 进行定位。句子 dock 和本地查词 popover 均使用 `position: fixed`，并通过 `getSafeArea` 避开顶栏、文章标题 heading 和 Reader Tools header。
+- **No Jump to Top**：滚动 Reader 正文、左栏或右栏时，浮动层不再跳到页面顶部或遮挡标题栏。
+- **Manual Drag Clamp**：拖拽或 resize 后，滚动只做 safe area clamp，不回跳到选词旁或默认位置。
+- **Article identity by ID**：彻底修复同标题文章被识别为同一篇的问题。所有逻辑（切换、进度、删除、URL）现在严格基于 `article.id`。
+- **Same-title articles**：导入两篇同标题文章会生成不同 ID，在 Library 和 Reader 中显示为两个独立卡片，进度与笔记互不干扰。
+- **保留**：v0.4.1-r5/r4/r3/r2 的所有能力（resize 记忆、chrome 去卡片化、lemma lookup、Dictionary Provider Layer 等）均保留。
+- **工程**：`APP_VERSION` = `0.4.1-r6`；`package.json` = `0.4.1-alpha.5`。
+
+## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI — 已完成
 
 - **Safe positioning**：本地查词 popover 使用 viewport fixed 定位与 `getBoundingClientRect()`，通过明确 data attributes 计算 safe area，滚动时不遮住全局 topbar、article heading、Articles header 或 Reader Tools header。
 - **Scroll / manual semantics**：未拖拽时可以跟随锚点重算但必须 clamp；拖拽或 resize 后滚动只做边界夹紧，不回跳到初始位置。

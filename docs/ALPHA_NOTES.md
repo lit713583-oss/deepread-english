@@ -6,6 +6,14 @@
 
 ---
 
+## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID
+
+- **原因**：r5 人工验收发现句子 action dock 和本地查词 popover 在滚动或选区靠近顶部时会跳到页面最顶端，遮挡顶栏和文章标题；同时同标题文章被错误识别为同一篇。
+- **处理**：建立统一的浮动层定位 helper (`src/lib/floatingPosition.ts`)，使用 `position: fixed` 和 viewport 坐标，通过读取 `[data-app-topbar]`、`[data-reader-article-heading]` 等 data attributes 计算安全边界 (safe area)；所有浮动层必须避开受保护的 chrome 区域。
+- **身份修复**：彻底检查并统一文章身份逻辑，确保所有操作（切换、进度、删除、URL）严格基于 `article.id`；导入同标题文章时生成不同 UUID，不再按 title 合并或覆盖。
+- **保留**：r5 的 popover resize 记忆、r4 Reader chrome flatten、r3 article switching stability、r2 lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI。
+- **待观察**：极窄窗口下 safeTop 的计算是否过于保守；手动拖拽后在不同屏幕分辨率下的 clamp 表现。
+
 ## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI
 
 - **原因**：r4 人工验收发现本地查词 popover 在 Reader 滚动时会被夹到页面顶端，遮住全局 topbar 与 Reader sticky heading；resize 后重新打开也没有记住尺寸；视觉仍偏重。

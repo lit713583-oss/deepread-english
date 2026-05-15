@@ -28,6 +28,13 @@ import type {
 import { resolveReaderPurposeDepth, syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
 import { APP_VERSION } from '../lib/version';
 import { READER_DISPLAY_CHANGED_EVENT } from '../lib/displaySettings';
+import {
+  clampFloatingLayout,
+  getSafeArea,
+  readProtectedChromeRects,
+  resolveFloatingPosition,
+  type FloatingRect,
+} from '../lib/floatingPosition';
 
 type SentenceItem = {
   id: string;
@@ -278,10 +285,16 @@ function clampTermPopoverLayout(layout: TermPopoverLayout, source: TermPopoverSt
   const { minW, minH, maxW, maxH } = getTermPopoverSizeLimits(source);
   const w = Math.min(maxW, Math.max(minW, layout.width));
   const h = Math.min(maxH, Math.max(minH, layout.height));
-  const safeArea = getTermPopoverSafeArea();
-  const left = Math.max(safeArea.left, Math.min(layout.left, safeArea.right - w));
-  const top = Math.max(safeArea.top, Math.min(layout.top, safeArea.bottom - h));
-  return { top, left, width: w, height: h };
+  
+  const safeBounds = getSafeArea(8);
+  const protectedRects = readProtectedChromeRects();
+  
+  const clamped = clampFloatingLayout(
+    { top: layout.top, left: layout.left, width: w, height: h },
+    { bounds: safeBounds, protectedRects }
+  );
+
+  return { top: clamped.top, left: clamped.left, width: clamped.width, height: clamped.height };
 }
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
@@ -1730,7 +1743,6 @@ export function Reader() {
       return;
     }
 
-    const pad = 12;
     const source = options?.source ?? termPopover?.source ?? 'ai';
     const { width, height } =
       options?.preserveSize && termPopoverLayoutRef.current
@@ -1739,79 +1751,48 @@ export function Reader() {
             height: termPopoverLayoutRef.current.height,
           }
         : getTermPopoverDefaultDimensions(source);
+    
     const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
     const anchorRect = anchor?.getBoundingClientRect();
-    const dockRect = document.querySelector<HTMLElement>('.reader-action-dock-inner')?.getBoundingClientRect();
-    const selectedRects: DOMRect[] = [];
-
+    const dockEl = document.querySelector<HTMLElement>('.reader-action-dock-inner');
+    const dockRect = dockEl?.getBoundingClientRect();
+    
+    let selectedRect: FloatingRect | null = null;
     if (anchor && range) {
-      anchor.querySelectorAll<HTMLElement>('[data-start][data-end]').forEach((node) => {
+      const spans = anchor.querySelectorAll<HTMLElement>('[data-start][data-end]');
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let found = false;
+      spans.forEach((node) => {
         const start = Number.parseInt(node.dataset.start ?? '', 10);
         const end = Number.parseInt(node.dataset.end ?? '', 10);
         if (Number.isNaN(start) || Number.isNaN(end) || start >= range.end || end <= range.start) {
           return;
         }
-        selectedRects.push(...Array.from(node.getClientRects()));
+        found = true;
+        const domRects = node.getClientRects();
+        for (let i = 0; i < domRects.length; i += 1) {
+          const r = domRects[i]!;
+          if (r.width < 0.5 && r.height < 0.5) continue;
+          minX = Math.min(minX, r.left);
+          minY = Math.min(minY, r.top);
+          maxX = Math.max(maxX, r.right);
+          maxY = Math.max(maxY, r.bottom);
+        }
       });
+      if (found) {
+        selectedRect = { top: minY, left: minX, width: maxX - minX, height: maxY - minY };
+      }
     }
 
-    const selectedTop = selectedRects.length ? Math.min(...selectedRects.map((rect) => rect.top)) : undefined;
-    const selectedBottom = selectedRects.length ? Math.max(...selectedRects.map((rect) => rect.bottom)) : undefined;
-    const selectedLeft = selectedRects.length ? Math.min(...selectedRects.map((rect) => rect.left)) : undefined;
-    const selectedRight = selectedRects.length ? Math.max(...selectedRects.map((rect) => rect.right)) : undefined;
-    const selectedMidY =
-      typeof selectedTop === 'number' && typeof selectedBottom === 'number'
-        ? (selectedTop + selectedBottom) / 2
-        : anchorRect
-          ? (anchorRect.top + anchorRect.bottom) / 2
-          : window.innerHeight / 2;
-    const selectedMidX =
-      typeof selectedLeft === 'number' && typeof selectedRight === 'number'
-        ? (selectedLeft + selectedRight) / 2
-        : anchorRect
-          ? (anchorRect.left + anchorRect.right) / 2
-          : window.innerWidth / 2;
+    const layout = resolveFloatingPosition({
+      anchorRect: selectedRect || anchorRect,
+      floatingSize: { width, height },
+      avoidRects: dockRect ? [{ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height }] : [],
+      gap: 14,
+    });
 
-    const clampLeft = (left: number) => Math.max(pad, Math.min(left, window.innerWidth - width - pad));
-    const clampTop = (top: number) => Math.max(pad, Math.min(top, window.innerHeight - height - pad));
-    const intersectsDock = (left: number, top: number) => {
-      if (!dockRect) {
-        return false;
-      }
-      return !(left + width < dockRect.left || left > dockRect.right || top + height < dockRect.top || top > dockRect.bottom);
-    };
-    const intersectsSelection = (left: number, top: number) => selectedRects.some((rect) => (
-      !(left + width < rect.left || left > rect.right || top + height < rect.top || top > rect.bottom)
-    ));
-    const valid = (pos: { left: number; top: number }) => !intersectsDock(pos.left, pos.top) && !intersectsSelection(pos.left, pos.top);
-
-    const candidates = [
-      {
-        left: typeof selectedRight === 'number' ? selectedRight + 14 : (anchorRect?.right ?? selectedMidX) + 14,
-        top: selectedMidY - height / 2,
-      },
-      {
-        left: typeof selectedLeft === 'number' ? selectedLeft - width - 14 : (anchorRect?.left ?? selectedMidX) - width - 14,
-        top: selectedMidY - height / 2,
-      },
-      {
-        left: selectedMidX - width / 2,
-        top: (selectedBottom ?? anchorRect?.bottom ?? selectedMidY) + 14,
-      },
-      {
-        left: selectedMidX - width / 2,
-        top: (selectedTop ?? anchorRect?.top ?? selectedMidY) - height - 14,
-      },
-      {
-        left: (window.innerWidth - width) / 2,
-        top: (window.innerHeight - height) / 2,
-      },
-    ].map((pos) => ({ left: clampLeft(pos.left), top: clampTop(pos.top) }));
-
-    const picked = candidates.find(valid) ?? candidates[0]!;
-    const next = clampTermPopoverLayout({ top: picked.top, left: picked.left, width, height }, source);
-    setTermPopoverLayout(next);
-    termPopoverLayoutRef.current = next;
+    setTermPopoverLayout(layout);
+    termPopoverLayoutRef.current = layout;
   }, [termPopover?.source]);
 
   const openTermPopover = useCallback(
@@ -3229,77 +3210,33 @@ export function Reader() {
       return;
     }
 
-    const pad = 8;
-    const gap = 14;
-    const dockMaxW = Math.min(480, window.innerWidth - pad * 2);
-    const clampLeftDock = (ideal: number) => Math.max(pad, Math.min(ideal, window.innerWidth - dockMaxW - pad));
-
     const sr = anchor.getBoundingClientRect();
+    const dockMaxW = Math.min(480, window.innerWidth - 16);
+    const estSentenceBlock = 118;
     const hasTermSelection =
       Boolean(selectedTermRange) &&
       selectedTermSentenceId === activeSentence.id &&
       Boolean(selectedTermText.trim());
-
-    const estSentenceBlock = 118;
     const estTermBlock = 152;
     const innerGap = 12;
     const dockH = estSentenceBlock + (hasTermSelection ? innerGap + estTermBlock : 0);
 
-    const fitsBelow = sr.bottom + gap + dockH <= window.innerHeight - pad;
-    let dockTop = fitsBelow ? sr.bottom + gap : sr.top - gap - dockH;
-    dockTop = Math.max(pad, Math.min(dockTop, window.innerHeight - pad - dockH));
+    const layout = resolveFloatingPosition({
+      anchorRect: sr,
+      floatingSize: { width: dockMaxW, height: dockH },
+      gap: 14,
+    });
 
-    const sentenceOverlapsDock = (top: number, h: number) => {
-      const b = top + h;
-      return b > sr.top + 1 && top < sr.bottom - 1;
-    };
-
-    if (sentenceOverlapsDock(dockTop, dockH)) {
-      dockTop = fitsBelow ? sr.bottom + gap : sr.top - gap - dockH;
-      dockTop = Math.max(pad, Math.min(dockTop, window.innerHeight - pad - dockH));
-    }
-
-    if (hasTermSelection && selectedTermRange) {
-      const range = selectedTermRange;
-      const layout = (() => {
-        const spans = anchor.querySelectorAll<HTMLElement>('[data-start][data-end]');
-        const rects: Array<{ top: number; left: number; right: number; bottom: number }> = [];
-        spans.forEach((node) => {
-          const start = Number.parseInt(node.dataset.start ?? '', 10);
-          const end = Number.parseInt(node.dataset.end ?? '', 10);
-          if (Number.isNaN(start) || Number.isNaN(end) || start >= range.end || end <= range.start) {
-            return;
-          }
-          const domRects = node.getClientRects();
-          for (let i = 0; i < domRects.length; i += 1) {
-            const r = domRects[i]!;
-            if (r.width < 0.5 && r.height < 0.5) {
-              continue;
-            }
-            rects.push({ top: r.top, left: r.left, right: r.right, bottom: r.bottom });
-          }
-        });
-        return rects;
-      })();
-
-      const dockL = clampLeftDock(sr.left);
-      const dockR = dockL + dockMaxW;
-      const hitsSel = (t: number) => {
-        const tb = t + dockH;
-        return layout.some(
-          (r) => !(dockR <= r.left || dockL >= r.right || tb <= r.top || t >= r.bottom),
-        );
-      };
-
-      if (layout.length > 0 && hitsSel(dockTop)) {
-        const alt = fitsBelow ? sr.top - gap - dockH : sr.bottom + gap;
-        if (!hitsSel(alt) && !sentenceOverlapsDock(alt, dockH)) {
-          dockTop = Math.max(pad, Math.min(alt, window.innerHeight - pad - dockH));
-        }
+    // 额外检查：确保 dock 不会盖住 article heading
+    const headingEl = document.querySelector<HTMLElement>('[data-reader-article-heading]');
+    if (headingEl) {
+      const hr = headingEl.getBoundingClientRect();
+      if (layout.top < hr.bottom + 8) {
+        layout.top = hr.bottom + 8;
       }
     }
 
-    setReaderDockPos({ top: dockTop, left: clampLeftDock(sr.left), width: dockMaxW });
+    setReaderDockPos({ top: layout.top, left: layout.left, width: layout.width });
   }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText]);
 
   useLayoutEffect(() => {
