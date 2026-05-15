@@ -1,8 +1,9 @@
 import type { DictionaryEntry } from './types';
 
 const DB_NAME = 'deepread-dictionary';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // Incremented for aliases store
 const ENTRIES_STORE = 'entries';
+const ALIASES_STORE = 'aliases';
 const META_STORE = 'meta';
 
 type DictionaryMeta = {
@@ -10,6 +11,8 @@ type DictionaryMeta = {
   source: string;
   license: string;
   entriesCount: number;
+  aliasesCount: number;
+  corruptedRows: number;
   importedAt: string;
   version?: string;
 };
@@ -43,6 +46,11 @@ function openDb(): Promise<IDBDatabase> {
         entriesStore.createIndex('tags', 'tags', { unique: false, multiEntry: true });
       }
 
+      if (!db.objectStoreNames.contains(ALIASES_STORE)) {
+        const aliasesStore = db.createObjectStore(ALIASES_STORE, { keyPath: 'normalizedAlias' });
+        aliasesStore.createIndex('normalizedWord', 'normalizedWord', { unique: false });
+      }
+
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE, { keyPath: 'id' });
       }
@@ -74,11 +82,13 @@ export async function getDictionaryMeta(): Promise<DictionaryMeta | null> {
 export async function clearIndexedDictionary(): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction([ENTRIES_STORE, META_STORE], 'readwrite');
+    const transaction = db.transaction([ENTRIES_STORE, ALIASES_STORE, META_STORE], 'readwrite');
     const entriesStore = transaction.objectStore(ENTRIES_STORE);
+    const aliasesStore = transaction.objectStore(ALIASES_STORE);
     const metaStore = transaction.objectStore(META_STORE);
 
     entriesStore.clear();
+    aliasesStore.clear();
     metaStore.delete('ecdict');
 
     transaction.oncomplete = () => resolve();
@@ -117,7 +127,9 @@ export async function lookupIndexedDictionary(term: string): Promise<DictionaryE
 
   try {
     const db = await openDb();
-    return new Promise((resolve, reject) => {
+    
+    // First try exact match
+    const entry = await new Promise<DictionaryEntry | null>((resolve, reject) => {
       const transaction = db.transaction([ENTRIES_STORE], 'readonly');
       const store = transaction.objectStore(ENTRIES_STORE);
       const request = store.get(normalizedQuery);
@@ -130,9 +142,69 @@ export async function lookupIndexedDictionary(term: string): Promise<DictionaryE
         resolve(request.result || null);
       };
     });
+
+    if (entry) {
+      return entry;
+    }
+
+    // Then try alias lookup
+    const alias = await new Promise<string | null>((resolve, reject) => {
+      const transaction = db.transaction([ALIASES_STORE], 'readonly');
+      const store = transaction.objectStore(ALIASES_STORE);
+      const request = store.get(normalizedQuery);
+
+      request.onerror = () => {
+        reject(request.error || new Error('Failed to lookup alias'));
+      };
+
+      request.onsuccess = () => {
+        resolve(request.result ? request.result.normalizedWord : null);
+      };
+    });
+
+    if (alias) {
+      const aliasedEntry = await new Promise<DictionaryEntry | null>((resolve, reject) => {
+        const transaction = db.transaction([ENTRIES_STORE], 'readonly');
+        const store = transaction.objectStore(ENTRIES_STORE);
+        const request = store.get(alias);
+
+        request.onerror = () => {
+          reject(request.error || new Error('Failed to lookup aliased entry'));
+        };
+
+        request.onsuccess = () => {
+          resolve(request.result || null);
+        };
+      });
+
+      return aliasedEntry;
+    }
+
+    return null;
   } catch {
     return null;
   }
+}
+
+export async function upsertAliasBatch(aliases: Array<{ alias: string; word: string }>): Promise<void> {
+  if (aliases.length === 0) {
+    return;
+  }
+
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([ALIASES_STORE], 'readwrite');
+    const store = transaction.objectStore(ALIASES_STORE);
+
+    for (const { alias, word } of aliases) {
+      store.put({ normalizedAlias: alias, normalizedWord: word });
+    }
+
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => {
+      reject(transaction.error || new Error('Failed to insert aliases'));
+    };
+  });
 }
 
 export async function updateDictionaryMeta(meta: Partial<DictionaryMeta>): Promise<void> {
@@ -143,6 +215,8 @@ export async function updateDictionaryMeta(meta: Partial<DictionaryMeta>): Promi
     source: 'ECDICT',
     license: 'MIT',
     entriesCount: 0,
+    aliasesCount: 0,
+    corruptedRows: 0,
     importedAt: new Date().toISOString(),
     ...existing,
     ...meta,

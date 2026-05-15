@@ -193,9 +193,10 @@ export function Settings() {
       setEcdictMeta(meta);
 
       const errorMsg = result.errors.length > 0 ? `。错误：${result.errors.slice(0, 3).join('；')}` : '';
+      const corruptedWarning = result.corrupted > 0 ? `\n\n⚠️ 检测到 ${result.corrupted} 条 #NAME? 词条，文件可能被 Excel 污染。请从 GitHub Raw 重新下载原始 ecdict.csv。` : '';
       setDictionaryImportMessage({
-        type: 'success',
-        text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条${errorMsg}`,
+        type: result.corrupted > 0 ? 'error' : 'success',
+        text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名，跳过 ${result.skipped} 条${corruptedWarning}${errorMsg}`,
       });
     } catch (error) {
       setDictionaryImportMessage({
@@ -607,6 +608,24 @@ export function Settings() {
                   <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.entriesCount.toLocaleString()}</span>
                 </div>
                 <div>
+                  <span className="font-medium text-slate-600 dark:text-slate-400">Aliases:</span>{' '}
+                  {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                  <span className="text-slate-900 dark:text-slate-100">{(ecdictMeta as any).aliasesCount?.toLocaleString() || '0'}</span>
+                </div>
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {(ecdictMeta as any).corruptedRows > 0 && (
+                  <div className="col-span-2 rounded-lg border border-red-200 bg-red-50 p-2 dark:border-red-900/40 dark:bg-red-950/20">
+                    <span className="font-medium text-red-700 dark:text-red-300">⚠️ Corrupted Rows:</span>{' '}
+                    <span className="text-red-900 dark:text-red-200">
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {(ecdictMeta as any).corruptedRows.toLocaleString()} 条 #NAME? 词条（Excel 污染）
+                    </span>
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      请从 GitHub Raw 重新下载原始 ecdict.csv，不要用 Excel 打开或另存。
+                    </p>
+                  </div>
+                )}
+                <div className="col-span-2">
                   <span className="font-medium text-slate-600 dark:text-slate-400">Imported:</span>{' '}
                   <span className="text-slate-900 dark:text-slate-100">{new Date(ecdictMeta.importedAt).toLocaleDateString()}</span>
                 </div>

@@ -1,113 +1,234 @@
 import type { DictionaryEntry, DictionaryLevel } from './types';
+import { normalizeTerm } from './lookup';
 
 type EcdictRow = Record<string, string>;
 
-function splitListText(value: string): string[] {
-  if (!value.trim()) {
+// Part of speech inference patterns from translation
+const POS_PATTERNS = [
+  /^n\.\s*/i,
+  /^v\.\s*/i,
+  /^adj\.\s*/i,
+  /^adv\.\s*/i,
+  /^prep\.\s*/i,
+  /^conj\.\s*/i,
+  /^pron\.\s*/i,
+  /^interj\.\s*/i,
+  /^art\.\s*/i,
+  /^num\.\s*/i,
+  /^aux\.\s*/i,
+  /^suf\.\s*/i,
+  /^pref\.\s*/i,
+];
+
+export function parseEcdictTranslation(translation: string): {
+  meaningCn: string;
+  definitionsCn: string[];
+  networkMeanings: string[];
+  inferredPartOfSpeech: string[];
+} {
+  if (!translation || !translation.trim()) {
+    return {
+      meaningCn: '',
+      definitionsCn: [],
+      networkMeanings: [],
+      inferredPartOfSpeech: [],
+    };
+  }
+
+  const lines = translation.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const definitionsCn: string[] = [];
+  const networkMeanings: string[] = [];
+  const inferredPartOfSpeech: string[] = [];
+
+  for (const line of lines) {
+    // Check for [网络] tag
+    if (line.startsWith('[网络]')) {
+      networkMeanings.push(line.replace(/^\[网络\]\s*/, '').trim());
+      continue;
+    }
+
+    // Infer part of speech from line prefix
+    for (const pattern of POS_PATTERNS) {
+      const match = line.match(pattern);
+      if (match) {
+        const pos = match[0].trim().toLowerCase();
+        if (!inferredPartOfSpeech.includes(pos)) {
+          inferredPartOfSpeech.push(pos);
+        }
+        break;
+      }
+    }
+
+    definitionsCn.push(line);
+  }
+
+  const meaningCn = definitionsCn.join('; ');
+
+  return {
+    meaningCn,
+    definitionsCn,
+    networkMeanings,
+    inferredPartOfSpeech,
+  };
+}
+
+export function parseEcdictDefinition(definition: string): string[] {
+  if (!definition || !definition.trim()) {
     return [];
   }
-  return value
-    .split(/\s*(?:\||;|；|,|，)\s*/g)
-    .map((item) => item.trim())
+  // Split by semicolons or newlines
+  return definition
+    .split(/[;；]|\r?\n/)
+    .map((d) => d.trim())
     .filter(Boolean);
 }
 
-function parseExchangeField(exchange: string): string[] {
-  if (!exchange || !exchange.trim()) {
-    return [];
-  }
-  // ECDICT exchange field format: p:past tense,r:present participle,etc.
-  // We extract the word forms after the colon
-  const parts = exchange.split(',');
-  const forms: string[] = [];
-  for (const part of parts) {
-    const colonIndex = part.indexOf(':');
-    if (colonIndex !== -1 && colonIndex < part.length - 1) {
-      const form = part.substring(colonIndex + 1).trim();
-      if (form) {
-        forms.push(form);
-      }
-    }
-  }
-  return forms.filter(Boolean);
-}
-
-function mapEcdictTagToLevel(tag: string): DictionaryLevel | null {
-  const lower = tag.toLowerCase();
-  if (lower.includes('zk') || lower.includes('中考')) return 'basic';
-  if (lower.includes('gk') || lower.includes('高考')) return 'basic';
-  if (lower.includes('cet4') || lower.includes('四级')) return 'cet4';
-  if (lower.includes('cet6') || lower.includes('六级')) return 'cet6';
-  if (lower.includes('ielts') || lower.includes('雅思')) return 'ielts';
-  if (lower.includes('toefl') || lower.includes('托福')) return 'ielts';
-  if (lower.includes('gre')) return 'academic';
-  return null;
-}
-
-function extractTagsFromRow(row: EcdictRow): { tags: string[]; level: DictionaryLevel } {
+export function parseEcdictTags(
+  tag: string,
+  collins: string,
+  oxford: string,
+  bnc: string,
+  frq: string
+): { tags: string[]; level: DictionaryLevel } {
   const tags: string[] = [];
   let level: DictionaryLevel = 'basic';
 
-  // Parse tag field
-  const tagField = row.tag || '';
-  if (tagField) {
-    const tagParts = splitListText(tagField);
-    tags.push(...tagParts);
+  // Parse exam tags
+  if (tag) {
+    const tagParts = tag.split('/').map((t) => t.trim()).filter(Boolean);
+    for (const t of tagParts) {
+      const lower = t.toLowerCase();
+      tags.push(t);
 
-    // Try to map tags to level
-    for (const tag of tagParts) {
-      const mappedLevel = mapEcdictTagToLevel(tag);
-      if (mappedLevel) {
-        level = mappedLevel;
-        break;
-      }
+      // Map to level
+      if (lower === 'cet4' || lower === '四级') level = 'cet4';
+      else if (lower === 'cet6' || lower === '六级') level = 'cet6';
+      else if (lower === 'ielts' || lower === '雅思') level = 'ielts';
+      else if (lower === 'toefl' || lower === '托福') level = 'ielts';
+      else if (lower === 'gre' || lower === 'gmat') level = 'academic';
+      else if (lower === 'zk' || lower === '中考') level = 'basic';
+      else if (lower === 'gk' || lower === '高考') level = 'basic';
+      else if (lower === 'ky' || lower === '考研') level = 'cet6';
     }
   }
 
   // Use collins/oxford scores to determine level
-  const collins = parseInt(row.collins || '0', 10);
-  const oxford = parseInt(row.oxford || '0', 10);
-  
-  if (collins >= 4 || oxford > 0) {
-    level = 'cet6';
-  } else if (collins >= 2) {
-    level = 'cet4';
+  const collinsScore = parseInt(collins || '0', 10);
+  const oxfordScore = parseInt(oxford || '0', 10);
+
+  if (oxfordScore > 0) {
+    tags.push('Oxford 3000');
+    if (level === 'basic') level = 'cet6';
+  }
+  if (collinsScore >= 4) {
+    tags.push(`Collins ${collinsScore}`);
+    if (level === 'basic') level = 'cet6';
+  } else if (collinsScore >= 2) {
+    if (level === 'basic') level = 'cet4';
   }
 
   // Add frequency-based tags
-  const bnc = parseInt(row.bnc || '0', 10);
-  const frq = parseInt(row.frq || '0', 10);
-  
-  if (bnc > 0 && bnc <= 1000) {
-    tags.push('high-frequency');
+  const bncFreq = parseInt(bnc || '0', 10);
+  const frqFreq = parseInt(frq || '0', 10);
+
+  if (bncFreq > 0 && bncFreq <= 1000) {
+    tags.push('BNC high-freq');
   }
-  if (frq > 0 && frq <= 5000) {
+  if (frqFreq > 0 && frqFreq <= 5000) {
     tags.push('common');
   }
 
   return { tags: [...new Set(tags)], level };
 }
 
+export function parseEcdictExchange(exchange: string): {
+  lemma?: string;
+  aliases: string[];
+} {
+  if (!exchange || !exchange.trim()) {
+    return { aliases: [] };
+  }
+
+  const aliases: string[] = [];
+  let lemma: string | undefined;
+
+  // Exchange format: p:past/d:present/i:infinitive/3:third/s:plural/r:comparative/t:superlative/0:lemma
+  const parts = exchange.split('/');
+  for (const part of parts) {
+    const colonIndex = part.indexOf(':');
+    if (colonIndex !== -1 && colonIndex < part.length - 1) {
+      const type = part.substring(0, colonIndex).trim();
+      const word = part.substring(colonIndex + 1).trim();
+      if (word) {
+        aliases.push(word);
+
+        // Type '0' indicates the lemma
+        if (type === '0') {
+          lemma = word;
+        }
+      }
+    }
+  }
+
+  return { lemma, aliases };
+}
+
+export function normalizeEcdictPhonetic(phonetic: string): string {
+  if (!phonetic || !phonetic.trim()) {
+    return '';
+  }
+  const trimmed = phonetic.trim();
+  // Don't double-wrap with slashes
+  if (trimmed.startsWith('/') && trimmed.endsWith('/')) {
+    return trimmed;
+  }
+  return `/${trimmed}/`;
+}
+
 export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
   const word = (row.word || '').trim();
+  
+  // Handle Excel corruption
+  if (word === '#NAME?') {
+    return null; // Will be counted as corrupted row
+  }
+  
   if (!word) {
     return null;
   }
 
-  const phonetic = (row.phonetic || '').trim();
+  const rawPhonetic = (row.phonetic || '').trim();
+  const phonetic = normalizeEcdictPhonetic(rawPhonetic);
+  
   const translation = (row.translation || '').trim();
   const definition = (row.definition || '').trim();
   const pos = (row.pos || '').trim();
   
-  const { tags, level } = extractTagsFromRow(row);
-  const wordFamily = parseExchangeField(row.exchange || '');
+  const { tags, level } = parseEcdictTags(
+    row.tag || '',
+    row.collins || '0',
+    row.oxford || '0',
+    row.bnc || '0',
+    row.frq || '0'
+  );
+  
+  const { lemma, aliases } = parseEcdictExchange(row.exchange || '');
+  const wordFamily = aliases.filter((a) => a !== word);
 
-  // Build definitions array from definition field
-  const definitions: string[] = [];
-  if (definition) {
-    // Split by semicolons or newlines
-    definitions.push(...splitListText(definition));
+  // Parse translation
+  const { meaningCn, definitionsCn, networkMeanings, inferredPartOfSpeech } = parseEcdictTranslation(translation);
+  
+  // Parse definition
+  const definitionsEn = parseEcdictDefinition(definition);
+
+  // Determine part of speech
+  let partOfSpeech = pos;
+  if (!partOfSpeech && inferredPartOfSpeech.length > 0) {
+    partOfSpeech = inferredPartOfSpeech[0];
   }
+
+  const normalizedWord = normalizeTerm(word);
+  const meaningEn = definitionsEn.length > 0 ? definitionsEn.join('; ') : definition;
 
   // Parse detail field for examples and collocations
   const examples: string[] = [];
@@ -127,21 +248,17 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
     }
   }
 
-  const lemma = word.toLowerCase();
-  const meaningCn = translation;
-  const meaningEn = definitions.length > 0 ? definitions.join('; ') : definition;
-
   return {
     word,
-    lemma,
+    lemma: lemma || normalizedWord,
     phonetic,
     ipa: phonetic,
     pronunciation: phonetic,
-    partOfSpeech: pos,
+    partOfSpeech,
     meaningCn,
     meaningEn,
-    definitions,
-    contextualHints: [],
+    definitions: [...definitionsCn, ...definitionsEn],
+    contextualHints: networkMeanings,
     collocations,
     examples,
     synonyms: [],
@@ -159,7 +276,13 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
 export async function importEcdictCsv(
   file: File,
   onProgress?: (current: number, total: number) => void
-): Promise<{ imported: number; errors: string[] }> {
+): Promise<{ 
+  imported: number; 
+  skipped: number;
+  corrupted: number;
+  aliasesCount: number;
+  errors: string[] 
+}> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
@@ -178,7 +301,7 @@ export async function importEcdictCsv(
         // Dynamically import PapaParse
         const Papa = await import('papaparse');
         
-        const parseResult = Papa.default.parse(text, {
+        const parseResult: Papa.ParseResult<EcdictRow> = Papa.default.parse(text, {
           header: true,
           skipEmptyLines: true,
           dynamicTyping: false,
@@ -191,23 +314,50 @@ export async function importEcdictCsv(
         const rows = parseResult.data as EcdictRow[];
         const total = rows.length;
         const batchSize = 1000;
+        let imported = 0;
+        let skipped = 0;
+        let corrupted = 0;
+        let aliasesCount = 0;
         const errors: string[] = [];
 
         // Process in batches
         for (let i = 0; i < rows.length; i += batchSize) {
           const batch = rows.slice(i, i + batchSize);
           const entries: DictionaryEntry[] = [];
+          const allAliases: Array<{ alias: string; word: string }> = [];
 
           for (let j = 0; j < batch.length; j++) {
             const rowIndex = i + j;
             try {
-              const entry = parseEcdictCsvRow(batch[j]);
+              const row = batch[j];
+              
+              // Check for Excel corruption
+              if (row.word === '#NAME?') {
+                corrupted++;
+                continue;
+              }
+              
+              const entry = parseEcdictCsvRow(row);
               if (entry) {
                 entries.push(entry);
+                imported++;
+                
+                // Collect aliases from exchange field
+                const { aliases } = parseEcdictExchange(row.exchange || '');
+                for (const alias of aliases) {
+                  if (alias !== entry.word) {
+                    allAliases.push({ 
+                      alias: normalizeTerm(alias), 
+                      word: normalizeTerm(entry.word) 
+                    });
+                  }
+                }
               } else {
+                skipped++;
                 errors.push(`Row ${rowIndex + 1}: Invalid entry`);
               }
             } catch (error) {
+              skipped++;
               errors.push(`Row ${rowIndex + 1}: Parse error - ${error instanceof Error ? error.message : String(error)}`);
             }
           }
@@ -215,6 +365,12 @@ export async function importEcdictCsv(
           if (entries.length > 0) {
             const { upsertDictionaryEntriesBatch } = await import('./indexedDbDictionary');
             await upsertDictionaryEntriesBatch(entries);
+          }
+
+          if (allAliases.length > 0) {
+            const { upsertAliasBatch } = await import('./indexedDbDictionary');
+            await upsertAliasBatch(allAliases);
+            aliasesCount += allAliases.length;
           }
 
           if (onProgress) {
@@ -225,12 +381,14 @@ export async function importEcdictCsv(
         // Update meta
         const { updateDictionaryMeta } = await import('./indexedDbDictionary');
         await updateDictionaryMeta({
-          entriesCount: total - errors.length,
+          entriesCount: imported,
+          aliasesCount,
+          corruptedRows: corrupted,
           importedAt: new Date().toISOString(),
           version: 'ECDICT v770k',
         });
 
-        resolve({ imported: total - errors.length, errors });
+        resolve({ imported, skipped, corrupted, aliasesCount, errors });
       } catch (error) {
         reject(error);
       }
