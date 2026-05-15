@@ -1,6 +1,15 @@
 # Roadmap
 
-## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize（当前）— 待人工验收
+## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI（当前）— 待人工验收
+
+- **Safe positioning**：本地查词 popover 使用 viewport fixed 定位与 `getBoundingClientRect()`，通过明确 data attributes 计算 safe area，滚动时不遮住全局 topbar、article heading、Articles header 或 Reader Tools header。
+- **Scroll / manual semantics**：未拖拽时可以跟随锚点重算但必须 clamp；拖拽或 resize 后滚动只做边界夹紧，不回跳到初始位置。
+- **Size memory**：本地查词 width / height 保存到 `deepread.dictionaryPopoverPrefs`；关闭、换词、刷新后沿用；“重置位置”只重置位置，不重置尺寸。
+- **Compact UI**：上下文默认一行、释义区更轻、usage section 不再是大卡片、例句默认一条、source / attribution 弱化到底部。
+- **保留**：v0.4.1-r4 Reader 三栏 chrome 去卡片化、r3 文章切换稳定性、r2 lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI。
+- **工程**：`APP_VERSION` = `0.4.1-r5`；`package.json` = `0.4.1-alpha.4`；不做后端、TTS、IELTS Lab、PDF/EPUB、登录、支付、tag。
+
+## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize — 待人工验收
 
 - **Reader Chrome Flatten**：左侧 Articles、中央 article heading、右侧 Reader Tools 都是 sticky chrome header，不再是浮卡 / 玻璃卡片。
 - **Article Heading**：标题与进度继续常驻；使用 subtle background + hairline + thin progress line，控制高度，长标题省略。

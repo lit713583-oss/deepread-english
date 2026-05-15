@@ -1,5 +1,22 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI（追加交付）
+
+**日期：** 2026-05-14
+
+**范围：** 仅修本地查词 popover 定位、尺寸记忆与紧凑 UI；不新增大功能、不扩展词库、不做 Review SRS / TTS / PDF / EPUB / IELTS Lab / 登录 / 支付 / tag。
+
+| 能力 | 说明 |
+|------|------|
+| Safe Fixed Positioning | 本地查词 popover 使用 viewport fixed 坐标与 `getBoundingClientRect()`；safe area clamp 避开全局 topbar、article heading、Articles header、Reader Tools header |
+| Scroll Behavior | 未拖拽时滚动可重新贴近锚点但必须 clamp；拖拽或 resize 后滚动只夹紧当前位置，不回跳到页面顶部或默认位置 |
+| Size Memory | 本地查词尺寸保存到 `deepread.dictionaryPopoverPrefs`，关闭/换词/刷新后沿用；“重置位置”不重置尺寸，AI popover 尺寸仍独立 |
+| Compact Lookup UI | Header、context、definition、usage、source/footer 全部减重；上下文默认一行，例句默认一条，空 section 不显示 |
+| r4/r3/r2 Retained | Reader 三栏 chrome 去卡片化、文章切换稳定、lemma lookup、Dictionary Provider Layer、imported 优先、本地查词不调用 AI 均保留 |
+| 工程 | `APP_VERSION` = `0.4.1-r5`；`package.json` = `0.4.1-alpha.4` |
+
+---
+
 ## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize（追加交付）
 
 **日期：** 2026-05-14  

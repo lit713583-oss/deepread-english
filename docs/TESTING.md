@@ -20,6 +20,19 @@ Use this checklist before tagging a local MVP build.
 - Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
+## v0.4.1-r5 Manual Tests (do not pre-fill pass/fail)
+
+- Local lookup safe top: open 本地查词, scroll the Reader article body with the mouse wheel, and confirm the popover never jumps to the page top or covers DeepRead English topbar.
+- Article heading safety: while the popover is open, scroll enough that the center article heading/progress is sticky; confirm the popover stays below it or clamps away from it.
+- Reader Tools safety: open 本地查词 near the right side, scroll the right Reader Tools panel, and confirm the popover does not cover the Reader Tools header.
+- Sidebar/window scroll safety: scroll the left Articles list and window/main container where possible; the popover should not be pushed into any fixed chrome.
+- Drag semantics: drag the popover to a custom position, then scroll Reader body/right panel/left panel; it should only clamp inside the safe area and must not jump back to the selected word.
+- Resize memory: resize the local dictionary card, close it, look up another word, and confirm the new card uses the last width/height while staying inside the viewport.
+- Refresh persistence: after resizing local lookup, refresh the page and open 本地查词 again; if localStorage is available, the size should persist from `deepread.dictionaryPopoverPrefs`.
+- Reset position: click reset position after resizing; only the position should reset, while the saved size remains.
+- Compact UI: context sentence defaults to one line, examples default to one item, empty sections are hidden, source/attribution is weak, and Chinese meaning / English meaning / phonetic / part of speech are visible without reading a large panel.
+- AI safety: 本地查词 still performs only local dictionary lookup; AI is called only after manually clicking AI 语境解释.
+
 ## v0.4.1-r4 Manual Tests (do not pre-fill pass/fail)
 
 - Reader chrome flatten: left Articles header, center article heading/progress, and right Reader Tools header should look like fixed app chrome, not cards.
@@ -410,3 +423,25 @@ Use this checklist before tagging a local MVP build.
 - [x] 删除当前文章安全
   - 结果：通过
   - 问题：无
+
+  ### v0.4.1-r4 人工验收补充
+
+- [x] Reader 三栏 chrome 去卡片化
+  - 结果：通过
+  - 问题：无
+
+- [x] 三栏 header 滚动时保持可见
+  - 结果：通过
+  - 问题：无
+
+- [ ] 本地查词 popover 滚动定位
+  - 结果：未通过
+  - 问题：选中句子后出现本地查词卡片，鼠标滚轮滚动页面时，popover 会跳到页面最顶端，并遮住文章标题和顶部状态栏。
+
+- [ ] 本地查词 popover 尺寸记忆
+  - 结果：未通过
+  - 问题：手动调整好的本地查词卡片大小没有沿用到下一次打开。
+
+- [ ] 本地查词 popover UI 可读性
+  - 结果：未通过
+  - 问题：卡片内容仍然太重、太大、太费劲；上下文句子过长、主释义区过高、分区边框过多，阅读时干扰正文。

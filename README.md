@@ -1,6 +1,13 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.3` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r4`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.4` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r5`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.1-r5 dictionary popover safe positioning
+
+- Local dictionary lookup now clamps inside Reader safe chrome: global topbar, center article heading/progress, left Articles header, and right Reader Tools header all expose data attributes for safe positioning.
+- Scrolling Reader body, sidebars, main, or window no longer pushes the local lookup card to the page top; dragged/resized cards only clamp to viewport bounds instead of jumping back to the selected word.
+- Local dictionary popover width/height are remembered separately in `deepread.dictionaryPopoverPrefs`; reset position does not reset size, and AI context popover sizing stays separate.
+- The local lookup card is lighter and denser: one-line context, compact definition, usage chips/lists, one example by default, subtle source/attribution, and a cleaner diagonal resize grip.
 
 ## v0.4.1-r4 Reader chrome flatten
 
@@ -23,7 +30,7 @@ DeepRead English is a local-first English reading and intensive reading MVP for 
 - Article import at `/import`: pasted **plain text** or **Markdown**, live preview (title, word/sentence/paragraph counts), optional auto-title from first line, tags, duplicate-safe titles, then open in Reader
 - Reader: article list sorted by **last opened**, per-article **progress** bars, sticky reading header in the center scroll area, **resume scroll** near the last read sentence, progress updates on sentence activation and scroll (debounced), `/reader?doc=` URL sync; unified sentence dock, term annotations, draggable term popover, mock translation, AI close reading (sanitized persistence via `src/lib/analysisSanitizer.ts`), vocabulary and sentence note saving
 - Dictionary Provider Layer: imported JSON/CSV dictionary first, built-in project-authored learning dictionary second, optional online provider placeholder disabled by default; phrase/exact lookup runs before conservative lemma candidates (`studies → study`, `changing → change`, `species` preserved); local lookup does not call AI or spend tokens
-- Dictionary Lookup Card: local lookup popover uses card sections for phonetic, part of speech, Chinese/English meanings, examples, synonyms, IELTS replacements, tags, source badge, and friendly empty state
+- Dictionary Lookup Card: local lookup popover uses compact quick-card sections for phonetic, part of speech, Chinese/English meanings, examples, synonyms, IELTS replacements, tags, source badge, and friendly empty state; the card is draggable, resizable, safe-clamped, and remembers local lookup size
 - Settings → Dictionary Import: import JSON / CSV entries into `deepread.importedDictionary`, show import count, clear imported entries with confirmation, and keep source / license / attribution fields when provided
 - Multi-provider BYOK AI settings for OpenAI-compatible Chat Completions
 - IELTS Reading-to-Writing Coach close reading mode for reading analysis, synonym mining, writing transfer, templates, and guided imitation practice

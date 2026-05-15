@@ -321,7 +321,7 @@
   }
 
   .reader-term-popover {
-    @apply rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-[0_18px_48px_rgba(15,23,42,0.16)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/90 dark:shadow-[0_18px_48px_rgba(0,0,0,0.42)];
+    @apply rounded-2xl border border-slate-200/75 bg-white/95 p-3 shadow-[0_12px_32px_rgba(15,23,42,0.11)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/90 dark:shadow-[0_14px_34px_rgba(0,0,0,0.34)];
   }
 
   .reader-term-popover--framed {
@@ -329,7 +329,7 @@
   }
 
   .reader-term-popover--local {
-    @apply rounded-xl p-2.5 shadow-[0_14px_36px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.38)];
+    @apply rounded-xl border-slate-200/70 p-2 shadow-[0_10px_26px_rgba(15,23,42,0.11)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.34)];
   }
 
   .reader-term-popover--ai {
@@ -341,15 +341,15 @@
   }
 
   .reader-term-popover-resize {
-    @apply absolute bottom-1.5 right-1.5 z-[1] h-8 w-8 cursor-nwse-resize touch-none select-none rounded-md border border-slate-200/60 bg-white/80 text-slate-400 shadow-sm after:absolute after:bottom-1 after:right-1 after:h-2.5 after:w-2.5 after:rounded-br-md after:border-b-2 after:border-r-2 after:border-slate-400/80 after:content-[''] hover:border-slate-300 hover:bg-white hover:text-slate-600 dark:border-white/10 dark:bg-white/[0.06] dark:after:border-slate-500;
+    @apply absolute bottom-1 right-1 z-[1] h-7 w-7 cursor-nwse-resize touch-none select-none rounded-br-lg text-slate-400 after:absolute after:bottom-1.5 after:right-1.5 after:h-3 after:w-3 after:rounded-br-md after:border-b after:border-r after:border-slate-400/80 after:content-[''] before:absolute before:bottom-1.5 before:right-1.5 before:h-1.5 before:w-1.5 before:rounded-br-sm before:border-b before:border-r before:border-slate-300/80 before:content-[''] hover:text-slate-600 dark:text-slate-500 dark:after:border-slate-500 dark:before:border-slate-600;
   }
 
   .reader-term-popover-head {
-    @apply flex shrink-0 cursor-grab select-none items-start justify-between gap-3 border-b border-slate-200/70 pb-2 active:cursor-grabbing dark:border-white/10;
+    @apply flex shrink-0 cursor-grab select-none items-center justify-between gap-2 border-b border-slate-200/60 pb-1.5 active:cursor-grabbing dark:border-white/10;
   }
 
   .reader-term-popover--local .reader-term-popover-head {
-    @apply cursor-move pb-2;
+    @apply cursor-move pb-1.5;
   }
 
   .reader-term-popover-kicker {
@@ -357,23 +357,23 @@
   }
 
   .reader-term-popover-title {
-    @apply shrink-0 text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50;
+    @apply shrink-0 text-xs font-semibold tracking-tight text-slate-900 dark:text-slate-50;
   }
 
   .reader-term-popover-chip {
-    @apply mt-0 inline-flex max-w-[min(280px,100%)] min-w-0 shrink truncate rounded-full border border-sky-200/80 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900 dark:border-sky-800/45 dark:bg-sky-950/35 dark:text-sky-100;
+    @apply mt-0 inline-flex max-w-[min(220px,100%)] min-w-0 shrink truncate rounded-full border border-sky-200/70 bg-sky-50/80 px-2 py-0.5 text-[11px] font-semibold text-sky-900 dark:border-sky-800/45 dark:bg-sky-950/35 dark:text-sky-100;
   }
 
   .reader-term-popover-phonetic {
-    @apply mt-0 inline-flex min-h-[24px] max-w-full shrink-0 items-center rounded-full border border-slate-200/70 bg-slate-50 px-2 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300;
+    @apply mt-0 inline-flex min-h-[21px] max-w-full shrink-0 items-center rounded-full border border-slate-200/65 bg-slate-50/80 px-1.5 text-[10px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300;
   }
 
   .reader-term-popover-source-badge {
-    @apply inline-flex min-h-[24px] shrink-0 items-center rounded-full border border-slate-200/70 bg-white/60 px-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-500;
+    @apply inline-flex min-h-[21px] shrink-0 items-center rounded-full border border-slate-200/65 bg-white/60 px-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-500;
   }
 
   .reader-term-popover-icon-btn {
-    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/70 bg-white/70 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.1];
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200/65 bg-white/65 text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.1];
   }
 
   .reader-term-popover-sentence {
@@ -385,67 +385,67 @@
   }
 
   .reader-term-popover-meta {
-    @apply mt-0 flex flex-wrap gap-2 border-t border-slate-200/60 pt-2 text-[11px] text-slate-500 dark:border-white/10 dark:text-slate-400;
+    @apply mt-0 flex max-h-5 flex-wrap gap-1.5 overflow-hidden border-t border-slate-200/50 pt-1.5 text-[10px] leading-4 text-slate-400 dark:border-white/10 dark:text-slate-500;
   }
 
   .reader-term-popover-actions {
-    @apply mt-2 flex flex-wrap gap-2;
+    @apply mt-1.5 flex flex-wrap gap-1.5;
   }
 
   .reader-term-popover--local .reader-term-popover-actions {
-    @apply gap-2.5;
+    @apply gap-1.5;
   }
 
   .reader-term-popover-vocab-status {
-    @apply inline-flex min-h-[36px] items-center rounded-xl border border-emerald-200/70 bg-emerald-50/75 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/45 dark:bg-emerald-950/25 dark:text-emerald-200;
+    @apply inline-flex min-h-[30px] items-center rounded-lg border border-emerald-200/70 bg-emerald-50/75 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900/45 dark:bg-emerald-950/25 dark:text-emerald-200;
   }
 
   .reader-term-popover-footer {
-    @apply mt-auto shrink-0 border-t border-slate-200/60 pt-2 dark:border-white/10;
+    @apply mt-auto shrink-0 border-t border-slate-200/50 pt-1.5 dark:border-white/10;
   }
 
   .dictionary-lookup-card {
-    @apply flex min-h-0 flex-1 flex-col gap-2;
+    @apply flex min-h-0 flex-1 flex-col gap-1.5;
   }
 
   .dictionary-lookup-context {
-    @apply mt-2 shrink-0 rounded-lg bg-slate-50/80 px-3 py-2 dark:bg-white/[0.045];
+    @apply mt-1.5 shrink-0 rounded-md bg-slate-50/70 px-2.5 py-1.5 dark:bg-white/[0.04];
   }
 
   .dictionary-lookup-context-text {
-    @apply text-xs leading-5 text-slate-600 dark:text-slate-300;
+    @apply text-[11px] leading-4 text-slate-500 dark:text-slate-400;
   }
 
   .dictionary-lookup-context-toggle {
-    @apply mt-1 text-[11px] font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100;
+    @apply mt-1 text-[10px] font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100;
   }
 
   .dictionary-lookup-body {
-    @apply mt-0 space-y-2.5 pr-1.5;
+    @apply mt-0 space-y-1.5 pr-1.5;
   }
 
   .dictionary-lookup-empty {
-    @apply rounded-xl border border-dashed border-slate-200 bg-slate-50/75 p-5 text-center dark:border-white/10 dark:bg-white/[0.035];
+    @apply rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center dark:border-white/10 dark:bg-white/[0.035];
   }
 
   .dictionary-lookup-definition {
-    @apply rounded-xl border border-slate-200/65 bg-white/75 p-3.5 dark:border-white/10 dark:bg-white/[0.045];
+    @apply rounded-lg bg-white/55 p-2.5 dark:bg-white/[0.04];
   }
 
   .dictionary-lookup-sections {
-    @apply grid gap-2 min-[440px]:grid-cols-2;
+    @apply space-y-1.5;
   }
 
   .dictionary-lookup-section {
-    @apply rounded-xl border border-slate-200/55 bg-slate-50/70 p-2.5 dark:border-white/10 dark:bg-white/[0.035];
+    @apply rounded-lg bg-slate-50/60 px-2.5 py-2 dark:bg-white/[0.035];
   }
 
   .dictionary-lookup-section-title {
-    @apply mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500;
+    @apply mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500;
   }
 
   .dictionary-lookup-example {
-    @apply rounded-lg bg-white/65 px-2 py-1.5 text-xs leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
+    @apply rounded-md bg-white/55 px-2 py-1 text-[11px] leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {

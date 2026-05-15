@@ -6,6 +6,15 @@
 
 ---
 
+## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI
+
+- **原因**：r4 人工验收发现本地查词 popover 在 Reader 滚动时会被夹到页面顶端，遮住全局 topbar 与 Reader sticky heading；resize 后重新打开也没有记住尺寸；视觉仍偏重。
+- **处理**：popover 定位继续使用 viewport fixed，并用 `getBoundingClientRect()` + 明确 chrome data attributes 计算 safe top/left/right/bottom；未拖拽时可重锚但必须 clamp，拖拽或 resize 后只夹紧当前位置。
+- **尺寸**：本地查词尺寸独立写入 `deepread.dictionaryPopoverPrefs`，关闭、换词、刷新后沿用；AI 语境解释尺寸仍走独立 session 逻辑。
+- **UX**：本地查词改成更紧凑的 quick lookup card：context 默认 1 行、definition 减重、usage sections 轻量化、例句默认 1 条、source / attribution 弱化。
+- **保留**：r4 Reader chrome flatten、r3 article switching stability、r2 lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI、AI 手动触发、删除当前文章安全逻辑。
+- **待观察**：不同字体/密度与极窄窗口下 safeTop 是否过于保守；长 attribution 在底部弱化后是否仍足够可追溯。
+
 ## v0.4.0 Alpha Stabilization（本轮）
 
 - **目标**：主链路「导入 → 文档库 → Reader → 进度 → Dashboard」可连续使用；减少对小浮窗的无限打磨依赖。

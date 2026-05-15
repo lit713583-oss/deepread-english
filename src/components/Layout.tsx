@@ -51,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen flex-col bg-stone-100 text-slate-900 dark:bg-[#151718] dark:text-slate-100">
-      <header className="border-b border-white/60 bg-stone-50/70 backdrop-blur-xl dark:border-white/10 dark:bg-[#191c1f]/75">
+      <header data-app-topbar="true" className="border-b border-white/60 bg-stone-50/70 backdrop-blur-xl dark:border-white/10 dark:bg-[#191c1f]/75">
         <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-6 px-6 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">

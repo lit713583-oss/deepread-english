@@ -1,8 +1,17 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.1-r5 Dictionary Popover Safe Position + Size Memory + Compact UI
+
+- **版本**：`APP_VERSION` = `0.4.1-r5`；`package.json` = `0.4.1-alpha.4`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **Safe positioning**：本地查词 popover 继续使用 viewport `fixed` 定位，并通过 `data-app-topbar`、`data-reader-article-heading`、`data-reader-sidebar-header`、`data-reader-tools-header` 计算 safe area；滚动 Reader 正文、左栏、右栏或 window 时不会被夹到页面最顶部，也不会遮住顶栏、文章标题/进度 heading 或 Reader Tools header。
+- **Manual position semantics**：未拖拽时可轻微跟随选词锚点重算，但每次都经过 safe area clamp；拖拽或 resize 后只做边界夹紧，不回跳到初始锚点；“重置位置”只恢复自动定位，不重置尺寸。
+- **Size memory**：本地查词尺寸单独保存到 `deepread.dictionaryPopoverPrefs`，关闭、换词、刷新后继续沿用上次手动 resize 的 width / height，并始终按当前 viewport 夹紧；AI 语境解释仍使用独立的 session 尺寸，不混用。
+- **Compact lookup card**：上下文默认 1 行截断，例句默认 1 条，usage sections 改为轻量列表/chips；核心区优先显示 word、音标、查询/原形/命中方式/词性、中文释义与英文释义；source / attribution 弱化到底部一行。
+- **保留 r4/r3/r2**：Reader 三栏 chrome 去卡片化、文章切换稳定性、lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI、AI 语境解释手动触发、删除当前文章安全逻辑均保留。
+
 ## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize
 
-- **版本**：`APP_VERSION` = `0.4.1-r4`；`package.json` = `0.4.1-alpha.3`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **版本**：历史 `APP_VERSION` = `0.4.1-r4`；当前请以 v0.4.1-r5 为准。
 - **Reader chrome flatten**：左侧 Articles、中央文章标题/进度、右侧 Reader Tools 都改成 Reader 布局里的 sticky chrome header，不再使用大圆角、玻璃浮卡、厚阴影或外层卡片边框。
 - **Article heading**：中间标题栏仍 sticky，标题、source/category、word/sentence count、进度百分比和细进度条一直可见；视觉是正常阅读标题栏，仅保留极轻背景与底部 hairline。
 - **Reader Tools header**：快捷键说明固定在右栏顶部，Current Sentence / Actions / Close Reading 在下方滚动。
@@ -11,7 +20,7 @@
 
 ## v0.4.1-r3 Reader Article Switching + Compact Dictionary Lookup Card
 
-- **版本**：历史 `APP_VERSION` = `0.4.1-r3`；当前请以 v0.4.1-r4 为准。
+- **版本**：历史 `APP_VERSION` = `0.4.1-r3`；当前请以 v0.4.1-r5 为准。
 - **Reader 文章切换修复**：点击左侧 Articles 卡片会立即切到目标文章，并用 `replace` 同步 `/reader?doc=<id>`；旧 URL effect、lastOpenedAt 排序刷新、reading progress 防抖写入都不会再把 Reader 拉回旧文章。
 - **进度恢复保护**：切换文章会清空 active sentence、selected term、term popover、dock、笔记编辑浮层与 pending progress timer；每篇文章只执行一次滚动恢复，stale debounce 只允许写当前文章。
 - **Compact Dictionary Lookup Card**：本地查词 popover 与 AI 语境解释 popover 分离。Local lookup 默认 420–480px 轻卡片、内部滚动、header/footer 固定；核心释义区优先显示中文释义、英文释义、音标、词性、查询词/原形/matchType，来源与 attribution 放到底部弱化。
@@ -24,7 +33,7 @@
 
 ## v0.4.1 Dictionary Provider Layer + Importable Dictionary
 
-- **版本**：历史 `APP_VERSION` = `0.4.1-dictionary`；当前请以 v0.4.1-r4 为准。
+- **版本**：历史 `APP_VERSION` = `0.4.1-dictionary`；当前请以 v0.4.1-r5 为准。
 - **本地查词优先**：Reader 中选中词/短语后点 **本地查词**，走 `lookupDictionary()`，优先查询 `deepread.importedDictionary`，再查项目自建内置学习词库；不会调用 AI，也不会消耗 token。
 - **AI 语境解释作为补充**：只有用户明确点击 **AI 语境解释** 或本地 popover 中的 AI 按钮时才请求模型；term annotation 缓存仍保留。
 - **可导入词库**：Settings → **Dictionary Import** 支持 JSON 数组与 CSV。CSV 字段支持 `word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags` 等；导入词库不覆盖内置词库。

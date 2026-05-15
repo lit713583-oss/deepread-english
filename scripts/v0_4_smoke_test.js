@@ -74,11 +74,14 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.1-r4');
+  mustInclude('src/lib/version.ts', '0.4.1-r5');
   mustInclude('src/pages/Settings.tsx', 'Dictionary Import');
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
   mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');
+  mustInclude('src/pages/Reader.tsx', 'deepread.dictionaryPopoverPrefs');
+  mustInclude('src/pages/Reader.tsx', 'data-reader-article-heading');
+  mustInclude('src/components/Layout.tsx', 'data-app-topbar');
   mustInclude('src/lib/dictionary/lookup.ts', 'generateLemmaCandidates');
   mustInclude('src/lib/dictionary/lookup.ts', "studies: 'study'");
   mustInclude('src/lib/dictionary/lookup.ts', "'species'");

@@ -16,6 +16,14 @@ src/pages/
 
 ---
 
+## v0.4.1-r5：Dictionary Popover Safe Position + Size Memory + Compact UI
+
+- 本地查词 popover 继续挂到 `document.body` portal，并明确用 viewport `fixed` 坐标；定位来源使用 `getBoundingClientRect()`，不依赖 document scroll 坐标。
+- Safe area 由 `data-app-topbar`、`data-reader-article-heading`、`data-reader-sidebar-header`、`data-reader-tools-header` 计算，`clampTermPopoverLayout` 会统一限制 top/left/right/bottom，避免滚动后压住全局顶栏、文章 heading 或 Reader Tools header。
+- 未手动拖拽时，Reader 正文、左栏、右栏、`main` 与 window 滚动可触发轻量重锚，但每次都先经过 safe clamp；拖拽或 resize 后只对当前位置做 viewport clamp，不再回到词侧。
+- 本地查词尺寸单独使用 `deepread.dictionaryPopoverPrefs` 记忆 width / height，关闭、换词、换句、刷新后继续沿用；AI 语境解释仍使用原独立 session size。
+- UI 收敛为 quick lookup card：header 更矮，上下文默认 1 行，释义区取消重卡片，usage sections 只展示有内容的轻量列表/chips，例句默认 1 条，source / attribution 弱化到底部。
+
 ## v0.4.1-r4：Reader Chrome Flatten + Local Lookup Resize
 
 - 左侧 Articles 顶部改为 sidebar header：sticky top、透明/极浅底、hairline bottom、collapse 按钮，文章列表在其下方滚动。
