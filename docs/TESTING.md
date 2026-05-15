@@ -145,6 +145,95 @@ Use this checklist before tagging a local MVP build.
 - [ ] 文章切换正常。
 - [ ] Popover drag / resize / position lock 正常。
 
+### v0.4.2-r8 人工验收结果
+
+- [ ] Popover 默认贴近选中词且不遮挡选区
+  - 结果：未完全通过
+  - 问题：Popover 会出现在选中词附近，但有概率盖住选中的单词或词组。
+
+- [ ] ECDICT 字段展示正确
+  - 结果：未通过
+  - 问题：部分词条音标显示成 /github.com/，说明 source/license/attribution 字段污染了 phonetic 展示。
+
+- [ ] answer 等常见词可命中 ECDICT
+  - 结果：未通过
+  - 问题：完整 ECDICT 导入后，answer 仍显示本地词典未收录，需要修 lookup 或 parser。
+
+- [x] Web Speech API 朗读单词可用
+  - 结果：基本通过
+  - 问题：朗读可用，但浏览器默认声音较生硬；离线自然语音需后续调研 Piper 等本地 TTS 方案。
+
+- [ ] 选中句子操作条支持朗读句子
+  - 结果：未通过
+  - 问题：当前句子操作条没有朗读句子按钮。
+
+- [ ] AI 语境解释缓存可恢复
+  - 结果：未完全通过
+  - 问题：关闭 popover 后再次点击同词，AI tab 有时仍不能显示旧解释；已加入生词本后也可能要求重新请求 API。
+
+- [ ] Vocabulary Detail 本地词典与 AI 语境两栏视觉统一
+  - 结果：未完全通过
+  - 问题：两栏样式有所统一，但 AI 区和本地区仍有分类错误和重复内容。
+
+- [ ] 纯本地词条不显示 AI 空区域
+  - 结果：未通过
+  - 问题：只从本地词典加入的词仍会显示 AI 语境区域。
+
+- [ ] Vocabulary Detail sticky header 专业化
+  - 结果：未通过
+  - 问题：顶部像大悬浮框，不像页面标题栏；返回按钮滚动后会消失。
+
+### v0.4.2-r8 验收结论
+
+- 结论：未通过，需要 r9 修复。
+- 是否建议打 tag：不建议。
+- 下一步：v0.4.2-r9 修复 popover 遮挡、字段污染、answer 查词、句子朗读、上下文缓存与 Vocabulary Detail 分类。
+- 备注：r8 完成了初步锚点、缓存和朗读功能，但仍存在字段污染、缓存恢复不稳、详情页分类错误等阻断问题。
+
+## v0.4.2-r9 Dictionary UX Bugfix Closeout（手动测试 — 结果不填）
+
+### Popover 不遮挡选词
+- [ ] 单击页面中间单词，popover 不盖住单词。
+- [ ] 拖选跨行词组，popover 不盖住任何一行选区。
+- [ ] 关闭再打开，重新贴近当前词，不复用旧位置。
+- [ ] reset position 恢复到 selected term 附近。
+
+### 字段污染
+- [ ] 不再出现 /github.com/ 音标。
+- [ ] 不再出现 /MIT/、/ECDICT/ 假音标。
+- [ ] 音标缺失时显示"暂无音标"。
+
+### 查词覆盖
+- [ ] answer 命中 ECDICT。
+- [ ] equipped / affected / environment 命中合理原形。
+- [ ] 未命中时 empty state 显示 debug 信息。
+
+### 句子朗读
+- [ ] 选中句子后点击"朗读句子"能读整句。
+- [ ] 不调用 AI API。
+- [ ] speechSynthesis 不支持时按钮 disabled。
+
+### 同一词多句子 context
+- [ ] 同一个词在不同句子中生成 AI，不互相覆盖。
+- [ ] Vocabulary 详情能看到最近的上下文和原文句子。
+- [ ] 不创建多个重复 word 卡片（除非不同 selectedText phrase）。
+
+### Vocabulary Detail 显示分类
+- [ ] 纯本地词条不显示 AI 区域。
+- [ ] 纯 AI 词条不显示伪本地词典。
+- [ ] 本地 + AI 词条不重复字段。
+- [ ] AI 区域只展示 AI 内容（不混入本地词典字段）。
+- [ ] 本地词典区域只展示本地内容。
+
+### Vocabulary Detail topbar
+- [ ] 滚动 Vocabulary Detail，返回按钮、word、actions 一直可见。
+- [ ] 顶部看起来是标题栏，不是大浮框。
+
+### 回归
+- [ ] ECDICT 查词正常。
+- [ ] 文章切换正常。
+- [ ] Popover drag / resize / position lock 正常。
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

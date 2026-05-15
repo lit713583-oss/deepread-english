@@ -8,6 +8,7 @@ import type {
   ReaderLayoutSettings,
   ReaderNote,
   SentenceNote,
+  WordContext,
   Settings,
   TermAnnotation,
   WordEntry,
@@ -609,55 +610,60 @@ export const storage = {
     const normalizedWord = params.word.trim().toLowerCase();
     const isAiContext = params.sourceType === 'ai_context' || Boolean(params.contextualMeaning);
 
-    // Merge: if adding AI context to an existing local_dictionary entry, update in-place
-    if (isAiContext && params.contextualMeaning) {
-      const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord);
-      if (existingIdx >= 0) {
-        const existing = vocabulary[existingIdx];
-        const merged: WordEntry = {
-          ...existing,
-          contextualMeaning: params.contextualMeaning,
-          aiExplanation: params.contextualMeaning,
-          sourceType: 'ai_context',
-          sourceText: params.sourceText || existing.sourceText,
-          sourceSentence: params.sourceText || existing.sourceSentence,
-          aiContextMetadata: params.aiContextMetadata ?? existing.aiContextMetadata,
-          dictionaryProvider: existing.dictionaryProvider || params.dictionaryProvider || 'ai',
-          updatedAt: new Date().toISOString(),
-        };
-        vocabulary[existingIdx] = merged;
-        storage.saveVocabulary(vocabulary);
-        return merged;
+    // Build context object for this lookup/save
+    const newContext: WordContext = {
+      id: `ctx_${Date.now()}`,
+      sourceType: isAiContext ? 'ai_context' : 'local_dictionary',
+      articleId: params.articleId,
+      sentenceId: params.sourceSentenceId,
+      selectedText: params.word,
+      sourceSentence: params.sourceText,
+      aiContextExplanation: isAiContext ? params.contextualMeaning : undefined,
+      aiContextMetadata: isAiContext ? params.aiContextMetadata : undefined,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Check for existing entry with same word
+    const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord);
+    if (existingIdx >= 0) {
+      const existing = vocabulary[existingIdx];
+      const contexts = existing.contexts ?? [];
+
+      // Check if a context with the same sentence already exists
+      const sameContextIdx = contexts.findIndex((c) =>
+        c.sentenceId === newContext.sentenceId && c.selectedText.toLowerCase() === newContext.selectedText.toLowerCase()
+      );
+
+      if (sameContextIdx >= 0) {
+        // Update existing context
+        contexts[sameContextIdx] = { ...contexts[sameContextIdx], ...newContext, id: contexts[sameContextIdx].id, updatedAt: new Date().toISOString() };
+      } else {
+        // Push new context
+        contexts.push(newContext);
       }
+
+      const merged: WordEntry = {
+        ...existing,
+        ...dictionaryPatch,
+        id: existing.id,
+        word: existing.word,
+        definition: dictionaryPatch.definition ?? existing.definition,
+        contextualMeaning: isAiContext ? params.contextualMeaning : existing.contextualMeaning,
+        aiExplanation: isAiContext ? params.contextualMeaning : existing.aiExplanation,
+        sourceType: isAiContext ? 'ai_context' : (existing.sourceType || 'local_dictionary'),
+        sourceText: params.sourceText || existing.sourceText,
+        sourceSentence: params.sourceText || existing.sourceSentence,
+        aiContextMetadata: isAiContext ? (params.aiContextMetadata ?? existing.aiContextMetadata) : existing.aiContextMetadata,
+        dictionaryProvider: existing.dictionaryProvider || params.dictionaryProvider || dictionaryPatch.dictionaryProvider,
+        contexts,
+        updatedAt: new Date().toISOString(),
+      };
+      vocabulary[existingIdx] = merged;
+      storage.saveVocabulary(vocabulary);
+      return merged;
     }
 
-    // Merge: if adding local dictionary to an existing AI-only entry, enrich with dictionary data
-    const hasDictionaryData = dictionaryPatch.meaningCn || dictionaryPatch.meaningEn || dictionaryPatch.phonetic || dictionaryPatch.ipa;
-    if (!isAiContext && hasDictionaryData) {
-      const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord && w.sourceType === 'ai_context' && !w.dictionaryProvider);
-      if (existingIdx >= 0) {
-        const existing = vocabulary[existingIdx];
-        const merged: WordEntry = {
-          ...dictionaryPatch,
-          ...existing,
-          id: existing.id,
-          word: existing.word,
-          definition: dictionaryPatch.definition ?? existing.definition,
-          pronunciation: dictionaryPatch.pronunciation ?? existing.pronunciation,
-          examples: dictionaryPatch.examples?.length ? dictionaryPatch.examples : existing.examples,
-          difficulty: dictionaryPatch.difficulty ?? existing.difficulty,
-          addedAt: existing.addedAt,
-          sourceType: 'ai_context',
-          dictionaryProvider: dictionaryPatch.dictionaryProvider ?? existing.dictionaryProvider,
-          updatedAt: new Date().toISOString(),
-        };
-        vocabulary[existingIdx] = merged;
-        storage.saveVocabulary(vocabulary);
-        return merged;
-      }
-    }
-
-    // No merge: create new entry
+    // No existing entry: create new one
     const entry: WordEntry = {
       ...dictionaryPatch,
       id: `word_${Date.now()}`,

@@ -6,6 +6,31 @@ import type { DictionaryEntry, DictionaryLookupResult } from './dictionary/types
 
 export type LocalDictionaryEntry = DictionaryEntry;
 
+/** Validate that a phonetic string is not a URL, license, or other garbage */
+export function isValidPhonetic(value: string | undefined | null): boolean {
+  if (!value || !value.trim()) return false;
+  const v = value.trim().toLowerCase();
+  // Reject URLs and known garbage patterns
+  if (v.includes('github.com') || v.includes('http://') || v.includes('https://')) return false;
+  if (v.includes('license') || v.includes('mit') || v.includes('ecdict')) return false;
+  // Length sanity check
+  if (v.length > 80) return false;
+  // Must contain IPA-like characters or be a reasonable phonetic representation
+  // Allow: letters, IPA chars, slashes, brackets, colons, stress marks, spaces, dashes
+  const stripped = v.replace(/[/[\]]/g, '').replace(/[ˈˌ:.\- ]/g, '');
+  if (!/[a-zɑɒəɛɔɪʊʌæʃʒθðŋɡɹɾʔʧʤɜɝɨʉɘɵɐɶɑɒɔɘəɛɜɞɤɥɯɰɹɺɻɽɾʀʁʂʃʄʅʆʇʈʉʊʋʌʍʎʏʐʑʒʔʕʖʗʘʙʚʛʜʝʞʟʠʡʢʰʲʳʴʵʶʷʸʹʺʻʼʽʾʿˀˁˆˇˈˉˊˋˌˍˎˏːˑˠˡˢˣˤˬ˭ˮ˯ᵻ]/.test(stripped)) {
+    // If no IPA chars found, reject (it's probably a URL or description)
+    return false;
+  }
+  return true;
+}
+
+/** Sanitize phonetic display — returns empty string if invalid */
+export function sanitizePhoneticDisplay(value: string | undefined | null): string {
+  if (!isValidPhonetic(value)) return '';
+  return value!.trim();
+}
+
 export type LocalDictionaryLookupResult = {
   query: string;
   normalizedQuery: string;
@@ -164,11 +189,14 @@ export async function getVocabularyPatchFromLocalDictionaryAsync(term: string): 
 }
 
 function buildPatchFromEntry(entry: DictionaryEntry, provider?: string): Partial<WordEntry> {
+  const phonetic = sanitizePhoneticDisplay(entry.phonetic);
+  const ipa = sanitizePhoneticDisplay(entry.ipa);
+  const pronunciation = sanitizePhoneticDisplay(entry.pronunciation);
   return {
     lemma: entry.lemma,
-    pronunciation: entry.pronunciation || entry.phonetic || entry.ipa,
-    phonetic: entry.phonetic || entry.ipa,
-    ipa: entry.ipa || entry.phonetic,
+    pronunciation: pronunciation || phonetic || ipa || undefined,
+    phonetic: phonetic || ipa || undefined,
+    ipa: ipa || phonetic || undefined,
     partOfSpeech: entry.partOfSpeech,
     meaningCn: entry.meaningCn,
     meaningEn: entry.meaningEn,

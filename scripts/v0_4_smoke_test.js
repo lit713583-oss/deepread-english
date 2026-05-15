@@ -77,7 +77,12 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r8');
+  mustInclude('src/lib/version.ts', '0.4.2-r9');
+  mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
+  mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
+  mustInclude('src/types/index.ts', 'WordContext');
+  mustInclude('src/pages/Reader.tsx', 'speak-sentence');
+  mustInclude('src/lib/floatingPosition.ts', 'overlapsSelection');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');

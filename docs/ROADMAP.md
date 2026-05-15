@@ -1,6 +1,17 @@
 # Roadmap
 
-## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech（当前）
+## v0.4.2-r9 Dictionary UX Bugfix Closeout（当前）
+
+- **Popover 遮挡修复**：`resolveFloatingPosition` 增加 selection rect 碰撞检测，候选位置排序确保不盖住选词。
+- **Phonetic 字段净化**：新增 `isValidPhonetic`/`sanitizePhoneticDisplay`，过滤 URL/license/非音标字符串。
+- **Sentence speech**：句子操作条增加“朗读句子”按钮（Web Speech API）。
+- **WordContext 多上下文**：新增 `contexts` 数组，同一词不同句子不互相覆盖。`addWordEntry` 按 sentenceId+selectedText 合并。
+- **Vocabulary Detail 显示修复**：`hasLocal`/`hasAi` 精确判断；纯本地无 AI 区、纯 AI 无伪本地、两栏无重复字段。
+- **Vocabulary Detail topbar 重设计**：标题栏样式替代浮框卡片，返回按钮 sticky。
+- **离线 TTS 调研**：Piper TTS 方案记录在 ALPHA_NOTES，本轮不实现。
+- **工程**：`APP_VERSION` = `0.4.2-r9`；`package.json` = `0.4.2-alpha.8`。
+
+## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech（已验收未通过）
 
 - **Popover 锚点修复**：默认锚定到 selected term DOM rect，不再跑到右下角。优先使用 `window.getSelection()` 获取精确选区 rect，回退到 data-start/data-end span。`resolveFloatingPosition` 候选顺序改为锚点附近优先，无效时居中而非右下角。关闭 popover 时清 manual position 状态。
 - **AI 缓存恢复**：`handleLocalLookupTerm` 打开 popover 时检查 `findExistingTermExplanation`，命中则填充 `aiExplanation` / `aiAnnotation` / `aiProvider` 等。AI tab 切换时恢复缓存。`addWordEntry` 合并本地词典 + AI 语境到同一条。

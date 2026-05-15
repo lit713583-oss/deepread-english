@@ -11,7 +11,7 @@ import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
-import { isSpeechSupported, speakWord, stopSpeech } from '../lib/speech';
+import { isSpeechSupported, speakSentence, speakWord, stopSpeech } from '../lib/speech';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
 import type {
@@ -3352,8 +3352,18 @@ export function Reader() {
         disabled: saveVariant === 'action' && (panelState.type !== 'sentence' || !hasCurrentSentenceContent),
         color: 'green',
       },
+      ...(isSpeechSupported() ? [{
+        id: 'speak-sentence',
+        label: '朗读句子',
+        icon: <Volume2 className="h-4 w-4" />,
+        onClick: () => {
+          if (activeSentence) speakSentence(activeSentence.text);
+        },
+        color: 'blue' as const,
+      }] : []),
     ];
   }, [
+    activeSentence,
     handleAnalyze,
     handleCancelAnalyze,
     handleSaveSentenceNote,

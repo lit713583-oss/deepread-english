@@ -1,4 +1,4 @@
-import { lookupLocalTermDetailed } from './localDictionary';
+import { lookupLocalTermDetailed, sanitizePhoneticDisplay } from './localDictionary';
 import type { WordEntry } from '../types';
 
 export type WordLocalBundle = {
@@ -27,10 +27,10 @@ export function buildWordLocalBundle(word: WordEntry): WordLocalBundle {
   const entry = lookup.entry;
 
   const phonetic =
-    word.phonetic?.trim() ||
-    word.ipa?.trim() ||
-    word.pronunciation?.trim() ||
-    entry?.phonetic?.trim() ||
+    sanitizePhoneticDisplay(word.phonetic) ||
+    sanitizePhoneticDisplay(word.ipa) ||
+    sanitizePhoneticDisplay(word.pronunciation) ||
+    sanitizePhoneticDisplay(entry?.phonetic) ||
     '';
 
   return {

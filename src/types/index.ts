@@ -34,6 +34,23 @@ export type Document = {
   contentHash?: string;
 };
 
+export type WordContext = {
+  id: string;
+  sourceType: 'local_dictionary' | 'ai_context' | 'manual';
+  articleId: string;
+  sentenceId?: string;
+  selectedText: string;
+  sourceSentence: string;
+  aiContextExplanation?: string;
+  aiContextMetadata?: {
+    provider?: string;
+    model?: string;
+    generatedAt?: string;
+  };
+  createdAt: string;
+  updatedAt?: string;
+};
+
 export type WordEntry = {
   id: string;
   word: string;
@@ -79,6 +96,8 @@ export type WordEntry = {
     model?: string;
     generatedAt?: string;
   };
+  /** 多个上下文中该词的解释（不同句子不互相覆盖） */
+  contexts?: WordContext[];
   /** 状态变更等更新时间，旧数据可无 */
   updatedAt?: string | Date;
   /** 预留：未来朗读/发音链接；无则不展示图标 */

@@ -1,7 +1,7 @@
 {
   "name": "deepread-english",
   "private": true,
-  "version": "0.4.2-alpha.7",
+  "version": "0.4.2-alpha.8",
   "type": "module",
   "scripts": {
     "dev": "vite",

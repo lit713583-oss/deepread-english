@@ -1,6 +1,15 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.7` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r8`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.8` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r9`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r9 Dictionary UX Bugfix Closeout
+
+- **Popover never overlaps selected text**: collision detection in `resolveFloatingPosition` adds the selection rect to unsafe zones. Candidates are ordered to always avoid the anchor.
+- **Phonetic field sanitization**: `isValidPhonetic` filters out URLs, github.com, license strings, and non-phonetic content. Applied across `buildPatchFromEntry` and `buildWordLocalBundle`.
+- **Sentence speech button**: "朗読句子" button added to the sentence action dock using Web Speech API.
+- **WordContext for multi-sentence words**: new `contexts[]` field on `WordEntry`. Same word in different sentences stores separate contexts instead of overwriting. `addWordEntry` merges by sentenceId+selectedText.
+- **Vocabulary Detail classification fixes**: `hasLocal`/`hasAi` now precisely determined. Pure local entries show no AI section. Pure AI entries show no pseudo-local dictionary. Two-column layout has no duplicate fields.
+- **Vocabulary Detail topbar redesigned**: title bar style replaces floating card. Back button now sticky in the topbar. Actions and metadata in a clean horizontal layout.
 
 ## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech
 

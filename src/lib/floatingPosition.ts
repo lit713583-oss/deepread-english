@@ -155,7 +155,7 @@ export function resolveFloatingPosition({
   bounds,
   protectedRects,
   avoidRects = [],
-  gap = 14,
+  gap = 12,
   lastStablePosition,
 }: {
   anchorRect?: FloatingRect | null;
@@ -172,13 +172,11 @@ export function resolveFloatingPosition({
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
 
-  // 如果锚点不可见，优先使用 lastStablePosition
-  if (!anchorVisible && lastStablePosition) {
-    return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
-  }
-
-  // 如果锚点不可见且没有稳定位置，居中显示
+  // If anchor is not visible, prefer last stable position or center
   if (!anchorVisible) {
+    if (lastStablePosition) {
+      return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
+    }
     const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
     const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
     return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
@@ -189,31 +187,47 @@ export function resolveFloatingPosition({
   const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
   const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
 
-  // Preferred candidates: near anchor, then center of viewport
+  // All rects that the popover must NOT overlap: chrome rects + avoid rects + the anchor/selection itself
+  const unsafeRects = [...chromeRects, ...avoidRects];
+  if (anchorRect && hasVisibleArea(anchorRect)) {
+    // Add the anchor rect with padding so the popover doesn't cover the selection
+    unsafeRects.push({
+      top: anchorRect.top - 4,
+      left: anchorRect.left - 4,
+      width: anchorRect.width + 8,
+      height: anchorRect.height + 8,
+    });
+  }
+
+  // Preferred candidates from best to worst
   const rawCandidates: Array<{ left: number; top: number }> = [
-    // 1. Below the anchor, centered on anchor
-    { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
-    // 2. Above the anchor, centered on anchor
+    // 1. Above the anchor, centered
     { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
-    // 3. Below but left-aligned with anchor (useful for wide anchors)
-    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
-    // 4. Above but left-aligned with anchor
-    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
-    // 5. To the right of anchor
+    // 2. Below the anchor, centered
+    { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+    // 3. Right of anchor, vertically centered
     { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
-    // 6. To the left of anchor
+    // 4. Left of anchor, vertically centered
     { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
-    // 7. Center of viewport (better than bottom-right)
+    // 5. Above, left-aligned
+    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+    // 6. Below, left-aligned
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+    // 7. Center of viewport
     { left: centerLeft, top: centerTop },
     // 8. Top of safe area, centered
     { left: centerLeft, top: safeBounds.top + gap },
   ];
 
-  const unsafeRects = [...chromeRects, ...avoidRects];
-  const candidates = rawCandidates.map((candidate) =>
-    clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects }),
-  );
-  const valid = candidates.find((candidate) => !unsafeRects.some((rect) => rectsIntersect(candidate, rect)));
+  // Try all candidates, preferring those that don't intersect with any unsafe rect
+  for (const candidate of rawCandidates) {
+    const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    const overlapsSelection = rectsIntersect(clamped, unsafeRects[unsafeRects.length - 1]!); // Check against the padded anchor
+    if (!overlapsSelection && !unsafeRects.slice(0, -1).some((rect) => rectsIntersect(clamped, rect))) {
+      return clamped;
+    }
+  }
 
-  return valid ?? candidates[0] ?? clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  // If all candidates overlap something, return the least bad one (center)
+  return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
 }

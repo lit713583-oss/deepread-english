@@ -6,6 +6,24 @@
 
 ---
 
+## 离线自然朗读方案调研
+
+- **当前方案**：Browser Web Speech API (`window.speechSynthesis`)，免费、无 API Token 消耗，但自然度受系统/浏览器语音影响，无法保证朗读质量。
+- **Future option: Piper TTS**：开源、可离线运行、自然度好，但需要本地二进制/本地服务/Electron/Tauri sidecar，不适合纯前端网页直接内嵌。
+- **暂不接第三方云 TTS**：避免费用和隐私问题。
+- **当前阶段建议**：保持 Web Speech API 作为基础朗读方案，未来若迁移到 Electron/Tauri 客户端可接入 Piper。
+
+## v0.4.2-r9 Dictionary UX Bugfix Closeout
+
+- **原因**：v0.4.2-r8 人工验收未通过。popover 仍有概率遮挡选词、ECDICT phonetic 字段污染（显示 /github.com/）、answer 等常见词查不到、句子操作条缺少朗读按钮、AI 缓存恢复不稳、同一词不同句子互相覆盖、Vocabulary Detail 分类显示错误。
+- **处理**：
+  - `resolveFloatingPosition` 增加碰撞检测：将 selection rect 加入 unsafe rects，候选位置必须不覆盖选词。
+  - 新增 `isValidPhonetic` / `sanitizePhoneticDisplay`：过滤 URL、github.com、license 等非音标内容。`buildPatchFromEntry` 和 `buildWordLocalBundle` 全部走 sanitize。
+  - 引入 `WordContext` 类型：同一词不同句子的 AI 解释不互相覆盖。`addWordEntry` 匹配 `sentenceId + selectedText` 合并 context。
+  - `sentenceToolbarActions` 增加"朗读句子"按钮（Web Speech API）。
+  - Vocabulary Detail 全面重写分类逻辑：`hasLocal`/`hasAi` 精确判断，纯本地不显示 AI 区，纯 AI 不显示伪本地，本地+AI 左右两栏无重复字段。
+  - Vocabulary Detail topbar 改为标题栏样式（`vocab-detail-topbar`），返回按钮固定在 sticky topbar 中。
+
 ## v0.4.2-r7 Dictionary UX Stabilization
 
 - **原因**：v0.4.2-r6 人工验收核心功能通过，但 Dictionary UX 有明显问题：AI 语境解释覆盖/替代本地查词卡；Vocabulary Detail 顶部信息滚动消失、右侧 Metadata/Actions 卡片笨重；没有 AI 语境解释的词条仍然显示空 AI 区域。
