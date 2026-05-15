@@ -69,6 +69,8 @@ const DEFAULT_READER_SETTINGS: Settings = {
   closeReadingDetailLevel: 'detailed',
   closeReadingMode: 'close_reading',
   wordsPerPage: 20,
+  autoPronounceOnLookup: true,
+  speechVoiceLang: 'default',
 };
 
 const DEFAULT_READER_LAYOUT: ReaderLayoutSettings = {
@@ -465,6 +467,16 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
       ? settings.closeReadingDefaultCollapsed
       : DEFAULT_READER_SETTINGS.closeReadingDefaultCollapsed;
 
+  const autoPronounceOnLookup =
+    typeof settings?.autoPronounceOnLookup === 'boolean'
+      ? settings.autoPronounceOnLookup
+      : DEFAULT_READER_SETTINGS.autoPronounceOnLookup;
+
+  const speechVoiceLang =
+    settings?.speechVoiceLang === 'en-US' || settings?.speechVoiceLang === 'en-GB' || settings?.speechVoiceLang === 'default'
+      ? settings.speechVoiceLang
+      : DEFAULT_READER_SETTINGS.speechVoiceLang;
+
   return {
     fontSize,
     lineHeight,
@@ -479,6 +491,8 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
     closeReadingMode: syncedLegacyMode,
     closeReadingDetailLevel: syncedLegacyDetail,
     wordsPerPage: typeof settings?.wordsPerPage === 'number' ? settings.wordsPerPage : DEFAULT_READER_SETTINGS.wordsPerPage,
+    autoPronounceOnLookup,
+    speechVoiceLang,
   };
 }
 
@@ -591,6 +605,59 @@ export const storage = {
     aiContextMetadata?: WordEntry['aiContextMetadata'];
   }): Promise<WordEntry> {
     const dictionaryPatch = await getVocabularyPatchFromLocalDictionaryAsync(params.word);
+    const vocabulary = storage.getVocabulary();
+    const normalizedWord = params.word.trim().toLowerCase();
+    const isAiContext = params.sourceType === 'ai_context' || Boolean(params.contextualMeaning);
+
+    // Merge: if adding AI context to an existing local_dictionary entry, update in-place
+    if (isAiContext && params.contextualMeaning) {
+      const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord);
+      if (existingIdx >= 0) {
+        const existing = vocabulary[existingIdx];
+        const merged: WordEntry = {
+          ...existing,
+          contextualMeaning: params.contextualMeaning,
+          aiExplanation: params.contextualMeaning,
+          sourceType: 'ai_context',
+          sourceText: params.sourceText || existing.sourceText,
+          sourceSentence: params.sourceText || existing.sourceSentence,
+          aiContextMetadata: params.aiContextMetadata ?? existing.aiContextMetadata,
+          dictionaryProvider: existing.dictionaryProvider || params.dictionaryProvider || 'ai',
+          updatedAt: new Date().toISOString(),
+        };
+        vocabulary[existingIdx] = merged;
+        storage.saveVocabulary(vocabulary);
+        return merged;
+      }
+    }
+
+    // Merge: if adding local dictionary to an existing AI-only entry, enrich with dictionary data
+    const hasDictionaryData = dictionaryPatch.meaningCn || dictionaryPatch.meaningEn || dictionaryPatch.phonetic || dictionaryPatch.ipa;
+    if (!isAiContext && hasDictionaryData) {
+      const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord && w.sourceType === 'ai_context' && !w.dictionaryProvider);
+      if (existingIdx >= 0) {
+        const existing = vocabulary[existingIdx];
+        const merged: WordEntry = {
+          ...dictionaryPatch,
+          ...existing,
+          id: existing.id,
+          word: existing.word,
+          definition: dictionaryPatch.definition ?? existing.definition,
+          pronunciation: dictionaryPatch.pronunciation ?? existing.pronunciation,
+          examples: dictionaryPatch.examples?.length ? dictionaryPatch.examples : existing.examples,
+          difficulty: dictionaryPatch.difficulty ?? existing.difficulty,
+          addedAt: existing.addedAt,
+          sourceType: 'ai_context',
+          dictionaryProvider: dictionaryPatch.dictionaryProvider ?? existing.dictionaryProvider,
+          updatedAt: new Date().toISOString(),
+        };
+        vocabulary[existingIdx] = merged;
+        storage.saveVocabulary(vocabulary);
+        return merged;
+      }
+    }
+
+    // No merge: create new entry
     const entry: WordEntry = {
       ...dictionaryPatch,
       id: `word_${Date.now()}`,
@@ -614,7 +681,6 @@ export const storage = {
       status: 'new',
     };
 
-    const vocabulary = storage.getVocabulary();
     storage.saveVocabulary([entry, ...vocabulary]);
     return entry;
   },

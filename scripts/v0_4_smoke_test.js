@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r7');
+  mustInclude('src/lib/version.ts', '0.4.2-r8');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
@@ -106,6 +106,16 @@ try {
   mustInclude('src/pages/Reader.tsx', 'AiContextContent');
   mustInclude('src/pages/Reader.tsx', 'reader-term-popover-tab');
   mustInclude('src/pages/Reader.tsx', 'handleGenerateAiForPopover');
+  // v0.4.2-r8: speech module + popover anchoring
+  mustInclude('src/lib/speech.ts', 'isSpeechSupported');
+  mustInclude('src/lib/speech.ts', 'speakWord');
+  mustInclude('src/lib/speech.ts', 'stopSpeech');
+  mustInclude('src/pages/Reader.tsx', 'handleSpeakWord');
+  mustInclude('src/pages/Reader.tsx', 'autoPronouncedRef');
+  mustInclude('src/types/index.ts', 'autoPronounceOnLookup');
+  mustInclude('src/types/index.ts', 'speechVoiceLang');
+  mustInclude('src/pages/Settings.tsx', 'autoPronounceOnLookup');
+  mustInclude('src/lib/storage.ts', 'autoPronounceOnLookup');
   // v0.4.2-r6: async ECDICT lookup path
   mustInclude('src/lib/localDictionary.ts', 'lookupLocalTermDetailedAsync');
   mustInclude('src/lib/localDictionary.ts', 'getVocabularyPatchFromLocalDictionaryAsync');

@@ -1,6 +1,14 @@
 # Roadmap
 
-## v0.4.2-r7 Dictionary UX Stabilization（当前）
+## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech（当前）
+
+- **Popover 锚点修复**：默认锚定到 selected term DOM rect，不再跑到右下角。优先使用 `window.getSelection()` 获取精确选区 rect，回退到 data-start/data-end span。`resolveFloatingPosition` 候选顺序改为锚点附近优先，无效时居中而非右下角。关闭 popover 时清 manual position 状态。
+- **AI 缓存恢复**：`handleLocalLookupTerm` 打开 popover 时检查 `findExistingTermExplanation`，命中则填充 `aiExplanation` / `aiAnnotation` / `aiProvider` 等。AI tab 切换时恢复缓存。`addWordEntry` 合并本地词典 + AI 语境到同一条。
+- **Vocabulary Detail 美学统一**：本地词典和 AI 语境栏共用 `vocab-detail-section` 卡片样式，标题、间距、边框、背景统一。
+- **Web Speech API 朗读**：新增 `src/lib/speech.ts`。查词 popover 打开时自动朗读（可关），speaker 按钮朗读单词/句子/例句。Settings 增加 auto pronounce 开关。不消耗 AI Token。
+- **工程**：`APP_VERSION` = `0.4.2-r8`；`package.json` = `0.4.2-alpha.7`。
+
+## v0.4.2-r7 Dictionary UX Stabilization（已验收部分通过）
 
 - **Reader 查词 Popover Local / AI tabs**：popover 内做 tab 切换（本地词典 / AI 语境），不再覆盖/替代本地查词卡。默认自动查词打开 Local tab，不自动调用 AI。AI tab 有缓存直接显示，无缓存显示生成按钮。生成后同一 popover 内可自由切换。
 - **Vocabulary Detail sticky header**：word / phonetic / badges / actions 横向排列，悬浮在页面顶部，滚动时一直可见。去掉右侧 Metadata / Actions 大卡片。

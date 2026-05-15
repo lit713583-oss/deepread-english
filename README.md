@@ -1,6 +1,13 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.6` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r7`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.7` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r8`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech
+
+- **Popover anchored to selected term**: popover now anchors near the selected word/phrase using `window.getSelection()` DOM rect, not the bottom-right corner. Fallback positions prefer center of viewport. Manual drag position is cleared on close so reopening always recalculates.
+- **AI cache restoration**: reopening a popover for a previously-explained term restores the cached AI explanation. Closing and reopening preserves the AI context. `addWordEntry` merges AI context into existing local dictionary entries instead of duplicating.
+- **Unified Vocabulary Detail sections**: local dictionary and AI context panels now share `vocab-detail-section` card styling with consistent borders, padding, titles, and background.
+- **Web Speech API reading aloud**: `src/lib/speech.ts` using browser `speechSynthesis`. Popover auto-pronounces words on open (configurable in Settings). Speaker buttons on words, source sentences, and examples. No AI API calls — uses browser built-in TTS.
 
 ## v0.4.2-r7 Dictionary UX Stabilization
 

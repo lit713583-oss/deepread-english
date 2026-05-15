@@ -171,32 +171,42 @@ export function resolveFloatingPosition({
   const width = floatingSize.width;
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
-  
+
   // 如果锚点不可见，优先使用 lastStablePosition
   if (!anchorVisible && lastStablePosition) {
     return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
   }
 
-  // 如果锚点不可见且没有稳定位置，根据方向 fallback 到顶部或底部安全区
+  // 如果锚点不可见且没有稳定位置，居中显示
   if (!anchorVisible) {
-    const isAboveViewport = anchorRect && rectBottom(anchorRect) < safeBounds.top;
-    const fallbackTop = isAboveViewport ? safeBounds.top : safeBounds.bottom - height;
-    const fallbackLeft = Math.min(safeBounds.right - width, Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2));
-    return clampFloatingLayout({ left: fallbackLeft, top: fallbackTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
+    const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
+    return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
   }
 
   const anchorMidX = anchorRect!.left + anchorRect!.width / 2;
   const anchorMidY = anchorRect!.top + anchorRect!.height / 2;
-  const fallbackLeft = Math.min(safeBounds.right - width, Math.max(safeBounds.left, safeBounds.right - width - gap));
-  const fallbackBottomTop = safeBounds.bottom - height;
+  const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
+  const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
 
+  // Preferred candidates: near anchor, then center of viewport
   const rawCandidates: Array<{ left: number; top: number }> = [
+    // 1. Below the anchor, centered on anchor
     { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+    // 2. Above the anchor, centered on anchor
     { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+    // 3. Below but left-aligned with anchor (useful for wide anchors)
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+    // 4. Above but left-aligned with anchor
+    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+    // 5. To the right of anchor
     { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
+    // 6. To the left of anchor
     { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
-    { left: fallbackLeft, top: fallbackBottomTop },
-    { left: fallbackLeft, top: safeBounds.top + (safeBounds.bottom - safeBounds.top - height) / 2 },
+    // 7. Center of viewport (better than bottom-right)
+    { left: centerLeft, top: centerTop },
+    // 8. Top of safe area, centered
+    { left: centerLeft, top: safeBounds.top + gap },
   ];
 
   const unsafeRects = [...chromeRects, ...avoidRects];
@@ -205,5 +215,5 @@ export function resolveFloatingPosition({
   );
   const valid = candidates.find((candidate) => !unsafeRects.some((rect) => rectsIntersect(candidate, rect)));
 
-  return valid ?? candidates[0] ?? clampFloatingLayout({ left: fallbackLeft, top: fallbackBottomTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  return valid ?? candidates[0] ?? clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
 }

@@ -114,6 +114,10 @@ export type Settings = {
   interfaceDensity: InterfaceDensity;
   /** 非 Reader 页与阅读区左右留白 */
   pageMargin: PageMarginPreset;
+  /** 查词时自动朗读单词 */
+  autoPronounceOnLookup: boolean;
+  /** TTS 语音语言偏好 */
+  speechVoiceLang: 'en-US' | 'en-GB' | 'default';
   /** 精读卡片章节默认是否折叠（首次展开前） */
   closeReadingDefaultCollapsed: boolean;
   translationMode: 'ai' | 'local';

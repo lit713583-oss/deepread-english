@@ -5,6 +5,7 @@ import { MarkdownContent } from '../components/MarkdownContent';
 import { PageShell } from '../components/PageLayout';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
+import { isSpeechSupported, speakWord } from '../lib/speech';
 import { buildWordLocalBundle } from '../lib/vocabularyHelpers';
 import type { WordEntry } from '../types';
 
@@ -220,6 +221,11 @@ export function VocabularyDetail() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-slate-50">
             {word.word}
           </h1>
+          {isSpeechSupported() ? (
+            <button type="button" onClick={() => speakWord(word.word)} className="speaker-inline-btn" aria-label="朗读单词" title="朗读单词">
+              <Volume2 className="h-4 w-4" />
+            </button>
+          ) : null}
           <span className="text-sm text-slate-500 dark:text-slate-400">{phonetic}</span>
           {word.audioUrl ? (
             <Volume2 className="h-4 w-4 shrink-0 text-slate-400" aria-label="音频（预留）" />
@@ -272,8 +278,8 @@ export function VocabularyDetail() {
         {hasLocal && hasAi ? (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Left: Local dictionary */}
-            <div className="tool-section-muted space-y-4">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">本地词典</p>
+            <div className="vocab-detail-section space-y-4">
+              <p className="vocab-detail-section-title">本地词典</p>
               <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                 <p>
                   <span className="font-medium">查询词：</span>
@@ -310,8 +316,8 @@ export function VocabularyDetail() {
             </div>
 
             {/* Right: AI context */}
-            <div className="tool-section-muted space-y-4">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">AI 语境解释</p>
+            <div className="vocab-detail-section space-y-4">
+              <p className="vocab-detail-section-title">AI 语境解释</p>
               <div className="rounded-xl border border-slate-200/60 bg-white/70 px-3 py-3 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
                 <p className="font-medium text-slate-700 dark:text-slate-200">原文句子：</p>
                 <p className="mt-1">{word.sourceText || word.examples[0] || '未记录'}</p>
@@ -335,8 +341,8 @@ export function VocabularyDetail() {
           </div>
         ) : hasLocal ? (
           /* Only local dictionary */
-          <div className="tool-section-muted space-y-4 max-w-3xl">
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">本地词典</p>
+          <div className="vocab-detail-section space-y-4 max-w-3xl">
+            <p className="vocab-detail-section-title">本地词典</p>
             <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
               <p>
                 <span className="font-medium">查询词：</span>
@@ -373,8 +379,8 @@ export function VocabularyDetail() {
           </div>
         ) : hasAi ? (
           /* Only AI context */
-          <div className="tool-section-muted space-y-4 max-w-3xl">
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">AI 语境解释</p>
+          <div className="vocab-detail-section space-y-4 max-w-3xl">
+            <p className="vocab-detail-section-title">AI 语境解释</p>
             <div className="rounded-xl border border-slate-200/60 bg-white/70 px-3 py-3 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
               <p className="font-medium text-slate-700 dark:text-slate-200">原文句子：</p>
               <p className="mt-1">{word.sourceText || word.examples[0] || '未记录'}</p>
@@ -392,8 +398,8 @@ export function VocabularyDetail() {
           </div>
         ) : (
           /* Neither — basic word info */
-          <div className="tool-section-muted space-y-4 max-w-3xl">
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">词条信息</p>
+          <div className="vocab-detail-section space-y-4 max-w-3xl">
+            <p className="vocab-detail-section-title">词条信息</p>
             <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
               <p><span className="font-medium">单词：</span>{word.word}</p>
               <p><span className="font-medium">释义：</span>{word.definition || '暂无'}</p>

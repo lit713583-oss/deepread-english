@@ -482,6 +482,20 @@ export function Settings() {
           </div>
 
           <div>
+            <label className="form-label">Speech（朗读）</label>
+            <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">使用浏览器内置 Web Speech API，不消耗 AI Token。</p>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={readerSettings.autoPronounceOnLookup}
+                onChange={(e) => patchReaderSettings({ autoPronounceOnLookup: e.target.checked })}
+                className="h-4 w-4 cursor-pointer text-slate-700 dark:text-slate-300"
+              />
+              <span className="text-sm text-slate-700 dark:text-slate-300">查词时自动朗读单词</span>
+            </label>
+          </div>
+
+          <div>
             <label className="form-label">Reader Line Height</label>
             <div className="flex flex-wrap gap-3">
               {(['comfortable', 'spacious'] as const).map((lineHeightOption) => (

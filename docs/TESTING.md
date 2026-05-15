@@ -45,6 +45,106 @@ Use this checklist before tagging a local MVP build.
 - [ ] 阅读进度保存正常。
 - [ ] Popover drag / resize / position lock 正常。
 
+### v0.4.2-r7 人工验收结果
+
+- [x] Reader 查词 popover 默认打开本地词典 tab
+  - 结果：通过
+  - 问题：无
+
+- [x] AI 语境 tab 不自动调用 AI
+  - 结果：通过
+  - 问题：只有点击生成按钮后才调用 AI。
+
+- [x] AI 语境生成后不覆盖本地词典
+  - 结果：通过
+  - 问题：Local / AI 可在同一个 popover 内切换。
+
+- [ ] 已缓存 AI 解释可复用
+  - 结果：未通过
+  - 问题：关闭 popover 后再次点击同一个已经 AI 解释过的词，切到 AI 语境 tab 后没有显示旧 AI 解释，需要重新请求 API；即使已加入 Vocabulary 也没有恢复旧解释。
+
+- [x] 拖选词组后自动打开本地词典 tab
+  - 结果：通过
+  - 问题：无
+
+- [x] 本地查词未命中时可手动进入 AI 语境
+  - 结果：通过
+  - 问题：不会自动调用 AI。
+
+- [x] Vocabulary 列表 source badge 统一
+  - 结果：通过
+  - 问题：ECDICT / Built-in / Imported / AI 语境 / Manual 显示正常。
+
+- [x] 同一词条可显示 ECDICT + AI 语境双 badge
+  - 结果：基本通过
+  - 问题：需要 r8 修复 AI 缓存恢复与合并后进一步确认。
+
+- [x] Vocabulary Detail sticky header 正常
+  - 结果：通过
+  - 问题：顶部 word / 音标 / badge / actions 可见，但两栏美学仍需统一。
+
+- [x] 只有本地词典的词条不显示 AI 空区域
+  - 结果：通过
+  - 问题：无
+
+- [x] 同时有本地和 AI 的词条使用左右两栏展示
+  - 结果：基本通过
+  - 问题：本地词典和 AI 语境解释的视觉风格不统一，需 r8 polish。
+
+- [x] AI 语境词条保留原文句子
+  - 结果：通过
+  - 问题：无
+
+- [x] Popover drag / resize 回归正常
+  - 结果：基本通过
+  - 问题：popover 默认位置离选中词过远，常出现在右下角，需 r8 修正默认锚点。
+
+- [x] ECDICT 查词和文章切换回归正常
+  - 结果：通过
+  - 问题：无
+
+### v0.4.2-r7 验收结论
+
+- 结论：部分通过
+- 是否建议打 tag：不建议
+- 下一步：v0.4.2-r8 修复 popover 锚点、AI 缓存恢复、Vocabulary Detail 美学统一，并加入 Web Speech API 朗读。
+- 备注：r7 建立了 Local / AI tab 结构和 Vocabulary Detail 新布局，但缓存恢复、默认定位和朗读体验仍需收口。
+
+## v0.4.2-r8 Dictionary Popover Anchoring, AI Cache Restore, Vocabulary Detail Polish and Speech（手动测试 — 结果不填）
+
+### Popover 默认锚点
+- [ ] 单击 word 后 popover 出现在 word 附近（上方或下方），不是右下角。
+- [ ] 拖选 phrase 后 popover 出现在 phrase 附近。
+- [ ] 关闭后重新点击同词，仍然回到同词附近，不复用旧的右下角位置。
+- [ ] 手动拖动后滚动不乱跳。
+- [ ] 重置位置按钮恢复到 selected term 附近。
+- [ ] 如果 selected term 已滚出视口，popover 停留在最近安全边界，不跳到右下角。
+
+### AI 语境缓存恢复
+- [ ] 对某词生成 AI 后，关闭 popover，再点同词，AI tab 直接显示旧解释。
+- [ ] 加入生词本后，再点同词，AI tab 仍直接显示旧解释。
+- [ ] 不出现重复 API 请求。
+- [ ] 对已有 local_dictionary 的词条，AI 加入生词本后合并到同一条（不创建重复词条）。
+- [ ] Vocabulary 中同一个词可以同时有本地词典和 AI 语境 badge。
+
+### Vocabulary Detail 两栏视觉统一
+- [ ] 本地词典和 AI 语境使用统一的 vocab-detail-section 卡片样式。
+- [ ] 只有本地的词条全宽显示，无 AI 空卡。
+- [ ] 只有 AI 的词条全宽显示，含原文句子。
+- [ ] sticky header 正常。
+
+### Web Speech API 朗读
+- [ ] 打开查词 popover 时，若开启 auto pronounce，会朗读单词。
+- [ ] 点击 speaker 按钮可朗读单词。
+- [ ] speechSynthesis 不支持时不崩（按钮隐藏或 disabled）。
+- [ ] 不调用 AI API。
+- [ ] Settings 中可开关 "查词时自动朗读单词"。
+
+### 回归
+- [ ] ECDICT 查词正常。
+- [ ] 文章切换正常。
+- [ ] Popover drag / resize / position lock 正常。
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

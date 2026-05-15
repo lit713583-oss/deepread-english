@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -11,6 +11,7 @@ import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
+import { isSpeechSupported, speakWord, stopSpeech } from '../lib/speech';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
 import type {
@@ -961,6 +962,26 @@ function TermExplanationPopover({
   const phonetic = termPopoverPhoneticDisplay(popover);
   const hasAiExplanation = !!(popover.aiExplanation || (popover.source === 'ai' && popover.explanation?.trim()));
 
+  // Auto-pronounce on popover open (once per term)
+  const autoPronouncedRef = useRef(false);
+  useEffect(() => {
+    if (!autoPronouncedRef.current && isSpeechSupported()) {
+      autoPronouncedRef.current = true;
+      const settings = storage.getReaderSettings();
+      if (settings.autoPronounceOnLookup) {
+        speakWord(popover.term);
+      }
+    }
+    return () => {
+      stopSpeech();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per popover mount (keyed)
+  }, []);
+
+  const handleSpeakWord = useCallback(() => {
+    speakWord(popover.term);
+  }, [popover.term]);
+
   const localProviderLabel = popover.provider ? sourceBadgeLabel(popover.provider) : null;
   const aiProviderLabel = popover.source === 'ai' && popover.provider ? sourceBadgeLabel(popover.provider) : null;
 
@@ -1016,6 +1037,11 @@ function TermExplanationPopover({
           <div className="reader-term-popover-chip" title={popover.term}>
             {truncateTermPreview(popover.term)}
           </div>
+          {isSpeechSupported() ? (
+            <button type="button" onClick={handleSpeakWord} className="reader-term-popover-speaker-btn" aria-label="朗读单词" title="朗读单词">
+              <Volume2 className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
           <span className="reader-term-popover-phonetic">{phonetic}</span>
           {activeTab === 'local' && localProviderLabel ? (
             <span className="reader-term-popover-source-badge">{localProviderLabel}</span>
@@ -1839,14 +1865,37 @@ export function Reader() {
             height: termPopoverLayoutRef.current.height,
           }
         : getTermPopoverDefaultDimensions(source);
-    
+
     const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
     const anchorRect = anchor?.getBoundingClientRect();
     const dockEl = document.querySelector<HTMLElement>('.reader-action-dock-inner');
     const dockRect = dockEl?.getBoundingClientRect();
-    
+
+    // Try to get the exact DOM rect of the selection (most accurate)
     let selectedRect: FloatingRect | null = null;
-    if (anchor && range) {
+    if (typeof window !== 'undefined' && range) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed && anchor && anchor.contains(sel.anchorNode)) {
+        const selRects = sel.getRangeAt(0).getClientRects();
+        if (selRects.length > 0) {
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (let i = 0; i < selRects.length; i++) {
+            const r = selRects[i]!;
+            if (r.width < 0.5 && r.height < 0.5) continue;
+            minX = Math.min(minX, r.left);
+            minY = Math.min(minY, r.top);
+            maxX = Math.max(maxX, r.right);
+            maxY = Math.max(maxY, r.bottom);
+          }
+          if (Number.isFinite(minX)) {
+            selectedRect = { top: minY, left: minX, width: maxX - minX, height: maxY - minY };
+          }
+        }
+      }
+    }
+
+    // Fallback: use data-start/data-end spans
+    if (!selectedRect && anchor && range) {
       const spans = anchor.querySelectorAll<HTMLElement>('[data-start][data-end]');
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       let found = false;
@@ -1872,15 +1921,27 @@ export function Reader() {
       }
     }
 
-    // 根据 placement 决定锚点位置
+    // Use selected rect, sentence anchor, or viewport center as final anchor
     const finalAnchor = selectedRect || anchorRect;
-    if (!finalAnchor) return;
+    if (!finalAnchor) {
+      // No anchor at all — center in safe area
+      const safeArea = getSafeArea(8);
+      const layout: TermPopoverLayout = {
+        left: Math.max(safeArea.left, (safeArea.left + safeArea.right) / 2 - width / 2),
+        top: Math.max(safeArea.top, (safeArea.top + safeArea.bottom) / 2 - height / 2),
+        width,
+        height,
+      };
+      setTermPopoverLayout(clampTermPopoverLayout(layout, source));
+      termPopoverLayoutRef.current = layout;
+      return;
+    }
 
     const layout = resolveFloatingPosition({
       anchorRect: finalAnchor,
       floatingSize: { width, height },
       avoidRects: dockRect ? [{ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height }] : [],
-      gap: 14,
+      gap: 10,
     });
 
     setTermPopoverLayout(layout);
@@ -2875,6 +2936,22 @@ export function Reader() {
         }
       : resolveTermPhonetic({ term });
     setTermExplanation(explanation);
+
+    // Restore cached AI explanation if available
+    const range = selectedTermRangeRef.current ?? selectedTermRange;
+    const existingAiExplanation = findExistingTermExplanation(term, range);
+    let aiData: Partial<TermPopoverState> = {};
+    if (existingAiExplanation) {
+      const existingAnnotation = findExistingTermAnnotation(term, range);
+      aiData = {
+        aiExplanation: existingAiExplanation,
+        aiAnnotation: existingAnnotation ?? undefined,
+        aiProvider: existingAnnotation?.provider ?? storage.getAiSettings().provider,
+        aiModel: existingAnnotation?.model ?? storage.getAiSettings().model,
+        aiGeneratedAt: existingAnnotation?.updatedAt ?? existingAnnotation?.createdAt,
+      };
+    }
+
     openTermPopover({
       term,
       explanation,
@@ -2884,8 +2961,9 @@ export function Reader() {
       attribution: lookup.attribution,
       localLookup: lookup,
       ...phoneticInfo,
-    }, selectedTermRangeRef.current ?? selectedTermRange);
-  }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText, termPopover]);
+      ...aiData,
+    }, range);
+  }, [activeSentence, findExistingTermAnnotation, findExistingTermExplanation, openTermPopover, selectedTermRange, selectedTermText, termPopover]);
 
   // Auto-open local dictionary popover when term selection completes in active sentence
   const lastAutoLookupKeyRef = useRef<string | null>(null);
