@@ -1,6 +1,16 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.4` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r5`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.5` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r6`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
+
+- **ECDICT lookup coverage fixed**: local dictionary lookup now uses async path (`lookupDictionary` instead of `lookupDictionarySync`) so IndexedDB-based ECDICT entries are included. Previously only sync providers (built-in + imported) were checked.
+- **Auto-open local dictionary**: in an active sentence, clicking/dragging a word and releasing automatically opens the local dictionary popover — no need to click "本地查词" button. The manual button remains as fallback. Does NOT auto-call AI.
+- **Vocabulary source tracking**: new `sourceType` field (`local_dictionary` | `ai_context` | `manual` | `imported`) and `dictionaryProvider` field. Local dictionary entries save provider info; AI context entries save source sentence and metadata.
+- **Vocabulary UI badges**: each vocabulary card shows a source badge (ECDICT / Built-in / Imported / AI 语境 / Manual).
+- **Enhanced term normalization**: handles curly quotes, smart apostrophes, en/em dashes.
+- **Debug info in empty state**: local lookup popover shows query, normalized form, tried strategies, and provider when no match found.
+- **v0.4.2-r5 (retained)**: ECDICT success/warning/error visual separation, corrupted row warning, Custom guard cleanup, meta card redesign.
 
 ## v0.4.2-r5 ECDICT Import Status Polish
 

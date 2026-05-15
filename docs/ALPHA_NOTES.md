@@ -6,6 +6,20 @@
 
 ---
 
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
+
+- **原因**：v0.4.2-r5 人工验收通过，但测试发现 ECDICT 查词覆盖率严重不足：完整 ECDICT 已导入 77 万+ 词条，但 Reader 中查 `climate`、`evidence`、`significant`、`conservationists`、`butterflies` 等词均查不出来（只有 `studies`、`changing` 等碰巧命中 built-in 词典的词能查到）。根因是本地查词走 sync 路径（`lookupDictionarySync`），而 ECDICT IndexedDB 是 async provider，`lookupSync` 返回 null，导致 ECDICT 从未被查询。此外，用户选词流程太繁琐（需激活句子→选词→点按钮），Vocabulary 也没有区分本地词典生词和 AI 语境生词。
+- **处理**：
+  - `handleLocalLookupTerm` 改用 async `lookupLocalTermDetailedAsync` → `lookupDictionary`（包含 ECDICT async provider）。
+  - Reader 中 `handleTermPointerUp` / `handleTermDoubleClick` / window mouseup 在 active sentence 内选词后自动调用 `handleLocalLookupTerm()`，不再需要手动点按钮。使用 `autoOpenLocalLookupRef` + `setTimeout(0)` 确保 state 已落定。`closeTermPopover` 重置该 flag。
+  - `normalizeTerm` 增强：curly quotes (`""` `''`) → 直引号，smart apostrophe → 直撇号，en/em dash → hyphen，strip 标点更全面。
+  - `WordEntry` 新增 `sourceType`（`local_dictionary` / `ai_context` / `manual` / `imported`）、`dictionaryProvider`、`aiContextMetadata` 字段。
+  - `storage.addWordEntry` 改为 async，使用 `getVocabularyPatchFromLocalDictionaryAsync`（包含 ECDICT），自动设置 `sourceType` 和 `dictionaryProvider`。
+  - Vocabulary 列表显示 source badge（ECDICT / Built-in / Imported / AI 语境 / Manual）；AI 语境词条显示 source sentence 摘要。
+  - `formatLocalDictionaryEntry` 空状态增加 debug 信息（query / normalized / tried / provider）。
+  - 新增 `lookupLocalTermDetailedAsync`、`getVocabularyPatchFromLocalDictionaryAsync`、`buildPatchFromEntry`。
+- **保留**：v0.4.2-r5 ECDICT import status polish、v0.4.2-r4 BOM/KeyPath、v0.4.2-r3 导入入口隔离等所有能力。
+
 ## v0.4.2-r5 ECDICT Import Status Polish
 
 - **原因**：v0.4.2-r4 人工验收通过核心导入功能，但指出 Settings UI 的成功/警告提示语义问题：ECDICT 导入成功显示为红色错误框；#NAME? 污染行与成功信息混在一起；skippedRows 与 corruptedRows 关系不清楚；ECDICT 成功导入后 Custom guard 残留；meta 卡片信息层级不够清晰。

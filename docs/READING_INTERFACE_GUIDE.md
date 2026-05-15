@@ -16,12 +16,18 @@ src/pages/
 
 ---
 
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
+
+- **ECDICT 查词覆盖率修复**：本地查词改用 async `lookupLocalTermDetailedAsync` → `lookupDictionary`（含 IndexedDB ECDICT provider），修复 sync 路径不查 ECDICT 的 bug。
+- **选词松开自动打开本地查词**：`handleTermPointerUp` / `handleTermDoubleClick` / window mouseup 在 active sentence 内选词后调用 `handleLocalLookupTerm()`，使用 `autoOpenLocalLookupRef` 防重复。不自动调用 AI。
+- **normalizeTerm 增强**：curly quotes (`""` `''`) → 直引号，smart apostrophe → 直撇号，en/em dash → hyphen。
+- **Vocabulary sourceType / dictionaryProvider**：`WordEntry` 新增 `sourceType`、`dictionaryProvider`、`aiContextMetadata` 字段。
+- **Vocabulary UI source badge**：`renderSourceBadge()` 显示 ECDICT / Built-in / Imported / AI 语境 / Manual。
+- **空状态 debug**：`formatLocalDictionaryEntry` 未命中时显示 query / normalized / tried / provider。
+
 ## v0.4.2-r5 ECDICT Import Status Polish
 
-- **成功/警告/错误状态分离**：ECDICT 导入成功使用绿色 `message-success`，corrupted rows 使用琥珀色 `message-warning`，真正错误使用红色 `message-error`。
-- **#NAME? 污染行独立警告**：corrupted rows 在成功消息下方单独显示为 amber 警告，不再混入成功文本或显示为红色错误。
-- **Skipped 统计包含 corrupted**：UI 展示层 `Skipped = skippedRows + corruptedRows`，`Corrupted` 单独显示。
-- **ECDICT 成功导入清空 Custom guard**：`handleImportEcdictCsv` 成功后重置 `customDictionaryMessage`，清除 Custom 区域残留的 "检测到这像是 ECDICT CSV" 提示。
+- **成功/警告/错误状态分离**、**#NAME? 独立警告**、**Custom guard 清理**、**meta 卡片优化**。
 - **ECDICT meta 卡片优化**：更清晰的层级（Header / Stats / Warning），amber 警告代替红色错误，底部说明大型 ECDICT 数据不随普通 Backup 导出。
 - **新增 `message-warning` CSS 类**：用于 amber 风格警告消息。
 

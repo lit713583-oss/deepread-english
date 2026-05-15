@@ -26,12 +26,23 @@ const DO_NOT_SINGULARIZE = new Set([
 ]);
 
 export function normalizeTerm(term: string): string {
-  return term
-    .trim()
-    .toLowerCase()
-    .replace(/^[“”"'.()[\],!?;:]+/g, '')
-    .replace(/[“”"'.()[\],!?;:]+$/g, '')
-    .replace(/\s+/g, ' ');
+  let normalized = term.trim().toLowerCase();
+
+  // Normalize curly quotes, smart apostrophes to straight versions
+  normalized = normalized.replace(/[“”]/g, '"');
+  normalized = normalized.replace(/[‘’]/g, "'");
+
+  // Normalize en-dash and em-dash to hyphen
+  normalized = normalized.replace(/[–—]/g, '-');
+
+  // Strip leading/trailing punctuation (after normalization)
+  normalized = normalized.replace(/^["'.“”‘’()[\],!?;:-]+/g, '');
+  normalized = normalized.replace(/["'.“”‘’()[\],!?;:-]+$/g, '');
+
+  // Collapse whitespace
+  normalized = normalized.replace(/\s+/g, ' ');
+
+  return normalized;
 }
 
 export const normalizeDictionaryTerm = normalizeTerm;

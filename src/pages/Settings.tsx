@@ -230,8 +230,8 @@ export function Settings() {
       setCustomDictionaryMessage(null);
 
       // ── 成功摘要（始终显示 success 风格） ──
-      const displaySkipped = result.skipped + result.corrupted;
-      const successText = `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名。`;
+      const totalSkipped = result.skipped + result.corrupted;
+      const successText = `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名，跳过 ${totalSkipped} 条。`;
       setEcdictImportMessage({
         type: 'success',
         text: successText,
@@ -676,6 +676,7 @@ export function Settings() {
               {(ecdictMeta as any).corruptedRows > 0 && (
                 <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 dark:border-amber-900/40 dark:bg-amber-950/20">
                   <p className="text-xs text-amber-800 dark:text-amber-200">
+                    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                     ⚠️ {(ecdictMeta as any).corruptedRows.toLocaleString()} 条 #NAME? 词条（Excel 污染），已跳过。建议从 GitHub Raw 重新下载原始 ecdict.csv，不要用 Excel 打开或另存。
                   </p>
                 </div>

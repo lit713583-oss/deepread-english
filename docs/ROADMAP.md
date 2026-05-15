@@ -1,6 +1,16 @@
 # Roadmap
 
-## v0.4.2-r5 ECDICT Import Status Polish（当前）— 待人工验收
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（当前）— 待人工验收
+
+- **ECDICT 查词覆盖率修复**：本地查词改用 async `lookupDictionary`（含 IndexedDB ECDICT），之前 sync 路径只查 built-in + imported。
+- **选词松开自动打开本地查词**：active sentence 内选词/拖词 mouseup 后自动打开 local dictionary popover，无需再点"本地查词"。不自动调用 AI。
+- **Vocabulary sourceType 区分**：`local_dictionary` / `ai_context` / `manual` / `imported`；AI 语境生词保存原文句子和上下文元数据。
+- **Vocabulary UI 来源 badge**：ECDICT / Built-in / Imported / AI 语境 / Manual。
+- **normalizeTerm 增强**：处理 curly quotes、smart apostrophe、en/em dash。
+- **空状态 debug 信息**：未命中时显示 query / normalized / tried / provider。
+- **工程**：`APP_VERSION` = `0.4.2-r6`；`package.json` = `0.4.2-alpha.5`。
+
+## v0.4.2-r5 ECDICT Import Status Polish（已验收通过）
 
 - **成功/警告/错误状态分离**：ECDICT 导入成功使用绿色 `message-success`，corrupted rows 使用琥珀色 `message-warning`，真正错误使用红色 `message-error`。
 - **#NAME? 污染行独立警告**：corrupted rows 在成功消息下方单独显示为 amber 警告，不再混入成功文本或显示为红色错误。

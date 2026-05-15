@@ -1,8 +1,19 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
+
+- **版本**：`APP_VERSION` = `0.4.2-r6`；`package.json` = `0.4.2-alpha.5`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **ECDICT 查词覆盖率修复**：本地查词改用 async `lookupDictionary`（含 IndexedDB ECDICT），之前 sync 路径只查 built-in + imported，导致 ECDICT 已导入但查不出。
+- **选词松开自动打开本地查词**：active sentence 内选词/拖词 mouseup 后自动打开 local dictionary popover，无需再点"本地查词"按钮。手动按钮保留。不自动调用 AI。
+- **Vocabulary sourceType 区分**：新增 `sourceType`（`local_dictionary` / `ai_context` / `manual` / `imported`）和 `dictionaryProvider` 字段。AI 语境生词保存原文句子 + `aiContextMetadata`。
+- **Vocabulary UI source badge**：每个词条卡片显示来源标签（ECDICT / Built-in / Imported / AI 语境 / Manual）。
+- **normalizeTerm 增强**：处理 curly quotes（`""` `''`）、smart apostrophe、en/em dash，strip 标点更全面。
+- **空状态 debug 信息**：本地查词未命中时显示 query、normalized、tried strategies、provider，方便定位问题。
+- **如果选词后没有自动弹窗**：检查是否在 active sentence 内、`autoOpenLocalLookupRef` 是否被其他逻辑清除、termPopover 是否已打开相同词条。
+
 ## v0.4.2-r5 ECDICT Import Status Polish
 
-- **版本**：`APP_VERSION` = `0.4.2-r5`；`package.json` = `0.4.2-alpha.4`；`APP_LAST_UPDATED` = `2026-05-15`。
+- **版本**：历史 `APP_VERSION` = `0.4.2-r5`；`package.json` = `0.4.2-alpha.4`。
 - **成功/警告/错误状态分离**：ECDICT 导入成功使用绿色 `message-success`，corrupted rows 使用琥珀色 `message-warning`，真正错误使用红色 `message-error`。
 - **#NAME? 污染行独立警告**：corrupted rows 在成功消息下方单独显示为 amber 警告，不再混入成功文本或显示为红色错误。
 - **Skipped 统计包含 corrupted**：UI 展示层 `Skipped = skippedRows + corruptedRows`，`Corrupted` 单独显示。

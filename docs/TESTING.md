@@ -2,6 +2,42 @@
 
 Use this checklist before tagging a local MVP build.
 
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试 — 结果不填）
+
+### ECDICT Lookup Coverage（Reader 本地查词）
+- [ ] 导入完整 ECDICT CSV 后，Reader 中选中 `climate` → 松开后自动打开本地查词 → 命中 ECDICT。
+- [ ] 选中 `evidence` → 命中 ECDICT。
+- [ ] 选中 `significant` → 命中 ECDICT。
+- [ ] 选中 `conservationists` → 命中 ECDICT（lemma 匹配）。
+- [ ] 选中 `butterflies` → 命中 ECDICT（lemma 匹配 `butterfly`）。
+- [ ] 选中 `studies` → 命中 ECDICT（lemma override → `study`）。
+- [ ] 选中 `changing` → 命中 ECDICT。
+- [ ] 选中 `populations` → 命中 ECDICT（lemma 匹配 `population`）。
+- [ ] 选中一个 ECDICT 中没有的词 → popover 显示空状态 + debug 信息（Query / Normalized / Tried / Provider）。
+- [ ] 未命中时不自动调用 AI。
+
+### Auto-Open Local Dictionary（选词松开自动查词）
+- [ ] 点击某句话 → 只激活句子，不自动打开查词。
+- [ ] 激活句子后，在该句内单击一个单词 → mouseup 后自动打开本地查词 popover。
+- [ ] 激活句子后，拖选多个词 → mouseup 后自动打开本地查词 popover（phrase lookup）。
+- [ ] 选中同一个词两次 → 不重复打开 popover。
+- [ ] 关闭 popover 后再选同一个词 → 可以再次打开。
+- [ ] 拖拽/resize popover 时不因 mouseup 重新定位。
+- [ ] "本地查词" 手动按钮仍可用作备用。
+
+### Vocabulary Source Tracking
+- [ ] 从本地查词 popover 点"加入生词本" → Vocabulary 列表显示来源 badge（如 ECDICT / Built-in）。
+- [ ] 从 AI 语境解释 popover 点"加入生词本" → Vocabulary 列表显示"AI 语境" badge，展示源句子片段。
+- [ ] Vocabulary 详情页中 AI 语境词条显示原文句子 + AI 解释。
+- [ ] 旧数据（无 sourceType）不崩，正常显示但不显示 badge 或显示默认。
+
+### No Regression
+- [ ] ECDICT 导入正常（Settings → ECDICT Local Dictionary Engine）。
+- [ ] Custom 小词库导入正常。
+- [ ] Reader 文章切换稳定。
+- [ ] 本地查词 popover drag/resize/position lock 正常。
+- [ ] Backup 导出包含新字段（sourceType / dictionaryProvider / aiContextMetadata）。
+
 ## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath（手动测试 — 结果不填）
 
 ### ECDICT CSV with UTF-8 BOM
@@ -25,6 +61,50 @@ Use this checklist before tagging a local MVP build.
 - [ ] Custom "导入自定义 JSON / CSV 小词库" 导入普通 JSON 小词库正常。
 - [ ] ECDICT guard 提示只出现在 Custom 区域。
 - [ ] ECDICT 区域不显示 Custom 的 guard 提示。
+
+## v0.4.2-r5 ECDICT Import Status Polish（手动测试 — 结果不填）
+
+### ECDICT 成功状态颜色
+- [ ] 导入小型 ECDICT CSV（无 #NAME? 行），顶部提示为绿色/蓝色 success 风格，非红色错误框。
+- [ ] 导入含 #NAME? 行的 ECDICT CSV，顶部显示两条独立提示：绿色 success + amber warning。
+- [ ] 导入无效 CSV（非 ECDICT 格式），顶部显示红色错误框。
+- [ ] 导入空文件或缺失 header 的 CSV，顶部显示红色错误框。
+
+### skippedRows / corruptedRows 文案
+- [ ] 导入含 #NAME? 行的 ECDICT CSV 后，成功摘要中显示：
+  - Imported: N
+  - Aliases: N
+  - Skipped: N（= skippedRows + corruptedRows）
+  - Corrupted: N（= corruptedRows）
+- [ ] 导入无 #NAME? 行的 ECDICT CSV，Skipped 和 Corrupted 均为 0 或隐藏。
+- [ ] 文案不出现 "跳过 0 条" 同时 "corruptedRows = 1" 的矛盾情况。
+
+### ECDICT 成功导入后清空 Custom guard 残留
+- [ ] 先在 Custom 区域导入 ECDICT CSV，触发 guard 提示："检测到这像是 ECDICT CSV..."
+- [ ] 然后在上方 ECDICT 区域成功导入同一文件。
+- [ ] 确认 Custom 区域的 guard 提示已自动清空。
+- [ ] 确认 ECDICT 区域不显示 Custom 的 guard 提示。
+
+### ECDICT meta 状态卡片
+- [ ] 导入成功后，meta 卡片显示：
+  - Header: "已导入 ECDICT"
+  - Source: ECDICT
+  - License: MIT
+  - Stats: Entries / Aliases / Skipped / Corrupted / Imported
+- [ ] corruptedRows > 0 时，meta 卡片底部显示 amber warning，非红色错误。
+- [ ] corruptedRows = 0 时，meta 卡片底部无 warning。
+- [ ] 底部说明文字："大型 ECDICT 数据不会随普通 Backup 导出，可重新导入 CSV。"
+
+### Custom 区域 guard 隔离
+- [ ] Custom 区域导入 ECDICT CSV 时，显示友好拦截提示："检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入，不要用普通词库导入。"
+- [ ] 此提示只出现在 Custom 区域，不污染 ECDICT 区域。
+- [ ] ECDICT 区域不显示 Custom 的 guard 提示。
+
+### 回归测试
+- [ ] Custom 区域导入普通 JSON 小词库正常，不受 ECDICT 状态影响。
+- [ ] Custom 区域导入普通 CSV 小词库正常。
+- [ ] ECDICT 区域导入非 ECDICT CSV 显示错误，不影响 Custom 区域。
+- [ ] 两边状态互不污染，操作一边不影响另一边。
 
 ## v0.4.2-r3 Dictionary Import Button Wiring（手动测试 — 结果不填）
 
@@ -577,3 +657,22 @@ Use this checklist before tagging a local MVP build.
 - [ ] Reader 导入文章入口
   - 结果：未完成
   - 问题：Reader 页面内缺少导入文章入口，用户在阅读时想导入新文章需要离开当前上下文。
+
+
+  ### v0.4.2-r5 人工验收补充
+
+- [x] 完整 ECDICT CSV 可成功导入
+  - 结果：通过
+  - 问题：完整大词典导入完成，entries 约 770,611，aliases 约 184,486。
+
+- [ ] Reader 查词覆盖率
+  - 结果：未完全通过
+  - 问题：完整 ECDICT 已导入，但 Reader 中部分常见词仍查不出来。需要增强 lookup normalization、alias 查询、lemma fallback 和错误诊断。
+
+- [ ] Reader 划词查词效率
+  - 结果：待优化
+  - 问题：当前需要先点句子，再选词，再点“本地查词”按钮，路径太长。期望：在 active sentence 内选中词/短语并松开鼠标后，自动打开本地查词卡片；卡片内再提供 AI 语境解释按钮。
+
+- [ ] Vocabulary 来源区分
+  - 结果：待优化
+  - 问题：生词本需要区分本地词典来源和 AI 语境解释来源。AI 查词结果加入生词时应保存原文句子和上下文。

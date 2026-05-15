@@ -1,6 +1,23 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
-## v0.4.2-r5 ECDICT Import Status Polish（本轮交付）
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（本轮交付）
+
+**日期：** 2026-05-14
+
+**范围：** 修复 ECDICT 查词覆盖率（async provider 路径）、选词松开自动打开本地查词、Vocabulary 生词来源区分。
+
+| 能力 | 说明 |
+|------|------|
+| ECDICT 查词覆盖率 | `handleLocalLookupTerm` → async `lookupLocalTermDetailedAsync` → `lookupDictionary`（含 IndexedDB async provider） |
+| 选词自动查词 | active sentence 内 pointerup/double-click 自动调用 `handleLocalLookupTerm()`；`autoOpenLocalLookupRef` 防重复 |
+| normalizeTerm 增强 | curly quotes / smart apostrophe → 直引号，en/em dash → hyphen |
+| Vocabulary sourceType | 新增 `sourceType`（local_dictionary / ai_context / manual / imported）、`dictionaryProvider`、`aiContextMetadata` |
+| addWordEntry async | 使用 `getVocabularyPatchFromLocalDictionaryAsync` 写入含 ECDICT 数据 |
+| Vocabulary UI badge | `renderSourceBadge()` 显示 ECDICT / Built-in / Imported / AI 语境 / Manual |
+| 空状态 debug | `formatLocalDictionaryEntry` 未命中时显示 query / normalized / tried / provider |
+| 工程 | `APP_VERSION` = `0.4.2-r6`；`package.json` = `0.4.2-alpha.5` |
+
+## v0.4.2-r5 ECDICT Import Status Polish（已验收通过）
 
 **日期：** 2026-05-15
 

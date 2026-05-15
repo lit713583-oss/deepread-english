@@ -9,7 +9,7 @@ import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolba
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
-import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed } from '../lib/localDictionary';
+import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
 import { storage } from '../lib/storage';
 import { splitIntoSentences } from '../lib/text';
 import { mockDocuments } from '../mocks/data';
@@ -24,6 +24,7 @@ import type {
   SentenceNote,
   Settings,
   TermAnnotation,
+  WordEntry,
 } from '../types';
 import { resolveReaderPurposeDepth, syncLegacyFieldsFromPurposeDepth } from '../lib/readingModeCompat';
 import { APP_VERSION } from '../lib/version';
@@ -1575,6 +1576,7 @@ export function Reader() {
     setIsTermPopoverManual(false);
     isTermPopoverManualRef.current = false;
     lastTermPopoverKeyRef.current = null;
+    lastAutoLookupKeyRef.current = null;
   }, []);
 
   const closeTermLayer = useCallback((reason: ClearSelectedTermReason) => {
@@ -2555,7 +2557,7 @@ export function Reader() {
     showNotice('已清空精读正文');
   }, [activeSentence, panelState, upsertSentenceNote]);
 
-  const handleAddTerm = useCallback((term?: string) => {
+  const handleAddTerm = useCallback(async (term?: string) => {
     if (!activeSentence || !selectedDoc) {
       return;
     }
@@ -2567,19 +2569,33 @@ export function Reader() {
       return;
     }
 
-    const contextualMeaning = termPopover?.source === 'ai'
+    const isAiContext = termPopover?.source === 'ai';
+    const contextualMeaning = isAiContext
       ? termPopover.explanation
       : termExplanation && !termExplanation.includes('本地词典')
         ? termExplanation
         : undefined;
 
-    storage.addWordEntry({
+    const sourceType: WordEntry['sourceType'] = isAiContext ? 'ai_context' : 'local_dictionary';
+    const dictionaryProvider = isAiContext
+      ? 'ai'
+      : termPopover?.provider || termPopover?.localLookup?.provider;
+
+    await storage.addWordEntry({
       word: targetTerm,
       definition: contextualMeaning || getMockTranslation(targetTerm),
       articleId: selectedDoc.id,
       sourceArticleTitle: selectedDoc.title,
       sourceText: activeSentence.text,
+      sourceSentenceId: activeSentence.id,
       contextualMeaning,
+      sourceType,
+      dictionaryProvider,
+      aiContextMetadata: isAiContext ? {
+        provider: termPopover?.model ? `AI (${termPopover.model})` : 'AI',
+        model: termPopover?.model,
+        generatedAt: termPopover?.generatedAt || new Date().toISOString(),
+      } : undefined,
     });
 
     setPanelState({
@@ -2768,7 +2784,7 @@ export function Reader() {
     return existingEntry?.contextualMeaning ?? existingEntry?.aiExplanation ?? '';
   }, [activeSentence, findExistingTermAnnotation, selectedDoc]);
 
-  const handleLocalLookupTerm = useCallback(() => {
+  const handleLocalLookupTerm = useCallback(async () => {
     const term = selectedTermText.trim();
 
     if (!term || !activeSentence) {
@@ -2776,7 +2792,14 @@ export function Reader() {
       return;
     }
 
-    const lookup = lookupLocalTermDetailed(term);
+    // Prevent duplicate opens for the same term in the same sentence
+    const popoverKey = `${term}\x01${activeSentence.text}`;
+    if (lastTermPopoverKeyRef.current === popoverKey && termPopover) {
+      return;
+    }
+
+    // Use async lookup to include IndexedDB-based providers (ECDICT)
+    const lookup = await lookupLocalTermDetailedAsync(term);
     const explanation = formatLocalDictionaryEntry(lookup);
     const phoneticInfo = lookup.entry
       ? {
@@ -2796,7 +2819,24 @@ export function Reader() {
       localLookup: lookup,
       ...phoneticInfo,
     }, selectedTermRangeRef.current ?? selectedTermRange);
-  }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText]);
+  }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText, termPopover]);
+
+  // Auto-open local dictionary popover when term selection completes in active sentence
+  const lastAutoLookupKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const term = selectedTermText.trim();
+    if (!term || !activeSentence || isSelectingTerm) return;
+    if (selectedTermSentenceId !== activeSentence.id) return;
+
+    const popoverKey = `${term}\x01${activeSentence.text}`;
+    if (lastAutoLookupKeyRef.current === popoverKey) return;
+    if (lastTermPopoverKeyRef.current === popoverKey) return;
+
+    // eslint-disable-next-line react-hooks/immutability -- ref mutation is the intended pattern for dedup
+    lastAutoLookupKeyRef.current = popoverKey;
+    void handleLocalLookupTerm();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- activeSentence object identity changes on render
+  }, [activeSentence?.id, selectedTermText, isSelectingTerm, selectedTermSentenceId, handleLocalLookupTerm]);
 
   const handleExplainTerm = useCallback(async () => {
     if (!activeSentence || isExplainingTerm) {

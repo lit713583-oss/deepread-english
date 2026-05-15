@@ -1,7 +1,7 @@
 import type { WordEntry } from '../types';
 import { readImportedDictionary } from './dictionary/importedDictionary';
 import { localBuiltInDictionaryEntries } from './dictionary/localBuiltInDictionary';
-import { buildLemmaCandidates, lookupDictionarySync, normalizeTerm } from './dictionary/lookup';
+import { buildLemmaCandidates, lookupDictionary, lookupDictionarySync, normalizeTerm } from './dictionary/lookup';
 import type { DictionaryEntry, DictionaryLookupResult } from './dictionary/types';
 
 export type LocalDictionaryEntry = DictionaryEntry;
@@ -40,6 +40,29 @@ export function lemmatizeTerm(term: string): string {
 export function lookupLocalTermDetailed(term: string): LocalDictionaryLookupResult {
   const normalizedQuery = normalizeTerm(term);
   const result = lookupDictionarySync(term);
+  const lemma = result?.entry?.lemma || lemmatizeTerm(term);
+
+  return {
+    query: term.trim(),
+    normalizedQuery,
+    lemma,
+    matchedByLemma: result?.matchType === 'lemma',
+    exactMatch: result?.matchType === 'exact',
+    lemmaMatch: result?.matchType === 'lemma',
+    phraseMatch: result?.matchType === 'phrase',
+    displayWord: result?.displayWord ?? term.trim(),
+    confidence: result?.confidence ?? 0,
+    provider: result?.provider,
+    attribution: result?.attribution,
+    matchType: result?.matchType ?? 'none',
+    entry: result?.entry ?? null,
+  };
+}
+
+/** Async version that includes IndexedDB-based providers (e.g. ECDICT). */
+export async function lookupLocalTermDetailedAsync(term: string): Promise<LocalDictionaryLookupResult> {
+  const normalizedQuery = normalizeTerm(term);
+  const result = await lookupDictionary(term);
   const lemma = result?.entry?.lemma || lemmatizeTerm(term);
 
   return {
@@ -114,6 +137,7 @@ function mapLevelToDifficulty(level?: DictionaryEntry['level']): WordEntry['diff
   return 'intermediate';
 }
 
+/** Sync patch for read-time normalization (built-in + imported only, no ECDICT). */
 export function getVocabularyPatchFromLocalDictionary(term: string): Partial<WordEntry> {
   const lookup = lookupLocalTermDetailed(term);
 
@@ -123,7 +147,23 @@ export function getVocabularyPatchFromLocalDictionary(term: string): Partial<Wor
     };
   }
 
-  const entry = lookup.entry;
+  return buildPatchFromEntry(lookup.entry, lookup.provider);
+}
+
+/** Async patch for write-time enrichment (includes ECDICT via IndexedDB). */
+export async function getVocabularyPatchFromLocalDictionaryAsync(term: string): Promise<Partial<WordEntry>> {
+  const lookup = await lookupLocalTermDetailedAsync(term);
+
+  if (!lookup.entry) {
+    return {
+      lemma: lookup.lemma || undefined,
+    };
+  }
+
+  return buildPatchFromEntry(lookup.entry, lookup.provider);
+}
+
+function buildPatchFromEntry(entry: DictionaryEntry, provider?: string): Partial<WordEntry> {
   return {
     lemma: entry.lemma,
     pronunciation: entry.pronunciation || entry.phonetic || entry.ipa,
@@ -145,6 +185,7 @@ export function getVocabularyPatchFromLocalDictionary(term: string): Partial<Wor
     dictionarySource: entry.source,
     dictionaryLicense: entry.license,
     dictionaryAttribution: entry.attribution,
+    dictionaryProvider: provider || entry.source || undefined,
     difficulty: mapLevelToDifficulty(entry.level),
     tags: entry.tags,
   };
@@ -160,16 +201,26 @@ export function formatLocalDictionaryEntry(resultOrEntry: LocalDictionaryLookupR
   const entry: LocalDictionaryEntry | null = isLookupResult ? resultOrEntry.entry : resultOrEntry;
 
   if (!entry) {
-    return result
-      ? [
-          `## ${result.query}`,
-          `- 查询词：${result.query}`,
-          `- 原形：${result.lemma || '未识别'}`,
-          '- 命中方式：未命中',
-          '',
-          '本地词典未收录，可使用 AI 语境解释。',
-        ].join('\n')
-      : '本地词典未收录，可使用 AI 语境解释。';
+    if (result) {
+      const tried: string[] = [];
+      if (result.matchType === 'none') {
+        tried.push('exact');
+        if (result.lemma !== result.normalizedQuery) tried.push('lemma');
+        tried.push('built-in');
+      }
+      return [
+        `## ${result.query}`,
+        `- 查询词：${result.query}`,
+        `- 规范化：${result.normalizedQuery}`,
+        `- 原形：${result.lemma || '未识别'}`,
+        `- 命中方式：未命中`,
+        `- 尝试：${tried.join(' → ') || 'exact / alias / lemma'}`,
+        `- Provider：${result.provider || 'none'}`,
+        '',
+        '本地词典未收录，可使用 AI 语境解释。',
+      ].join('\n');
+    }
+    return '本地词典未收录，可使用 AI 语境解释。';
   }
 
   return [

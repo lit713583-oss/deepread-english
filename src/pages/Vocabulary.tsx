@@ -77,6 +77,48 @@ function buildVocabCollapsedExcerpt(word: WordEntry): string {
   return excerpt || '暂无摘要，展开后可查看详情。';
 }
 
+const sourceBadgeStyles: Record<string, string> = {
+  local_dictionary: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300',
+  ai_context: 'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900/60 dark:bg-purple-950/30 dark:text-purple-300',
+  manual: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  imported: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300',
+};
+
+const providerBadgeLabels: Record<string, string> = {
+  ecdict: 'ECDICT',
+  indexedDbEcdictDictionary: 'ECDICT',
+  builtIn: 'Built-in',
+  localBuiltInDictionary: 'Built-in',
+  imported: 'Imported',
+  importedDictionary: 'Imported',
+  ai: 'AI 语境',
+};
+
+function renderSourceBadge(word: WordEntry) {
+  const sourceType = word.sourceType || (word.aiExplanation || word.contextualMeaning ? 'ai_context' : 'local_dictionary');
+  const provider = word.dictionaryProvider || '';
+
+  let label: string;
+  let styleClass: string;
+
+  if (sourceType === 'ai_context') {
+    label = 'AI 语境';
+    styleClass = sourceBadgeStyles.ai_context;
+  } else if (provider && providerBadgeLabels[provider]) {
+    label = providerBadgeLabels[provider];
+    styleClass = provider === 'ai' ? sourceBadgeStyles.ai_context : sourceBadgeStyles.local_dictionary;
+  } else {
+    label = sourceType === 'manual' ? 'Manual' : '词典';
+    styleClass = sourceBadgeStyles[sourceType] || sourceBadgeStyles.local_dictionary;
+  }
+
+  return (
+    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${styleClass}`}>
+      {label}
+    </span>
+  );
+}
+
 const wordStatusLabels: Record<string, string> = {
   mastered: '已掌握',
   learning: '学习中',
@@ -317,9 +359,12 @@ export function Vocabulary() {
                               {localData.partOfSpeech}
                             </span>
                           ) : null}
+                          {renderSourceBadge(word)}
                         </p>
                         <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          来源 · {sourceTitle}
+                          {word.sourceType === 'ai_context' && word.sourceSentence
+                            ? `上下文 · ${word.sourceSentence.slice(0, 60)}${word.sourceSentence.length > 60 ? '...' : ''}`
+                            : `来源 · ${sourceTitle}`}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">

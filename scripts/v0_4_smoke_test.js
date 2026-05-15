@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r5');
+  mustInclude('src/lib/version.ts', '0.4.2-r6');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
@@ -103,6 +103,16 @@ try {
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
   mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');
+  // v0.4.2-r6: async ECDICT lookup path
+  mustInclude('src/lib/localDictionary.ts', 'lookupLocalTermDetailedAsync');
+  mustInclude('src/lib/localDictionary.ts', 'getVocabularyPatchFromLocalDictionaryAsync');
+  // v0.4.2-r6: Reader auto-open on term selection
+  mustInclude('src/pages/Reader.tsx', 'lastAutoLookupKeyRef');
+  // v0.4.2-r6: Vocabulary source type tracking
+  mustInclude('src/types/index.ts', 'sourceType');
+  mustInclude('src/types/index.ts', 'dictionaryProvider');
+  mustInclude('src/pages/Vocabulary.tsx', 'renderSourceBadge');
+
   mustInclude('src/pages/Reader.tsx', 'deepread.dictionaryPopoverPrefs');
   mustInclude('src/pages/Reader.tsx', 'data-reader-article-heading');
   mustInclude('src/components/Layout.tsx', 'data-app-topbar');

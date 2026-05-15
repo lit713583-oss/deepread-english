@@ -28,7 +28,7 @@ function computeContentHash(content: string): string {
 import { sanitizeAnalysisContent } from './analysisSanitizer';
 import { clearImportedDictionary, readImportedDictionary, saveImportedDictionary } from './dictionary/importedDictionary';
 import type { DictionaryEntry } from './dictionary/types';
-import { getVocabularyPatchFromLocalDictionary } from './localDictionary';
+import { getVocabularyPatchFromLocalDictionary, getVocabularyPatchFromLocalDictionaryAsync } from './localDictionary';
 import {
   analysisPurposeToLegacyMode,
   legacyDetailLevelToOutputDepth,
@@ -578,15 +578,19 @@ export const storage = {
     writeJson(STORAGE_KEYS.vocabulary, vocabulary);
   },
 
-  addWordEntry(params: {
+  async addWordEntry(params: {
     word: string;
     definition: string;
     articleId: string;
     sourceText: string;
+    sourceSentenceId?: string;
     sourceArticleTitle?: string;
     contextualMeaning?: string;
-  }): WordEntry {
-    const dictionaryPatch = getVocabularyPatchFromLocalDictionary(params.word);
+    sourceType?: WordEntry['sourceType'];
+    dictionaryProvider?: string;
+    aiContextMetadata?: WordEntry['aiContextMetadata'];
+  }): Promise<WordEntry> {
+    const dictionaryPatch = await getVocabularyPatchFromLocalDictionaryAsync(params.word);
     const entry: WordEntry = {
       ...dictionaryPatch,
       id: `word_${Date.now()}`,
@@ -604,6 +608,9 @@ export const storage = {
       selectedText: params.word,
       contextualMeaning: params.contextualMeaning,
       aiExplanation: params.contextualMeaning,
+      sourceType: params.sourceType ?? (params.contextualMeaning ? 'ai_context' : 'local_dictionary'),
+      dictionaryProvider: params.dictionaryProvider ?? dictionaryPatch.dictionaryProvider,
+      aiContextMetadata: params.aiContextMetadata,
       status: 'new',
     };
 

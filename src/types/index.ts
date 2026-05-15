@@ -69,6 +69,16 @@ export type WordEntry = {
   selectedText?: string;
   contextualMeaning?: string;
   aiExplanation?: string;
+  /** 生词来源：local_dictionary=本地词典, ai_context=AI语境, manual=手动, imported=导入 */
+  sourceType?: 'local_dictionary' | 'ai_context' | 'manual' | 'imported';
+  /** 词典 provider：imported / ecdict / built-in / ai */
+  dictionaryProvider?: string;
+  /** AI 语境解释的元数据 */
+  aiContextMetadata?: {
+    provider?: string;
+    model?: string;
+    generatedAt?: string;
+  };
   /** 状态变更等更新时间，旧数据可无 */
   updatedAt?: string | Date;
   /** 预留：未来朗读/发音链接；无则不展示图标 */
