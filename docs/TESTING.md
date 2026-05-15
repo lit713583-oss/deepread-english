@@ -20,6 +20,13 @@ Use this checklist before tagging a local MVP build.
 - Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
+## v0.4.1-r8-fix Manual Tests (do not pre-fill pass/fail)
+
+- Local dictionary popover resize stability: open local lookup, resize the popover to a larger size, then scroll the Reader body extensively; confirm the popover stays at its current position with only safe-area clamping and does NOT jump to the page center.
+- Manual drag after resize: drag the resized popover to a custom position, then scroll; it should only clamp inside the safe area and must not jump back to the selected word or center.
+- Reset position: click the "Reset Position" button; confirm the popover re-anchors to the currently selected term.
+- Article switching progress: confirm that the article progress fix from r8 is not regressed; switching articles should not cause progress bars to jump.
+
 ## v0.4.1-r8 Manual Tests (do not pre-fill pass/fail)
 
 - Local dictionary popover stability: open local lookup, scroll the Reader body extensively, and confirm the popover never jumps left/right or re-anchors to the selected word.

@@ -1,5 +1,12 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.1-r8-fix Dictionary Popover Manual Position Lock
+
+- **版本**：`APP_VERSION` = `0.4.1-r8-fix`；`package.json` = `0.4.1-alpha.8`；`APP_LAST_UPDATED` = `2026-05-15`。
+- **Resize stability**：本地查词 popover resize 放大后，滚动正文不再跳到页面中心。无论是否手动拖拽，滚动时只执行 safe-area clamp，不再重新计算位置。
+- **Force recalc**：增加 `forceRecalc` 参数，仅在点击“重置位置”按钮时才允许重新锚定到选词。
+- **保留 r8/r7/r6**：文章切换守卫、导入入口、contentHash 去重、safe area、resize 记忆、lemma lookup、Dictionary Provider Layer 均保留。
+
 ## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID
 
 - **版本**：`APP_VERSION` = `0.4.1-r6`；`package.json` = `0.4.1-alpha.5`；`APP_LAST_UPDATED` = `2026-05-15`。

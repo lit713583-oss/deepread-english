@@ -1752,13 +1752,13 @@ export function Reader() {
     setSelectedReaderNoteId(null);
   };
 
-  const updateTermPopoverPosition = useCallback((range?: TextRange | null, options?: { preserveSize?: boolean; source?: TermPopoverState['source'] }) => {
+  const updateTermPopoverPosition = useCallback((range?: TextRange | null, options?: { preserveSize?: boolean; source?: TermPopoverState['source']; forceRecalc?: boolean }) => {
     if (typeof window === 'undefined') {
       return;
     }
 
-    // 如果是手动拖拽，只做 clamp
-    if (isTermPopoverManualRef.current && termPopoverLayoutRef.current) {
+    // 如果是手动拖拽或 resize，且不是强制重新计算，只做 clamp
+    if (isTermPopoverManualRef.current && termPopoverLayoutRef.current && !options?.forceRecalc) {
       setTermPopoverLayout(clampFloatingLayout(termPopoverLayoutRef.current));
       return;
     }
@@ -1832,12 +1832,16 @@ export function Reader() {
       lastTermPopoverKeyRef.current = key;
       setTermPopover(popover);
 
-      // 彻底冻结本地查词 Popover：仅在首次打开或重置位置时计算，之后只做 clamp
-      if (popover.source === 'local' && isNewKey && !isTermPopoverManualRef.current) {
-        updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
-        window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source }));
+      // 彻底冻结本地查词 Popover：仅在首次打开或重置位置时计算，之后滚动/resize 只做 clamp
+      if (popover.source === 'local') {
+        if (isNewKey && !isTermPopoverManualRef.current) {
+          // 首次打开：计算初始位置
+          updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
+          window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source }));
+        }
+        // 非首次打开（比如从 AI 切换到 local）：保持当前位置，不重新计算
       } else if (!isTermPopoverManualRef.current) {
-        // AI 解释或其他情况仍保持一定的跟随性（如果之前有逻辑的话），或者也改为稳定
+        // AI 解释仍保持一定的跟随性
         updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
       }
     },
@@ -1988,7 +1992,7 @@ export function Reader() {
   const resetTermPopoverPosition = useCallback(() => {
     isTermPopoverManualRef.current = false;
     setIsTermPopoverManual(false);
-    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange, { preserveSize: true, source: termPopover?.source ?? 'ai' });
+    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange, { preserveSize: true, source: termPopover?.source ?? 'ai', forceRecalc: true });
   }, [selectedTermRange, termPopover?.source, updateTermPopoverPosition]);
 
   const openTermAnnotation = useCallback((sentence: SentenceItem, annotation: TermAnnotation) => {
@@ -3298,7 +3302,8 @@ export function Reader() {
     }
     const range = selectedTermRangeRef.current ?? selectedTermRange;
     const handler = () => {
-      if (isTermPopoverManualRef.current) {
+      // 本地查词 Popover 彻底冻结：无论是否手动，滚动时只做 clamp
+      if (termPopover.source === 'local' || isTermPopoverManualRef.current) {
         setTermPopoverLayout((prev) => {
           if (!prev) {
             return prev;

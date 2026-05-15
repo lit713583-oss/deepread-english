@@ -6,6 +6,13 @@
 
 ---
 
+## v0.4.1-r8-fix Dictionary Popover Manual Position Lock
+
+- **原因**：r8 验收发现本地查词 popover 在用户 resize 放大后，滚动正文时会跳到页面正中间。
+- **处理**：彻底冻结本地查词 popover 位置逻辑。对于 `source === 'local'` 的 popover，无论是否手动拖拽，滚动时只执行 safe-area clamp，不再重新计算位置。增加 `forceRecalc` 参数，仅在点击“重置位置”时才允许重新锚定到选词。
+- **保留**：r8 的文章切换守卫、导入入口、r7 的 contentHash 去重、r6 的 safe area、r5 的 resize 记忆、r2 lemma lookup、Dictionary Provider Layer。
+- **待观察**：AI 语境解释 popover 的跟随性是否受到影响（本轮未修改 AI popover 逻辑）。
+
 ## v0.4.1-r8 Freeze Local Popover + Progress Guard + Import CTA
 
 - **原因**：r7 验收发现本地查词 popover 仍有概率左右乱跳；切换文章时进度条会回跳；Reader 页面缺少导入入口。

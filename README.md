@@ -1,6 +1,11 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.7` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r8`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.8` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r8-fix`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.1-r8-fix dictionary popover position lock after resize
+
+- Local dictionary popover now maintains its position after resizing; scrolling the Reader body will only clamp it within safe boundaries without jumping to the page center.
+- Added `forceRecalc` parameter to ensure re-anchoring only happens when explicitly requested via the "Reset Position" button.
 
 ## v0.4.1-r8 frozen local popover + progress switching guard + reader import entry
 

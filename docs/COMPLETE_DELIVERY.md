@@ -1,5 +1,21 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r8-fix Dictionary Popover Manual Position Lock（追加交付）
+
+**日期：** 2026-05-15
+
+**范围：** 修复本地查词 popover 在 resize 后滚动跳到页面正中间的问题。
+
+| 能力 | 说明 |
+|------|------|
+| Resize Stability | 本地查词 popover resize 放大后，滚动正文不再跳到页面中心，只做 safe-area clamp |
+| Frozen Placement | 对于 `source === 'local'` 的 popover，无论是否手动拖拽，滚动时只执行夹紧逻辑，不再重新计算位置 |
+| Force Recalc | 增加 `forceRecalc` 参数，仅在点击“重置位置”按钮时才允许重新锚定到选词 |
+| r8/r7/r6 Retained | 文章切换守卫、导入入口、contentHash 去重、safe area、resize 记忆、lemma lookup、Dictionary Provider Layer 均保留 |
+| 工程 | `APP_VERSION` = `0.4.1-r8-fix`；`package.json` = `0.4.1-alpha.8` |
+
+---
+
 ## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID（追加交付）
 
 **日期：** 2026-05-15

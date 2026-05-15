@@ -16,6 +16,11 @@ src/pages/
 
 ---
 
+## v0.4.1-r8-fix：Dictionary Popover Manual Position Lock
+
+- **Resize stability**：本地查词 popover resize 放大后，滚动正文不再跳到页面中心。对于 `source === 'local'` 的 popover，无论是否手动拖拽，滚动时只执行 safe-area clamp，不再重新计算位置。
+- **Force recalc**：增加 `forceRecalc` 参数，仅在点击“重置位置”按钮时才允许重新锚定到选词。
+
 ## v0.4.1-r6：Floating Layer Safe Positioning + Article Identity by ID
 
 - **Safe positioning**：统一使用 `src/lib/floatingPosition.ts` 中的 `resolveFloatingPosition` 和 `clampFloatingLayout`。所有浮动层（dock, popover）均基于 viewport 坐标，并严格避开 `[data-app-topbar]`, `[data-reader-article-heading]`, `[data-reader-tools-header]`。
