@@ -1,5 +1,21 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize（追加交付）
+
+**日期：** 2026-05-14  
+**范围：** 仅修 Reader 固定 chrome 视觉语义与本地查词 popover resize；不新增大功能、不扩展词库、不做 Review SRS / TTS / PDF / EPUB / IELTS Lab / 登录 / 支付 / tag。
+
+| 能力 | 说明 |
+|------|------|
+| Left Chrome Flatten | Articles / Local reading library 改为左栏 sticky header，极轻背景 + hairline，不再像卡片 |
+| Article Heading Flatten | 中间 sticky 标题与进度改为正常阅读标题栏；标题、source/category、统计、进度百分比与细进度条常驻 |
+| Reader Tools Header | Reader Tools 与快捷键说明固定在右栏顶部，不再使用浮卡视觉；右栏内容在下方滚动 |
+| Local Lookup Resize | 本地查词 popover 右下角支持 resize，保留移动/尺寸，header/footer 固定、内容区滚动 |
+| r3 Stability Retained | 文章切换、URL doc 同步、stale progress debounce guard、删除当前文章安全逻辑保留 |
+| 工程 | `APP_VERSION` = `0.4.1-r4`；`package.json` = `0.4.1-alpha.3` |
+
+---
+
 ## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX（紧急修复）
 
 **日期：** 2026-05-14  

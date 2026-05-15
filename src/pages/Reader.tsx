@@ -119,10 +119,10 @@ function getTermPopoverSizeLimits(source: TermPopoverState['source'] = 'ai') {
 
   if (source === 'local') {
     return {
-      minW: Math.min(400, window.innerWidth - 32),
-      minH: 300,
-      maxW: Math.min(480, window.innerWidth - 32),
-      maxH: Math.min(560, Math.floor(window.innerHeight * 0.7), window.innerHeight - 80),
+      minW: Math.min(360, window.innerWidth - 32),
+      minH: 260,
+      maxW: Math.min(640, window.innerWidth - 32),
+      maxH: window.innerHeight - 80,
     };
   }
 
@@ -179,7 +179,7 @@ function getTermPopoverDefaultDimensions(source: TermPopoverState['source'] = 'a
     const limits = getTermPopoverSizeLimits('local');
     return {
       width: Math.max(limits.minW, Math.min(440, limits.maxW)),
-      height: Math.max(limits.minH, Math.min(420, limits.maxH)),
+      height: Math.max(limits.minH, Math.min(400, Math.floor(window.innerHeight * 0.7), limits.maxH)),
     };
   }
 
@@ -903,14 +903,12 @@ function TermExplanationPopover({
           </div>
         </>
       )}
-      {popover.source === 'ai' ? (
-        <button
-          type="button"
-          className="reader-term-popover-resize"
-          aria-label="拖拽调整卡片大小"
-          onPointerDown={onResizeStart}
-        />
-      ) : null}
+      <button
+        type="button"
+        className="reader-term-popover-resize"
+        aria-label="拖拽调整卡片大小"
+        onPointerDown={onResizeStart}
+      />
     </div>
   );
 }
@@ -1808,7 +1806,14 @@ export function Reader() {
       const h = startPos.height;
       const nextLeft = Math.max(pad, Math.min(startPos.left + moveEvent.clientX - startX, window.innerWidth - w - pad));
       const nextTop = Math.max(pad, Math.min(startPos.top + moveEvent.clientY - startY, window.innerHeight - h - pad));
-      setTermPopoverLayout((prev) => (prev ? { ...prev, left: nextLeft, top: nextTop } : prev));
+      setTermPopoverLayout((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const next = { ...prev, left: nextLeft, top: nextTop };
+        termPopoverLayoutRef.current = next;
+        return next;
+      });
     };
 
     const handleUp = () => {
@@ -1863,7 +1868,9 @@ export function Reader() {
         }
         left = Math.max(pad, left);
         top = Math.max(pad, top);
-        return { left, top, width: nextW, height: nextH };
+        const next = { left, top, width: nextW, height: nextH };
+        termPopoverLayoutRef.current = next;
+        return next;
       });
     };
 
@@ -1877,7 +1884,10 @@ export function Reader() {
       }
       const cur = termPopoverLayoutRef.current;
       if (cur) {
-        writeTermPopoverSessionSize({ width: cur.width, height: cur.height });
+        if (termPopover?.source === 'ai') {
+          writeTermPopoverSessionSize({ width: cur.width, height: cur.height });
+        }
+        termPopoverLayoutRef.current = cur;
       }
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
@@ -3239,9 +3249,9 @@ export function Reader() {
     const range = selectedTermRangeRef.current ?? selectedTermRange;
     const handler = () => {
       if (isTermPopoverManualRef.current) {
-        setTermPopoverLayout((prev) => (prev ? clampTermPopoverLayout(prev) : prev));
+        setTermPopoverLayout((prev) => (prev ? clampTermPopoverLayout(prev, termPopover.source) : prev));
       } else {
-        updateTermPopoverPosition(range);
+        updateTermPopoverPosition(range, { source: termPopover.source });
       }
     };
     const paper = readerPaperRef.current;
@@ -3278,13 +3288,12 @@ export function Reader() {
         </div>
       ) : (
         <div
-          className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
+          className="workspace-pane reader-left-pane calm-scrollbar shrink-0 overflow-y-auto border-r"
           style={{ width: layout.leftWidth }}
         >
-          <div className="p-4">
-          <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="reader-sidebar-header">
             <div className="min-w-0">
-              <h3 className="mb-1 font-semibold text-slate-900 dark:text-slate-50">
+              <h3 className="mb-0.5 text-sm font-semibold text-slate-900 dark:text-slate-50">
                 Articles
               </h3>
               <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
@@ -3301,6 +3310,7 @@ export function Reader() {
               <PanelLeftClose className="h-4 w-4" />
             </button>
           </div>
+          <div className="reader-sidebar-list">
           {articles.length > 0 ? (
             <div className="space-y-2">
               {sortedArticles.map((article) => (
@@ -3374,15 +3384,15 @@ export function Reader() {
 
       <div
         ref={readerPaperRef}
-        className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 px-8 py-10 dark:border-white/10"
+        className="reader-paper calm-scrollbar flex-1 overflow-y-auto border-r border-slate-200/70 dark:border-white/10"
         onMouseDown={handleReaderPaperMouseDown}
       >
         {selectedDoc ? (
           <div className="mx-auto max-w-3xl">
-            <div className="reader-sticky-header mb-8">
+            <div className="reader-sticky-header">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={selectedDoc.title || 'Untitled Article'}>
+                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={selectedDoc.title || 'Untitled Article'}>
                     {selectedDoc.title || 'Untitled Article'}
                   </h1>
                   {(selectedDoc.source || selectedDoc.category) && (
@@ -3391,11 +3401,11 @@ export function Reader() {
                     </span>
                   )}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                   <span>{selectedDoc.wordCount ?? 0} words</span>
                   <span>{paragraphSentences.flat().length} sentences</span>
                 </div>
-                <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
                   <div className="h-full rounded-full bg-emerald-500/90 transition-all" style={{ width: `${Math.min(100, Math.max(0, selectedDoc.readingProgress ?? 0))}%` }} />
                 </div>
               </div>
@@ -3405,7 +3415,7 @@ export function Reader() {
               </div>
             </div>
             <div
-              className="select-text space-y-7"
+              className="reader-article-body select-text space-y-7"
               style={{ fontSize: `${readerFontSizePx}px`, lineHeight: readerLineHeight }}
             >
               {paragraphSentences.map((sentences, paragraphIndex) => (
@@ -3603,8 +3613,8 @@ export function Reader() {
         className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
         style={{ width: layout.rightWidth }}
       >
-        <div className="space-y-5 p-5" style={{ fontSize: `${sidePanelFontSizePx}px`, lineHeight: 1.7 }}>
-          <div>
+        <div style={{ fontSize: `${sidePanelFontSizePx}px`, lineHeight: 1.7 }}>
+          <div className="reader-tools-header">
             <h3 className="mb-2 font-semibold text-slate-900 dark:text-slate-50">
               Reader Tools
             </h3>
@@ -3612,6 +3622,7 @@ export function Reader() {
               T 翻译 · A 精读 · S 保存到句子库 · B 标重点 · N 笔记 · W 解释词 · V 加入生词本 · Esc 取消
             </p>
           </div>
+          <div className="space-y-5 p-5">
 
           {notice && (
             <div className="message-info px-3 py-2">
@@ -3983,6 +3994,7 @@ export function Reader() {
               </p>
             </div>
           )}
+          </div>
         </div>
       </div>
 

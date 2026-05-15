@@ -98,7 +98,7 @@
   }
 
   .workspace-pane {
-    @apply border-slate-200/60 bg-stone-50/75 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.035];
+    @apply border-slate-200/60 bg-stone-50/80 dark:border-white/10 dark:bg-white/[0.035];
   }
 
   .reader-paper {
@@ -106,7 +106,23 @@
   }
 
   .reader-sticky-header {
-    @apply sticky top-0 z-20 flex min-h-[56px] items-center gap-4 rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.055)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/80 dark:shadow-[0_12px_32px_rgba(0,0,0,0.24)];
+    @apply sticky top-0 z-20 flex min-h-[64px] items-center gap-4 border-b border-slate-200/70 bg-[#fbfaf8]/95 px-8 py-3 dark:border-white/10 dark:bg-[#17191c]/95;
+  }
+
+  .reader-article-body {
+    @apply px-8 pb-12 pt-8;
+  }
+
+  .reader-sidebar-header {
+    @apply sticky top-0 z-20 flex items-start justify-between gap-3 border-b border-slate-200/70 bg-stone-50/95 px-4 py-3 dark:border-white/10 dark:bg-[#1b1d20]/95;
+  }
+
+  .reader-sidebar-list {
+    @apply px-4 py-4;
+  }
+
+  .reader-tools-header {
+    @apply sticky top-0 z-20 border-b border-slate-200/70 bg-stone-50/95 px-5 py-3 dark:border-white/10 dark:bg-[#1b1d20]/95;
   }
 
   .splitter {

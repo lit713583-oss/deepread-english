@@ -12,6 +12,14 @@
 - **风险**：`readingTimeMinutes` 为分钟级粗略累计；滚动推断「当前句」为启发式，极端版式下可能与主观阅读位置略有偏差。
 - **待观察**：Markdown 正文在 Reader 中仍按纯文本分句；大文章下滚动监听与防抖写入的性能；`touchArticleLastOpened` 与列表 `setArticles` 是否带来多余重渲染感。
 
+## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize
+
+- **原因**：r3 文章切换已稳定，但人工验收指出 Reader 固定 chrome 仍像一组浮动卡片；本地查词可移动但不可 resize，遮挡正文时不够可控。
+- **处理**：左栏 Articles、中央 article heading、右栏 Reader Tools 均改为 sticky chrome header，采用极浅背景、底部 hairline 与紧凑间距；内容区域在 header 下滚动。
+- **Popover**：本地查词恢复 resize handle，使用 local lookup 自己的默认尺寸与 min/max 约束；拖拽移动和 resize 都设为 manual，滚动只做 viewport clamp。
+- **保留**：r3 article switching / URL guard / stale debounce guard、r2 lemma lookup、Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI。
+- **待观察**：不同全局字体/密度设置下三栏 sticky header 高度；窄窗口下 local lookup resize 后 footer 按钮换行是否仍舒适。
+
 ## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX
 
 - **原因**：r2 人工验收发现两个阻断问题：左侧 Articles 点击后会被旧 URL / lastOpenedAt / progress restore 组合拉回旧文章或出现跳动；本地查词 popover 变得过大、过重、像字段调试面板。

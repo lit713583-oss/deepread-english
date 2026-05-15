@@ -1,6 +1,15 @@
 # Roadmap
 
-## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX（当前）— 待人工验收
+## v0.4.1-r4 Reader Chrome Flatten + Dictionary Popover Resize（当前）— 待人工验收
+
+- **Reader Chrome Flatten**：左侧 Articles、中央 article heading、右侧 Reader Tools 都是 sticky chrome header，不再是浮卡 / 玻璃卡片。
+- **Article Heading**：标题与进度继续常驻；使用 subtle background + hairline + thin progress line，控制高度，长标题省略。
+- **Reader Tools Header**：快捷键说明固定在右栏顶部，不随 Current Sentence / Actions / Close Reading 内容滚走。
+- **Local Dictionary Resize**：本地查词 popover 支持右下角拖拽调整大小；移动与尺寸在当前打开期间保持，滚动不回跳。
+- **保留**：v0.4.1-r3 文章切换稳定性、URL doc 同步、删除当前文章安全、lemma lookup、本地查词不调用 AI。
+- **工程**：`APP_VERSION` = `0.4.1-r4`；`package.json` = `0.4.1-alpha.3`；不做后端、TTS、IELTS Lab、PDF/EPUB、登录、支付、tag。
+
+## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX — 待人工验收
 
 - **Reader Article Switching**：左侧 Articles 连续点击应稳定切换，URL `?doc=` 同步变化，标题、正文、sticky header、右侧 current sentence 不再错篇。
 - **Loop / debounce 防护**：切换时清理选词、popover、dock、note draft、pending restore 和 progress timer；旧 scroll debounce 不允许写回旧 article 并触发回跳。

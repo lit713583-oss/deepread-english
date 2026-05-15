@@ -1,6 +1,13 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.2` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r3`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.3` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r4`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.1-r4 Reader chrome flatten
+
+- Reader fixed chrome is flatter: left **Articles**, center article heading/progress, and right **Reader Tools** are sticky headers with subtle backgrounds and hairlines instead of floating cards.
+- The sticky article heading keeps title, source/category, word/sentence count, percentage, and a thin progress line visible while reading.
+- Local dictionary lookup remains compact but is now resizable, with header/footer fixed and only the content body scrolling.
+- r3 article switching stability is retained: `/reader?doc=<id>` stays synchronized without jump-back.
 
 ## v0.4.1-r3 emergency fix
 

@@ -6,59 +6,32 @@ Use this checklist before tagging a local MVP build.
 
 - Page loads without errors.
 - Header and short product description are visible.
-- **Library** entry navigates to `/library`.
-- **Import article** entry navigates to `/import`.
-- Stats show **real** counts: articles, vocabulary, sentence notes, review queue (learning + needs_review).
-- **Continue reading** uses the most recently opened article when available; otherwise empty state + Import CTA.
-- **Recent opened / Recent added** sections use real data; empty states show Import CTA where applicable.
-- **View all** for articles goes to `/library`; for words goes to `/vocabulary`.
-
-## Library (`/library`)
-
-- List shows title, category, tags, word/sentence counts, progress, last opened, created time.
-- Search matches title and body; category and tag filters work; sort options (opened / added / title / progress) behave sensibly.
-- **Continue reading** and **Reader** open `/reader?doc=...` and set current article.
-- **Delete** asks for confirmation and removes from storage; if deleting current Reader article from elsewhere, current id handling remains consistent when returning to Reader.
+- Import article entry navigates to `/import`.
+- Featured article links open Reader.
+- Stats render even when localStorage is empty.
 
 ## Import
 
-- Empty title is allowed; title is derived from the first line of the body when blank.
+- Empty title shows a clear validation message.
 - Empty content shows a clear validation message.
-- Very short content shows a clear warning and blocks save until the English word threshold is met.
-- Preview shows title, word count, sentence count, and paragraph count.
-- Category and tags persist on the saved article.
-- Save and Read shows loading and disables the button while saving.
-- Saved article opens in Reader and is selected via `?doc=`.
-- Duplicate titles get a numeric suffix instead of overwriting.
-- Markdown file type can be selected; Reader still sentence-splits raw content (Alpha limitation, documented in Import UI).
+- Very short content shows a clear warning.
+- Save and Read is disabled while saving.
+- Saved article appears in Reader and is selected.
+- Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
-## v0.4.1-r3 Manual Tests (do not pre-fill pass/fail)
+## v0.4.1-r4 Manual Tests (do not pre-fill pass/fail)
 
-- Reader article switching: open `/reader`, continuously click 5 different left-side article cards; each click should immediately switch title, body, sticky header, progress, and right-side current sentence context to the same target article.
-- URL sync: after each article click, browser URL should become `/reader?doc=<clicked-id>` without a full reload; refreshing that URL should reopen the same article.
-- No jump-back: after switching articles, the Reader must not return to the previous article, repeatedly scroll, or oscillate between old/new documents.
-- Stable left list: clicking an article should not fail because `lastOpenedAt` resorted the list under the pointer; progress bars may update, but the selected document remains deterministic.
-- Scroll restore: switching to a document with saved progress restores once; manual scroll or sentence click after restore should not auto-jump back.
-- Progress debounce: scroll one article, immediately switch to another, then wait one second; the old debounce should not change the selected article or overwrite the new article UI.
-- Delete current article: deleting the current Reader article should switch to another article or empty state, sync the URL, and not crash.
-- Sticky header check: long titles truncate, header does not cover body text, and left sidebar collapse/expand keeps the center header aligned.
-- Local lookup card: select `studies`, run local lookup, and confirm the card shows 查询 `studies`, 原形 `study`, 原形命中, phonetic/partOfSpeech/meaningCn/meaningEn prominently.
-- Local lookup compactness: context sentence is clamped to 1–2 lines unless expanded; usage sections show only non-empty data; source/attribution are weak at the bottom; no raw field-name list appears.
-- Empty local lookup: an unlisted term should show “本地词典未收录” with an **AI 语境解释** button, and should not call AI until that button is clicked.
-- Lemma retained: `studies`, `studied`, `studying`, `changing`, `developed`, `species`, `lead to`, `in terms of`, and `under stress` should keep the r2 lookup behavior.
-
-## v0.4.1-r2 Manual Tests (do not pre-fill pass/fail)
-
-- Reader sticky header remains visible while scrolling the middle reading area and does not cover the first line of body text.
-- Sticky header title shows the current article title or `Untitled Article`; source/category, word count, sentence count, progress percentage, and thin progress bar are readable in light and dark mode.
-- Clicking sentences and scrolling update `readingProgress`; sticky header percentage and progress bar change accordingly.
-- Collapsing/expanding the Reader left sidebar keeps the sticky header aligned with the center reading area.
-- Local lookup: `studies`, `studied`, `studying` hit `study`; `changing` hits `change`; `developed` hits `develop`; `populations` hits `population`; `species` still hits `species`; phrase lookups such as `lead to`, `in terms of`, `under stress`, `be likely to`, `all but`, `contribute to` still hit as phrases.
-- Imported dictionary entries also support lemma hits while still taking priority over built-in entries.
-- Local dictionary popover shows card sections for word/lemma, phonetic, part of speech, Chinese/English meanings, examples, synonyms, IELTS replacements, source badge, and attribution without raw markdown bullets.
-- Local lookup empty state says the term is not included locally and offers manual AI context explanation without auto-calling AI.
-- Settings dictionary import count, clear confirmation, authorization reminder, and JSON/CSV error styles remain clear.
+- Reader chrome flatten: left Articles header, center article heading/progress, and right Reader Tools header should look like fixed app chrome, not cards.
+- Left sidebar: Articles / Local reading library stays visible while the article list scrolls; collapse/expand still works.
+- Center heading: title, source/category, word/sentence count, progress percentage, and thin progress line stay sticky while reading; long titles truncate; body text is not covered.
+- Right tools: Reader Tools and shortcut help remain sticky while Current Sentence / Actions / Close Reading content scrolls below.
+- Local lookup resize: open 本地查词, drag the card, resize from the bottom-right handle, and confirm it clamps to viewport and keeps header/footer fixed.
+- Local lookup manual state: after moving/resizing, scroll the Reader body and right panel; the popover should not jump back to the selected word or default size.
+- Local lookup AI safety: local lookup must not call AI; only the AI 语境解释 button triggers AI.
+- r3 regression: continuously click 5 left-side articles and confirm URL `?doc=`, title, body, sticky heading, and right panel stay on the same article without jump-back.
+- Delete current article remains safe and updates URL/current article consistently.
+- Lemma retained: `studies`, `studied`, `studying`, `changing`, `developed`, `species`, `lead to`, `in terms of`, and `under stress` keep the previous lookup behavior.
 
 ## Reader
 
@@ -74,24 +47,6 @@ Use this checklist before tagging a local MVP build.
 - Joining vocabulary shows a success message.
 - Saving to Sentence Bank after AI analysis shows a success message.
 - Saving the same sentence analysis twice shows a duplicate message.
-
-## v0.4.0（手动测试 — 结果不填）
-
-- 主链路：导入 → Library 可见 → Reader 打开 → 点击句与滚动后刷新页面，`readingProgress` / `lastReadSentenceId` / `lastOpenedAt` 在 `deepread.articles` 中合理变化。
-- 继续阅读：Dashboard「继续阅读」与 Library「继续阅读」打开同一篇最近使用的文章；Reader 是否滚到上次句附近。
-- 同标题连续导入两篇：第二篇标题带 `(2)`，两篇均在 Library 与 Reader 列表中独立存在。
-- 删除当前正在读的文章：确认后切换到其他文或空状态，`deepread.currentArticleId` 与 UI 一致。
-- `npm run lint`、`npm run build`、`npm run v0.4:smoke` 在交付环境通过。
-
-## v0.4.1 Dictionary（手动测试 — 结果不填）
-
-- Reader：选中 `species`、`studies`、`changes`、`changing`、`developed`、`lead to`、`in terms of`、`under stress` 后点 **本地查词**，确认命中方式与释义合理，且 Network / 控制台没有 AI 请求。
-- Reader：选中未收录词，确认 popover 提示“本地词典未收录，可使用 AI 语境解释”；再点 **AI 语境解释** 才调用 AI。
-- Settings：导入示例 JSON 与 CSV，确认导入数量变化；导入词优先于内置词；清空导入词库需要 confirm。
-- Vocabulary：从 Reader 加入命中的词，列表折叠态显示 word、phonetic、partOfSpeech、meaningCn 摘要、source article、status；详情页分区展示本地词典与 AI 语境解释。
-- Review：生词答案优先显示 meaningCn / meaningEn / phonetic / partOfSpeech / sourceSentence；更多词典信息可折叠。
-- Backup：导出 JSON 含 `importedDictionary` 且不含真实 API Key；导入旧备份不崩；导入新备份后 imported dictionary 保留。
-- 工程：`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run v0.4:smoke` 在交付环境通过。
 
 ## v0.3.8（手动测试 — 结果不填）
 
@@ -295,26 +250,75 @@ Use this checklist before tagging a local MVP build.
 
 ### v0.3.9-r10 人工验收补充
 
-- [ ] AI 语境解释 popover：默认尺寸明显大于 tooltip，正文区可滚动，header/footer 固定不随内容滚动出视野。
-- [ ] Popover：右下角拖拽缩放；缩放时不误选中文；最小约 380×320、最大宽约 `min(640px, viewport-32)`、最大高度约 `viewport-80`。
-- [ ] Popover：拖拽到一侧后，滚动 Reader 正文、右侧栏、**Layout 主滚动区（`main`）**、调整窗口宽度，卡片**不回到选词附近**，仅在屏幕内夹紧。
-- [ ] Popover：点击「重置位置」后回到自动锚点；**尺寸**在重置后应与重置前一致（或与会话记忆一致）。
-- [ ] Popover：关闭 / 切换句子 / 切换 term 后，再次打开应恢复自动定位行为（手动位已清空）。
-- [ ] Dock：句子区 **「保存到句子库」** 与 **「已在句子库」** 状态；选词 **「加入生词本」** 与 **「已在生词本」**；按钮易点且不厚成卡片。
-- [ ] Settings：修改 Global Font Size / Density / Page Margin / Theme / Reader 字号等后**无需**点「保存 AI 设置」即全局/阅读区生效，刷新后保持。
-- [ ] Settings：修改 API Key 等后仅点「保存 AI 设置」写入；「清除 AI 设置」有 confirm 且不误删阅读偏好。
-- [ ] Close Reading：AI 精读自动入库时，底部 **已自动保存 / 已更新句子库 / 手动编辑** 与 **「保存到句子库」** 次要按钮语义符合预期（已入库则不应再突出主按钮）。
-- [ ] Vocabulary 词条详情：**标为已掌握 / 标为学习中 / 标记需复习 / 删除词条** 行为与文案可读。
+- [x] AI 语境解释 Popover 默认尺寸、拖拽、resize
+  - 结果：通过
 
-### v0.3.9-r10-fix 人工验收补充（AI 开场白清理）
+- [x] Reader Dock 文案和点击目标
+  - 结果：通过
 
-- [ ] AI 精读生成并自动入库后，正文**不以**「好的，我们开始分析…」「Sure, here is the analysis」等寒暄开头；应以 `【原句】` / `## …` / 编号小节等正式结构开头。
-- [ ] 编辑精读 →「保存修改」后，若编辑区顶部曾粘贴寒暄行，保存后句子库 / 右侧展示**不再保留**该行。
-- [ ] 粘贴带寒暄的讲义后保存（或先「规范化为 Markdown」再保存），最终入库正文从正式板块起笔。
-- [ ] Sentence Bank / Review 中**旧数据**若曾含开场白，打开后展示应从正式板块开始（`sanitizeAnalysisContent` 在读库 normalize 时生效）。
-- [ ] 以「【原句】」开头且正文含 `Good, ...` 的句子**不被**误删正文（sanitizer 只剥离开头非正式行）。
+- [x] Settings 全局显示设置
+  - 结果：通过
 
----
+- [x] Save 语义
+  - 结果：通过
+
+- [ ] Close Reading 自动清理 AI 废话开场
+  - 结果：未通过
+  - 问题：编辑/保存精读时出现“好的，我们开始分析这个句子。”这类无价值开场白，应自动屏蔽。
+
+  ---
+
+### v0.4.0-alpha 人工验收结果
+
+- [x] Import 支持文本 / Markdown 导入
+  - 结果：通过
+  - 问题：无
+
+- [x] Import 预览字数 / 句子数 / 段落数合理
+  - 结果：通过
+  - 问题：无
+
+- [x] 同标题导入不会覆盖旧文章
+  - 结果：通过
+  - 问题：同标题会自动追加序号，未覆盖旧文章
+
+- [x] Library 搜索 / 筛选 / 排序正常
+  - 结果：通过
+  - 问题：无
+
+- [x] Reader 能恢复上次阅读位置
+  - 结果：通过
+  - 问题：无
+
+- [x] Reader 进度字段能保存
+  - 结果：通过
+  - 问题：readingProgress、lastReadSentenceId、lastOpenedAt 等字段可正常更新
+
+- [x] Dashboard 显示真实数据
+  - 结果：通过
+  - 问题：无
+
+- [x] 删除当前文章安全
+  - 结果：通过
+  - 问题：删除当前文章后可安全切换到其他文章或空状态
+
+- [x] 旧功能回归正常
+  - 结果：通过
+  - 问题：Reader、AI 精读、查词、生词本、句子库、Review、Backup、Settings 基础流程正常
+
+- [x] npm.cmd run v0.4:smoke 通过
+  - 结果：通过
+  - 问题：无
+
+
+
+### v0.4.0-alpha 验收结论
+
+- 结论：通过
+- 是否建议打 tag：是
+- tag 建议：v0.4.0-alpha
+- 备注：本版本完成 Library、Import、Reading Progress、Dashboard Real Data 主链路稳定化，可作为 Alpha 阶段重要节点。
+
 
 ### v0.4.1-dictionary 人工验收结果
 
@@ -354,6 +358,7 @@ Use this checklist before tagging a local MVP build.
   - 结果：通过
   - 问题：无
 
+
 ### v0.4.1-dictionary 人工验收补充
 
 - [ ] Reader 阅读标题与进度悬浮显示
@@ -363,3 +368,45 @@ Use this checklist before tagging a local MVP build.
 - [ ] 本地查词 Popover 视觉
   - 结果：未通过
   - 问题：本地查词结果可用，但视觉像普通 bullet list，不够精致；字段层级、释义、例句、来源、按钮区需要重新排版。
+
+
+  ### v0.4.1-r2 人工验收补充
+
+- [ ] Reader 左侧文章切换
+  - 结果：未通过
+  - 问题：点击左侧文章切换失败，页面不断跳动，无法稳定切换到目标文章。这是阻断级 bug。
+
+- [x] Lemma lookup
+  - 结果：通过
+  - 问题：studies / changing / developed 等基础 lemma 查询可用。
+
+- [ ] 本地查词卡片 UI
+  - 结果：未通过
+  - 问题：本地查词卡片过大、层级混乱、内容像调试数据堆叠，阅读体验不如上一版；需要重新收敛为紧凑、清晰、可读的 Dictionary Popover。
+
+- [ ] Reader Sticky Header 与文章切换兼容性
+  - 结果：未通过
+  - 问题：怀疑 sticky header / reading progress restore / lastOpenedAt 排序与文章切换状态存在冲突，需要排查。
+
+
+  ### v0.4.1-r3 人工验收补充
+
+- [ ] Reader 左侧 Articles 区域视觉语义
+  - 结果：未通过
+  - 问题：“Articles / Local reading library”不应该做成卡片状，应作为 Reader 左侧固定导航栏标题区存在，并在 Reader 页面内始终可见。
+
+- [ ] Reader 文章标题和阅读进度视觉语义
+  - 结果：未通过
+  - 问题：文章标题和阅读进度不应该做成玻璃卡片，应是正常阅读标题 / sticky heading，滚动时保持可见但不应像一张悬浮卡片。
+
+- [ ] Reader Tools 快捷键说明视觉语义
+  - 结果：未通过
+  - 问题：“Reader Tools / T 翻译 · A 精读...”不应该是卡片状，应作为右侧工具栏固定标题和快捷键说明存在。
+
+- [ ] 本地查词 popover resize
+  - 结果：未通过
+  - 问题：本地查词卡片可以移动，但无法自由调整大小，内容遮挡阅读时无法处理，严重影响阅读。
+
+- [x] 删除当前文章安全
+  - 结果：通过
+  - 问题：无

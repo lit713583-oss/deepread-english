@@ -16,6 +16,14 @@ src/pages/
 
 ---
 
+## v0.4.1-r4：Reader Chrome Flatten + Local Lookup Resize
+
+- 左侧 Articles 顶部改为 sidebar header：sticky top、透明/极浅底、hairline bottom、collapse 按钮，文章列表在其下方滚动。
+- 中间 `reader-sticky-header` 保留 sticky 功能，但语义改为 article heading：无大圆角、无厚阴影、无玻璃卡片边框；标题、source/category、word/sentence count、progress percent 与细进度条常驻。
+- 右侧 Reader Tools 改为 right toolbar header：标题与快捷键说明 sticky top，Current Sentence / Actions / Close Reading 等内容在 header 下滚动。
+- 本地查词 popover 与 AI popover 共用 draggable/resizable 外壳，但 local lookup 使用 440px 左右默认尺寸、`360x260` 最小尺寸、`min(640px, viewport - 32px)` 最大宽度与 `viewport - 80px` 最大高度。Header/footer 固定，中间内容滚动。
+- r3 的 article selection / URL guard / stale progress debounce 逻辑不变，避免布局调整回退文章切换稳定性。
+
 ## v0.4.1-r3：Reader Article Switching + Compact Local Lookup
 
 - Reader article selection 的 source of truth 收敛为 `selectedDocId/currentArticleIdRef`，`/reader?doc=<id>` 只在进入或外部 URL 改变时驱动选择；用户点击左侧文章卡片时立即选择目标文章，并用 `navigate(..., { replace: true })` 同步 URL。
