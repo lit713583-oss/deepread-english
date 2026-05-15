@@ -323,6 +323,75 @@ Use this checklist before tagging a local MVP build.
 - [ ] 句子朗读正常
 - [ ] Vocabulary 列表正常
 
+### v0.4.2-r10 人工验收结果
+
+- [ ] Sentence Action Dock 不遮挡选中句子
+  - 结果：未通过
+  - 问题：点击整句时尚可；但再点击句子中的词打开本地查词 popover 后，句子操作条会跳动并遮挡选中句子的一部分。
+
+- [ ] 查词 popover 不遮挡选中词
+  - 结果：未通过
+  - 问题：页面中间位置选词时，popover 会盖住选中的词和句子。
+
+- [ ] Popover 本地词典内容分区清晰
+  - 结果：未通过
+  - 问题：commercial 等词条的中英释义和英文 definition 混成大段，视觉难读，字面量 \\n 仍影响阅读。
+
+- [ ] 同一词不同句子的多个 context 可见
+  - 结果：未通过
+  - 问题：同词不同句子生成 AI 并加入生词本后，Vocabulary Detail 里看不到多个上下文记录。
+
+- [ ] Vocabulary Detail topbar 像页面标题栏
+  - 结果：未通过
+  - 问题：当前 topbar 像一整块巨大白色长方形卡片，视觉突兀。
+
+- [ ] 本地 + AI 词条左右分栏
+  - 结果：未通过
+  - 问题：Vocabulary Detail 中本地词典和 AI 语境解释没有稳定左右分栏，布局仍混乱。
+
+### v0.4.2-r10 验收结论
+
+- 结论：未通过，需要 r11 修复。
+- 是否建议打 tag：不建议。
+- 下一步：v0.4.2-r11 修复 Reader overlay 硬避让、本地词典 popover 可读性、Vocabulary Detail subheader 与左右分栏。
+- 备注：r10 修复了一部分数据逻辑，但 Reader 遮挡和 Vocabulary Detail 视觉结构仍未达到可用标准。
+
+## v0.4.2-r11 Reader Overlay + Vocabulary Detail UI Final Fix（手动测试 — 结果不填）
+
+### Reader overlay 硬避让
+- [ ] dock + popover 同时存在时不遮挡句子
+- [ ] popover 不遮挡选词
+- [ ] 打开/关闭 popover 时 dock 不跳到文字上
+- [ ] 跨行词组 popover 不盖任何一行选区
+- [ ] 页面中间选词 popover 和 dock 均不遮挡正文
+
+### 本地词典 popover 可读性
+- [ ] commercial 词条 UI 清晰（不显示大段粗体）
+- [ ] ECDICT definition 不显示字面量 \\n
+- [ ] 中文释义和英文释义分区显示
+- [ ] 英文定义默认最多显示 3 条，可展开更多
+- [ ] 主释义卡只显示 1-2 行核心释义
+- [ ] source URL 只显示在来源区，不出现在音标或释义
+
+### Vocabulary Detail topbar
+- [ ] topbar 不像大卡片（无大圆角、无大阴影、高度克制）
+- [ ] 返回按钮 sticky 可见
+- [ ] word / 音标 / badges / actions 紧凑排列
+- [ ] 滚动时 sticky 但视觉像 nav subheader
+
+### Vocabulary Detail 左右分栏
+- [ ] 本地 + AI 词条桌面端左右两栏
+- [ ] 左栏只放本地词典，右栏只放 AI 语境
+- [ ] 纯本地词条不显示 AI 区
+- [ ] 纯 AI 词条不显示本地区
+- [ ] 多 context 可见多条，默认展开最近一条
+
+### 回归
+- [ ] ECDICT 查词正常
+- [ ] 文章切换正常
+- [ ] Popover drag / resize / position lock 正常
+- [ ] 句子朗读正常
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

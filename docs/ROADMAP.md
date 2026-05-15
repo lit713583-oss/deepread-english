@@ -1,12 +1,12 @@
 # Roadmap
 
-## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish（当前）
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout（当前）
 
-- **Sentence dock non-overlap**：sentence action dock 使用改进的碰撞检测，active sentence rect 加入 `resolveFloatingPosition` unsafe zones，确保 dock 不覆盖选中/激活句子。
-- **Dictionary popover re-layout**：本地查词 popover 重新排版为学习卡结构，音标/词性/释义/例句/用法 chips 分区清晰，视觉层次更干净。
-- **Multiple contexts display**：同一词在不同句子中出现时分别存储并显示多个 `contexts[]` 条目，各自保留原文句子和 AI 解释。`addWordEntry` 按 sentenceId+selectedText 合并。
-- **Vocabulary Detail topbar/classification**：顶栏专业化显示和 `hasLocal`/`hasAi` 分类逻辑修复；纯本地无 AI 区、纯 AI 无伪本地、两栏无重复字段。
-- **工程**：`APP_VERSION` = `0.4.2-r10`；`package.json` = `0.4.2-alpha.9`。
+- **Reader overlay hard non-overlap**：`resolveDockPosition` / `resolveFloatingPosition` 使用 6px 硬 padding + `intersectsAny` 严格碰撞检测。dock 和 popover 互不遮挡正文，打开 popover 不触发 dock 跳动。
+- **Dictionary popover readability**：新增文本清洗函数 `stripLiteralSlashN` / `splitDictionaryLines` / `normalizeDefinitionLines` / `getPrimaryMeaningCn` / `getPrimaryMeaningEn`。主释义卡只显示 1-2 行核心释义，中英释义/定义分区显示，英文定义可折叠。
+- **Vocabulary Detail compact subheader**：去掉旧白色大卡片，改为 `.vocab-detail-subheader` — 无大圆角/大阴影、背景 frosted、只保留底部 hairline、高度克制。返回 ghost pill、小尺寸 action button。
+- **Vocabulary Detail grid layout**：桌面端 `hasLocal && hasAi` 时 `vocab-detail-grid` (1fr 1fr)，左栏本地词典、右栏 AI 语境。纯本地/纯 AI 单列全宽。
+- **工程**：`APP_VERSION` = `0.4.2-r11`；`package.json` = `0.4.2-alpha.10`。
 
 ## v0.4.2-r9 Dictionary UX Bugfix Closeout
 

@@ -444,6 +444,8 @@
     @apply rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center dark:border-white/10 dark:bg-white/[0.035];
   }
 
+  /* ── Vocabulary Detail ── */
+
   .vocab-detail-section {
     @apply rounded-2xl border border-slate-200/70 bg-white/80 p-5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none;
   }
@@ -451,6 +453,130 @@
   .vocab-detail-section .vocab-detail-section-title {
     @apply mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-50;
   }
+
+  .vocab-detail-local-body {
+    @apply space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-300;
+  }
+
+  .vocab-detail-source-block {
+    @apply rounded-lg border border-slate-200/60 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400;
+  }
+
+  .vocab-detail-ai-meta {
+    @apply mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400 dark:text-slate-500;
+  }
+
+  /* ── Vocabulary Detail: compact sticky subheader (NOT a floating card) ── */
+
+  .vocab-detail-subheader {
+    @apply sticky z-30 border-b border-slate-200/60 bg-white/90 px-6 py-2.5 backdrop-blur-lg dark:border-white/10 dark:bg-slate-950/85;
+    top: 64px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .vocab-detail-subheader-inner {
+    @apply flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1.5;
+    min-height: 40px;
+  }
+
+  .vocab-detail-subheader-left {
+    @apply flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1;
+  }
+
+  .vocab-detail-subheader-right {
+    @apply flex flex-wrap items-center gap-1.5;
+  }
+
+  .vocab-detail-back-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-slate-200;
+  }
+
+  .vocab-detail-word {
+    @apply text-xl font-bold tracking-tight text-slate-950 dark:text-slate-50;
+  }
+
+  .vocab-detail-phonetic {
+    @apply text-xs text-slate-500 dark:text-slate-400;
+  }
+
+  .vocab-detail-pos {
+    @apply rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300;
+  }
+
+  .vocab-detail-badges {
+    @apply inline-flex flex-wrap items-center gap-1;
+  }
+
+  .vocab-detail-action-btn {
+    @apply inline-flex items-center gap-1 rounded-md border border-slate-200/70 bg-white/70 px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.1];
+  }
+
+  .vocab-detail-action-btn--success {
+    @apply border-emerald-200/70 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/70 hover:text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/25 dark:text-emerald-300 dark:hover:bg-emerald-950/40;
+  }
+
+  .vocab-detail-action-btn--danger {
+    @apply border-rose-200/60 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/40 dark:text-rose-400 dark:hover:bg-rose-950/25;
+  }
+
+  .vocab-detail-meta {
+    @apply mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-400 dark:text-slate-500;
+  }
+
+  .vocab-detail-difficulty {
+    @apply rounded-full border px-1.5 py-0 text-[10px] font-semibold;
+  }
+
+  /* ── Vocabulary Detail: content layout ── */
+
+  .vocab-detail-content {
+    @apply px-6 pt-5 pb-8;
+  }
+
+  /* Desktop: left-right grid when both local + AI exist */
+  .vocab-detail-grid {
+    @apply grid gap-6;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .vocab-detail-grid-left,
+  .vocab-detail-grid-right {
+    @apply min-w-0;
+  }
+
+  /* Single column (local-only, AI-only, or neither) */
+  .vocab-detail-single-col {
+    @apply max-w-3xl space-y-6;
+  }
+
+  @media (max-width: 767px) {
+    .vocab-detail-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .vocab-detail-subheader {
+      @apply px-3 py-2;
+    }
+
+    .vocab-detail-subheader-inner {
+      @apply flex-col items-start;
+    }
+
+    .vocab-detail-subheader-right {
+      @apply w-full;
+    }
+
+    .vocab-detail-content {
+      @apply px-3 pt-4;
+    }
+
+    .vocab-detail-word {
+      @apply text-lg;
+    }
+  }
+
+  /* ── Dictionary lookup popover sections ── */
 
   .dictionary-lookup-hero {
     @apply rounded-lg border border-slate-200/50 bg-white/55 p-2.5 dark:border-white/10 dark:bg-white/[0.04];
@@ -474,22 +600,6 @@
 
   .dictionary-lookup-example {
     @apply rounded-md bg-white/55 px-2 py-1 text-[11px] leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
-  }
-
-  .vocab-detail-sticky-header {
-    @apply sticky z-30 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/85 dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)];
-    top: 64px;
-  }
-
-  .vocab-detail-topbar {
-    @apply sticky z-30 border-b border-slate-200/60 bg-white/90 px-1 py-3 backdrop-blur-lg dark:border-white/10 dark:bg-slate-950/85;
-    top: 64px;
-  }
-
-  @media (max-width: 767px) {
-    .vocab-detail-sticky-header {
-      @apply flex-col;
-    }
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {

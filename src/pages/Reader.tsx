@@ -663,27 +663,66 @@ function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: st
   );
 }
 
-function splitDefinitionText(text: string): string[] {
-  // Split long definition text on newlines, semicolons, or multiple sentences
-  return text
-    .split(/[\n;；]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+// ── Dictionary text cleaning utilities ──
+
+/** Convert literal "\\n" strings to real newlines, then normalize whitespace. */
+function stripLiteralSlashN(text: string): string {
+  return text.replace(/\\n/g, '\n').replace(/\r/g, '').trim();
+}
+
+/** Split a text block by newlines, Chinese/English semicolons, and part-of-speech prefixes. */
+function splitDictionaryLines(text: string): string[] {
+  const cleaned = stripLiteralSlashN(text);
+  const parts: string[] = [];
+  const posSplit = cleaned.split(/(?<=\s|^)(?:n\.|v\.|a\.|adj\.|adv\.|prep\.|conj\.|phr\.|vi\.|vt\.)\s*/g);
+  for (const chunk of posSplit) {
+    const subLines = chunk.split(/[\n;；]/).map((s) => s.trim()).filter(Boolean);
+    parts.push(...subLines);
+  }
+  return parts;
+}
+
+/** Normalize English definition lines: split, trim, remove empty. */
+function normalizeDefinitionLines(lines: string[]): string[] {
+  return lines.flatMap((line) => splitDictionaryLines(line)).filter((s) => s.length > 0);
+}
+
+/** Get the first 1-2 short Chinese meanings as a concise summary. */
+function getPrimaryMeaningCn(entry: import('../lib/dictionary/types').DictionaryEntry | null): string {
+  if (!entry?.meaningCn) return '';
+  const lines = splitDictionaryLines(entry.meaningCn);
+  return lines.slice(0, 2).join('；');
+}
+
+/** Get the first 1-2 short English meanings as a concise summary. */
+function getPrimaryMeaningEn(entry: import('../lib/dictionary/types').DictionaryEntry | null): string {
+  if (!entry?.meaningEn) return '';
+  const lines = splitDictionaryLines(entry.meaningEn);
+  return lines.slice(0, 2).join('; ');
 }
 
 function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
+  const [showAllDefinitions, setShowAllDefinitions] = useState(false);
   const lookup = popover.localLookup;
   const entry = lookup?.entry ?? null;
   const phonetic = termPopoverPhoneticDisplay(popover);
 
-  // Build support items separately (not lumped with definitions)
+  // Support tags
   const supportTags: string[] = [];
   if (entry?.level) supportTags.push(`Level: ${entry.level}`);
   if (entry?.tags) supportTags.push(...entry.tags);
 
-  // Split definitions line-by-line
-  const definitionLines = entry?.definitions ? entry.definitions.flatMap(splitDefinitionText) : [];
+  // Clean definitions
+  const rawDefs = entry?.definitions ?? [];
+  const allDefinitionLines = normalizeDefinitionLines(rawDefs);
+  const maxDefinitionsDefault = 3;
+  const visibleDefinitions = showAllDefinitions ? allDefinitionLines : allDefinitionLines.slice(0, maxDefinitionsDefault);
+  const hasMoreDefinitions = allDefinitionLines.length > maxDefinitionsDefault;
+
+  // Primary meanings (concise)
+  const primaryCn = getPrimaryMeaningCn(entry);
+  const primaryEn = getPrimaryMeaningEn(entry);
 
   return (
     <div className="dictionary-lookup-card">
@@ -715,7 +754,6 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               type="button"
               className="btn-accent mt-3 px-3 py-1.5 text-xs"
               onClick={() => {
-                // Switch to AI tab via the popover's tab mechanism
                 const tabBtns = document.querySelectorAll<HTMLButtonElement>('.reader-term-popover-tab');
                 tabBtns.forEach((btn) => { if (btn.textContent?.includes('AI')) btn.click(); });
               }}
@@ -726,10 +764,10 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
           </div>
         ) : (
           <>
-            {/* Top card: word info */}
+            {/* Hero card: word + 1-line meanings only, no big bold paragraphs */}
             <section className="dictionary-lookup-hero">
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold tracking-tight text-slate-950 dark:text-slate-50">{entry.word || lookup?.displayWord || popover.term}</h3>
+                <h3 className="text-base font-bold tracking-tight text-slate-950 dark:text-slate-50">{entry.word || lookup?.displayWord || popover.term}</h3>
                 {entry.partOfSpeech ? (
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
                     {entry.partOfSpeech}
@@ -742,29 +780,62 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
                 <span>{matchTypeLabel(lookup?.matchType)}</span>
               </div>
               {phonetic !== '暂无音标' ? (
-                <p className="mt-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">{phonetic}</p>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{phonetic}</p>
               ) : null}
-              {entry.meaningCn ? (
-                <p className="mt-2 text-[15px] font-semibold leading-6 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p>
+              {primaryCn ? (
+                <p className="mt-1.5 text-[13px] font-semibold leading-5 text-slate-900 dark:text-slate-100">{primaryCn}</p>
               ) : null}
-              {entry.meaningEn ? (
-                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-300">{entry.meaningEn}</p>
+              {primaryEn ? (
+                <p className="mt-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{primaryEn}</p>
               ) : null}
             </section>
 
-            {/* A. Definitions */}
-            {definitionLines.length > 0 ? (
+            {/* 中文释义 — separated from hero */}
+            {entry.meaningCn ? (
               <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">释义</p>
-                <ul className="space-y-1">
-                  {definitionLines.map((line, i) => (
+                <p className="dictionary-lookup-section-title">中文释义</p>
+                <ul className="space-y-0.5">
+                  {splitDictionaryLines(entry.meaningCn).map((line, i) => (
                     <li key={i} className="dictionary-lookup-example">{line}</li>
                   ))}
                 </ul>
               </section>
             ) : null}
 
-            {/* B. Collocations / Usage */}
+            {/* 英文释义 */}
+            {entry.meaningEn ? (
+              <section className="dictionary-lookup-section">
+                <p className="dictionary-lookup-section-title">英文释义</p>
+                <ul className="space-y-0.5">
+                  {splitDictionaryLines(entry.meaningEn).map((line, i) => (
+                    <li key={i} className="dictionary-lookup-example">{line}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {/* 英文定义 — collapsible, max 3 by default */}
+            {allDefinitionLines.length > 0 ? (
+              <section className="dictionary-lookup-section">
+                <p className="dictionary-lookup-section-title">英文定义</p>
+                <ul className="space-y-0.5">
+                  {visibleDefinitions.map((line, i) => (
+                    <li key={i} className="dictionary-lookup-example">{line}</li>
+                  ))}
+                </ul>
+                {hasMoreDefinitions ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDefinitions((v) => !v)}
+                    className="mt-1 text-[10px] font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
+                  >
+                    {showAllDefinitions ? '收起' : `展开更多（+${allDefinitionLines.length - maxDefinitionsDefault}）`}
+                  </button>
+                ) : null}
+              </section>
+            ) : null}
+
+            {/* 用法 / 搭配 */}
             {(entry.collocations ?? []).length > 0 || (entry.ieltsReplacements ?? []).length > 0 ? (
               <section className="dictionary-lookup-section">
                 <p className="dictionary-lookup-section-title">用法 / 搭配</p>
@@ -783,15 +854,15 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               </section>
             ) : null}
 
-            {/* C. Examples */}
+            {/* 例句 */}
             {(entry.examples ?? []).length > 0 ? (
               <DictionaryUsageSection label="例句" items={entry.examples} variant="lines" />
             ) : null}
 
-            {/* D. Word family / Synonyms / Antonyms */}
+            {/* 词族 / 标签 */}
             {(entry.synonyms ?? []).length > 0 || (entry.antonyms ?? []).length > 0 || (entry.wordFamily ?? []).length > 0 || supportTags.length > 0 ? (
               <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">词族 / 标签 / 来源</p>
+                <p className="dictionary-lookup-section-title">词族 / 标签</p>
                 {entry.synonyms?.length ? (
                   <div className="mb-1.5">
                     <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">同义词</p>
@@ -819,7 +890,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               </section>
             ) : null}
 
-            {/* Source / attribution (at the very bottom of body, separate from phonetic) */}
+            {/* 来源 — source URL only here, never in phonetic or hero */}
             {entry.source || entry.license || entry.attribution ? (
               <section className="dictionary-lookup-section text-[10px] text-slate-400 dark:text-slate-500">
                 {entry.source ? <p>来源：{entry.source}</p> : null}
@@ -2049,10 +2120,26 @@ export function Reader() {
       return;
     }
 
+    // Build avoidRects: dock rect + active sentence line rects (keep popover off text)
+    const avoidRects: FloatingRect[] = [];
+    if (dockRect && dockRect.width > 0 && dockRect.height > 0) {
+      avoidRects.push({ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height });
+    }
+    // Also avoid active sentence text rects (with 6px pad) so popover doesn't cover the sentence
+    if (anchor) {
+      const sentenceRects = anchor.getClientRects();
+      const SENTENCE_PAD = 6;
+      for (let i = 0; i < sentenceRects.length; i++) {
+        const r = sentenceRects[i]!;
+        if (r.width < 0.5 || r.height < 0.5) continue;
+        avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
+      }
+    }
+
     const layout = resolveFloatingPosition({
       anchorRect: finalAnchor,
       floatingSize: { width, height },
-      avoidRects: dockRect ? [{ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height }] : [],
+      avoidRects,
       gap: 10,
     });
 
@@ -3563,27 +3650,20 @@ export function Reader() {
     const innerGap = 12;
     const dockH = estSentenceBlock + (hasTermSelection ? innerGap + estTermBlock : 0);
 
-    // Build avoid rects: chrome elements + term popover + selected term rects
+    // Build avoid rects: ALL sentence line rects + term popover + selected term rects
+    // Use 6px hard padding to ensure zero overlap with text
+    const SENTENCE_PAD = 6;
     const avoidRects: FloatingRect[] = [];
 
-    // Avoid term popover rect
-    const popoverEl = document.querySelector<HTMLElement>('[data-term-popover="true"]');
-    if (popoverEl) {
-      const pr = popoverEl.getBoundingClientRect();
-      if (pr.width > 0 && pr.height > 0) {
-        avoidRects.push({ top: pr.top, left: pr.left, width: pr.width, height: pr.height });
-      }
-    }
-
-    // Avoid all client rects of the active sentence element (multi-line)
+    // 1. Avoid all client rects of the active sentence element (multi-line) — NON-NEGOTIABLE
     const sentenceRects = anchor.getClientRects();
     for (let i = 0; i < sentenceRects.length; i++) {
       const r = sentenceRects[i]!;
       if (r.width < 0.5 || r.height < 0.5) continue;
-      avoidRects.push({ top: r.top - 2, left: r.left - 2, width: r.width + 4, height: r.height + 4 });
+      avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
     }
 
-    // Avoid selected term rects
+    // 2. Avoid selected term rects
     if (hasTermSelection && typeof window !== 'undefined') {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
@@ -3591,8 +3671,17 @@ export function Reader() {
         for (let i = 0; i < selRects.length; i++) {
           const r = selRects[i]!;
           if (r.width < 0.5 && r.height < 0.5) continue;
-          avoidRects.push({ top: r.top - 2, left: r.left - 2, width: r.width + 4, height: r.height + 4 });
+          avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
         }
+      }
+    }
+
+    // 3. Avoid term popover rect (so dock doesn't overlap an open popover)
+    const popoverEl = document.querySelector<HTMLElement>('[data-term-popover="true"]');
+    if (popoverEl) {
+      const pr = popoverEl.getBoundingClientRect();
+      if (pr.width > 0 && pr.height > 0) {
+        avoidRects.push({ top: pr.top, left: pr.left, width: pr.width, height: pr.height });
       }
     }
 

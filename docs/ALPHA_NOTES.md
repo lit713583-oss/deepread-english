@@ -24,15 +24,15 @@
   - Vocabulary Detail 全面重写分类逻辑：`hasLocal`/`hasAi` 精确判断，纯本地不显示 AI 区，纯 AI 不显示伪本地，本地+AI 左右两栏无重复字段。
   - Vocabulary Detail topbar 改为标题栏样式（`vocab-detail-topbar`），返回按钮固定在 sticky topbar 中。
 
-## v0.4.2-r10 Sentence Dock, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 
-- **原因**：v0.4.2-r9 验收反馈指出句子操作条仍有概率遮挡选中句子；本地查词 popover 信息排版不够清晰（音标/释义/例句混合在一起）；同一词在不同句子中的多个上下文记录需要单独展示；Vocabulary Detail 顶栏显示和分类逻辑仍需进一步优化。
+- **原因**：v0.4.2-r10 人工验收未通过。sentence dock 和 term popover 仍互相干扰并遮挡正文；本地查词 popover 中 ECDICT 字段整段塞入，视觉难读（字面量 `\n`、大段粗体）；Vocabulary Detail topbar 像巨大白色长方形卡片；本地词典和 AI 语境没有稳定左右分栏。
 - **处理**：
-  - Sentence dock non-overlap：`resolveFloatingPosition` 将 active sentence rect 加入 unsafe zones，候选位置严格避免覆盖选中/激活句子。
-  - Dictionary popover re-layout：本地查词 popover 内容重新排版为学习卡结构，分区展示音标、词性、释义、例句和用法 chips，视觉层次更干净、信息密度更合理。
-  - Multiple contexts display：Vocabulary Detail 使用 `contexts[]` 字段展示同一词在不同句子中的多个上下文，每个 context 保留原文句子、选中文本和 AI 解释。`addWordEntry` 按 sentenceId+selectedText 合并。
-  - Vocabulary Detail topbar/classification：顶栏专业化显示修复；`hasLocal`/`hasAi` 分类逻辑精确化——纯本地词条不显示 AI 区域、纯 AI 词条不显示伪本地词典、两栏无重复字段。
-- **保留**：v0.4.2-r9 所有能力（popover 遮挡修复、phonetic 字段净化、sentence speech、Vocabulary Detail topbar 重设计等）均保留。
+  - Reader overlay 硬避让：`resolveDockPosition` / `resolveFloatingPosition` 使用 6px 硬 padding + `intersectsAny` 严格碰撞检测。dock 禁止与 active sentence 任一行 rect 相交；popover 禁止与 selected term 任一行 rect 相交；两者互不重叠。打开 term popover 不触发 dock 重新定位到句子上。
+  - 本地词典 popover 可读性：新增 `stripLiteralSlashN` / `splitDictionaryLines` / `normalizeDefinitionLines` / `getPrimaryMeaningCn` / `getPrimaryMeaningEn` 清洗函数。主释义卡只显示 1-2 行核心释义。中文释义、英文释义、英文定义分区显示。英文定义默认 3 条可展开。source URL 只在底部来源区。
+  - Vocabulary Detail compact sticky subheader：去掉旧大白色长方形卡片（`vocab-detail-topbar` / `vocab-detail-sticky-header`），改为 `.vocab-detail-subheader`。无大圆角、无大阴影、背景 frosted、只保留底部 hairline、高度 56-72px。返回按钮 ghost pill、word 24-28px、actions 小尺寸 pill button。
+  - Vocabulary Detail 左右分栏：桌面端 `hasLocal && hasAi` 时使用 `vocab-detail-grid`（1fr 1fr），左栏本地词典、右栏 AI 语境。纯本地全宽无 AI 区，纯 AI 全宽无本地区。
+- **保留**：v0.4.2-r10 所有能力（sentence dock positioning、ECDICT 查词、多 context、AI 缓存恢复、sentence speech 等）均保留。
 
 ## v0.4.2-r7 Dictionary UX Stabilization
 

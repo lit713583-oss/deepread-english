@@ -1,8 +1,8 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.9` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r10`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.10` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r11`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
 
-## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 
 - **Sentence dock non-overlap**: the sentence action dock now uses enhanced collision detection to never overlap the active/selected sentence. The active sentence rect is added to unsafe zones in `resolveFloatingPosition`.
 - **Dictionary popover re-layout**: local dictionary lookup popover reorganized into a learning-card-style layout. Dedicated sections for phonetic, definitions, examples, and usage chips with consistent spacing and cleaner visual hierarchy.

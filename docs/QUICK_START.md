@@ -1,12 +1,12 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
-## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 
-- **版本**：`APP_VERSION` = `0.4.2-r10`；`package.json` = `0.4.2-alpha.9`；`APP_LAST_UPDATED` = `2026-05-16`。
-- **句子操作条不再遮挡选中句子**：sentence action dock 使用改进的碰撞检测（`resolveFloatingPosition` 将 active sentence rect 加入 unsafe zones），确保 dock 不覆盖选中/激活的句子文本。
-- **本地查词 popover 重新排版为学习卡结构**：词典查词结果改为学习卡式排版，分区清晰（音标、词性、释义、例句、用法 chips），视觉层次更干净，信息密度更合理。
-- **词汇详情多上下文显示**：同一词在不同句子中出现时，Vocabulary Detail 显示多个 `contexts[]` 条目，每个 context 保留各自的原文句子、选中文本和 AI 解释。`addWordEntry` 按 sentenceId+selectedText 合并。
-- **词汇详情顶栏专业化和分类修复**：顶部标题栏标题显示专业化修正；`hasLocal`/`hasAi` 分类逻辑精确化——纯本地词条不显示 AI 区域、纯 AI 词条不显示伪本地词典、两栏无重复字段。
+- **版本**：`APP_VERSION` = `0.4.2-r11`；`package.json` = `0.4.2-alpha.10`；`APP_LAST_UPDATED` = `2026-05-16`。
+- **Reader overlay 硬避让**：sentence dock 和 term popover 使用 6px 硬 padding + `intersectsAny` 严格碰撞检测，禁止与 active sentence / selected term 任一行 rect 相交。dock 和 popover 互相避免，宁可不贴脸也不遮挡正文。打开 term popover 不会触发 dock 跳到句子上。
+- **本地词典 popover 可读性**：新增 `stripLiteralSlashN`、`splitDictionaryLines`、`normalizeDefinitionLines`、`getPrimaryMeaningCn` 等清洗函数。主释义卡只显示 1-2 行核心释义（非大段粗体）。中文释义、英文释义、英文定义分区显示。英文定义默认 3 条，可展开更多。source URL 只在来源区。
+- **Vocabulary Detail compact sticky subheader**：去掉大白色长方形卡片。改为 `.vocab-detail-subheader`：无大圆角、无大阴影、背景 frosted、只保留底部 hairline、高度克制 (min-height 56px)。返回按钮 ghost pill、word 24-28px、音标/badges 紧凑排列、actions 小尺寸 pill button。滚动时 sticky。
+- **Vocabulary Detail 左右分栏**：桌面端 `hasLocal && hasAi` 时使用 `vocab-detail-grid`（grid-template-columns: 1fr 1fr）。左栏只放本地词典，右栏只放 AI 语境。纯本地全宽无 AI 区，纯 AI 全宽无本地区。
 
 ## v0.4.2-r7 Dictionary UX Stabilization
 

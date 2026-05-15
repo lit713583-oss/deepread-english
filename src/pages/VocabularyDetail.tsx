@@ -252,155 +252,223 @@ export function VocabularyDetail() {
   const statusKey = word.status ?? 'new';
   const statusLabel = wordStatusLabels[statusKey] ?? statusKey;
   const phonetic = sanitizePhoneticDisplay(localData?.phonetic) || '暂无音标';
+  const showBoth = hasLocal && hasAi;
 
   return (
     <PageShell>
-      {/* Sticky page title bar (not floating card) */}
-      <div className="vocab-detail-topbar">
-        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {/* Left: back + word + info */}
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-            <Link to="/vocabulary" className="btn-secondary inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs">
-              <ArrowLeft className="h-3.5 w-3.5" />返回
+      {/* Compact sticky subheader — like a page title bar, NOT a floating card */}
+      <div className="vocab-detail-subheader">
+        <div className="vocab-detail-subheader-inner">
+          {/* Left: back + word + speaker + phonetic + pos + badges */}
+          <div className="vocab-detail-subheader-left">
+            <Link to="/vocabulary" className="vocab-detail-back-btn" aria-label="返回词汇列表">
+              <ArrowLeft className="h-4 w-4" />
             </Link>
-            <h1 className="text-lg font-bold tracking-tight text-slate-950 dark:text-slate-50">
-              {word.word}
-            </h1>
+            <h1 className="vocab-detail-word">{word.word}</h1>
             {isSpeechSupported() ? (
               <button type="button" onClick={() => speakWord(word.word)} className="speaker-inline-btn" aria-label="朗读单词" title="朗读单词">
                 <Volume2 className="h-4 w-4" />
               </button>
             ) : null}
             {phonetic !== '暂无音标' ? (
-              <span className="text-xs text-slate-500 dark:text-slate-400">{phonetic}</span>
+              <span className="vocab-detail-phonetic">{phonetic}</span>
             ) : null}
             {localData?.partOfSpeech ? (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {localData.partOfSpeech}
-              </span>
+              <span className="vocab-detail-pos">{localData.partOfSpeech}</span>
             ) : null}
-            {renderSourceBadges(word)}
+            <span className="vocab-detail-badges">{renderSourceBadges(word)}</span>
           </div>
 
-          {/* Right: status actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => updateStatus('mastered')} className="btn-success px-2.5 py-1.5 text-xs">
-              <Check className="mr-1 h-3.5 w-3.5" />标为已掌握
+          {/* Right: pill actions */}
+          <div className="vocab-detail-subheader-right">
+            <button type="button" onClick={() => updateStatus('mastered')} className="vocab-detail-action-btn vocab-detail-action-btn--success">
+              <Check className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">已掌握</span>
             </button>
-            <button type="button" onClick={() => updateStatus('learning')} className="btn-secondary px-2.5 py-1.5 text-xs">
-              <BookOpen className="mr-1 h-3.5 w-3.5" />标为学习中
+            <button type="button" onClick={() => updateStatus('learning')} className="vocab-detail-action-btn">
+              <BookOpen className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">学习中</span>
             </button>
-            <button type="button" onClick={() => updateStatus('needs_review')} className="btn-secondary px-2.5 py-1.5 text-xs">
-              <RefreshCw className="mr-1 h-3.5 w-3.5" />标记需复习
+            <button type="button" onClick={() => updateStatus('needs_review')} className="vocab-detail-action-btn">
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">需复习</span>
             </button>
-            <button type="button" onClick={handleDelete} className="btn-danger px-2.5 py-1.5 text-xs">
-              <Trash2 className="mr-1 h-3.5 w-3.5" />删除词条
+            <button type="button" onClick={handleDelete} className="vocab-detail-action-btn vocab-detail-action-btn--danger">
+              <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Lightweight metadata line */}
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+        {/* Subtle metadata line */}
+        <div className="vocab-detail-meta">
           {sourceTitle !== '未记录' ? (
-            <span className="max-w-[280px] truncate" title={sourceTitle}>来源：{sourceTitle}</span>
+            <span className="max-w-[240px] truncate" title={sourceTitle}>{sourceTitle}</span>
           ) : null}
-          <span>创建：{formatDate(word.addedAt)}</span>
-          {word.updatedAt ? <span>更新：{formatDate(word.updatedAt)}</span> : null}
-          <span className={`rounded-full border px-1.5 py-0 text-[10px] font-semibold ${getDifficultyChipClass(word.difficulty)}`}>
-            {word.difficulty}
-          </span>
-          <span className="text-[10px] text-slate-400 dark:text-slate-500">{statusLabel}</span>
-          {message ? <span className="text-xs text-emerald-600 dark:text-emerald-300">{message}</span> : null}
+          <span>{formatDate(word.addedAt)}</span>
+          {word.updatedAt ? <span>更新 {formatDate(word.updatedAt)}</span> : null}
+          <span className={`vocab-detail-difficulty ${getDifficultyChipClass(word.difficulty)}`}>{word.difficulty}</span>
+          <span>{statusLabel}</span>
+          {message ? <span className="text-emerald-600 dark:text-emerald-300">{message}</span> : null}
         </div>
       </div>
 
-      {/* Main content */}
-      <div className="mt-6 space-y-6">
-        {/* Local dictionary section — only when real local data exists */}
-        {hasLocal ? (
-          <div className="vocab-detail-section space-y-4">
-            <p className="vocab-detail-section-title">本地词典</p>
-            <div className="space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
-              <p><span className="font-medium">查询词：</span>{localData!.lookup.query || word.word}</p>
-              {localData!.lemma ? <p><span className="font-medium">原形：</span>{localData!.lemma}</p> : null}
-              <p><span className="font-medium">命中方式：</span>
-                {localData!.lookup.entry ? (localData!.lookup.phraseMatch ? '短语命中' : localData!.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
-              </p>
-              {localData!.partOfSpeech ? <p><span className="font-medium">词性：</span>{localData!.partOfSpeech}</p> : null}
-              <VocabMarkdownBlock title="中文释义" markdown={localData!.meaningCn ?? ''} />
-              <VocabMarkdownBlock title="英文释义" markdown={localData!.meaningEn ?? ''} />
-              {localData!.definitions.length > 0 ? <VocabMarkdownBlock title="英文定义" markdown={listToMarkdownBullets(localData!.definitions)} /> : null}
-              {localData!.contextualHints.length > 0 ? <VocabMarkdownBlock title="语境提示" markdown={listToMarkdownBullets(localData!.contextualHints)} /> : null}
-              {localData!.collocations.length > 0 ? <VocabMarkdownBlock title="搭配" markdown={listToMarkdownBullets(localData!.collocations)} /> : null}
-              {localData!.examples.length > 0 ? <VocabMarkdownBlock title="例句" markdown={listToMarkdownBullets(localData!.examples)} /> : null}
-              {localData!.synonyms.length > 0 ? <VocabMarkdownBlock title="同义词" markdown={listToMarkdownBullets(localData!.synonyms)} /> : null}
-              {localData!.ieltsReplacements.length > 0 ? <VocabMarkdownBlock title="雅思替换" markdown={listToMarkdownBullets(localData!.ieltsReplacements)} /> : null}
-              {localData!.wordFamily.length > 0 ? <VocabMarkdownBlock title="词族" markdown={listToMarkdownBullets(localData!.wordFamily)} /> : null}
-              {localData!.antonyms.length > 0 ? <VocabMarkdownBlock title="反义词" markdown={listToMarkdownBullets(localData!.antonyms)} /> : null}
-              {localData!.source || localData!.attribution ? (
-                <div className="rounded-lg border border-slate-200/60 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
-                  {localData!.source ? <p><span className="font-medium text-slate-700 dark:text-slate-200">来源：</span>{localData!.source}</p> : null}
-                  {localData!.license ? <p><span className="font-medium text-slate-700 dark:text-slate-200">License：</span>{localData!.license}</p> : null}
-                  {localData!.attribution ? <p>{localData!.attribution}</p> : null}
+      {/* Main content — deterministic layout */}
+      <div className="vocab-detail-content">
+        {showBoth ? (
+          /* Desktop: left-right grid. Left = local dict, Right = AI contexts */
+          <div className="vocab-detail-grid">
+            <div className="vocab-detail-grid-left">
+              <div className="vocab-detail-section">
+                <p className="vocab-detail-section-title">本地词典</p>
+                <div className="vocab-detail-local-body">
+                  <p><span className="font-medium">查询词：</span>{localData!.lookup.query || word.word}</p>
+                  {localData!.lemma ? <p><span className="font-medium">原形：</span>{localData!.lemma}</p> : null}
+                  <p><span className="font-medium">命中方式：</span>
+                    {localData!.lookup.entry ? (localData!.lookup.phraseMatch ? '短语命中' : localData!.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
+                  </p>
+                  {localData!.partOfSpeech ? <p><span className="font-medium">词性：</span>{localData!.partOfSpeech}</p> : null}
+                  <VocabMarkdownBlock title="中文释义" markdown={localData!.meaningCn ?? ''} />
+                  <VocabMarkdownBlock title="英文释义" markdown={localData!.meaningEn ?? ''} />
+                  {localData!.definitions.length > 0 ? <VocabMarkdownBlock title="英文定义" markdown={listToMarkdownBullets(localData!.definitions)} /> : null}
+                  {localData!.contextualHints.length > 0 ? <VocabMarkdownBlock title="语境提示" markdown={listToMarkdownBullets(localData!.contextualHints)} /> : null}
+                  {localData!.collocations.length > 0 ? <VocabMarkdownBlock title="搭配" markdown={listToMarkdownBullets(localData!.collocations)} /> : null}
+                  {localData!.examples.length > 0 ? <VocabMarkdownBlock title="例句" markdown={listToMarkdownBullets(localData!.examples)} /> : null}
+                  {localData!.synonyms.length > 0 ? <VocabMarkdownBlock title="同义词" markdown={listToMarkdownBullets(localData!.synonyms)} /> : null}
+                  {localData!.ieltsReplacements.length > 0 ? <VocabMarkdownBlock title="雅思替换" markdown={listToMarkdownBullets(localData!.ieltsReplacements)} /> : null}
+                  {localData!.wordFamily.length > 0 ? <VocabMarkdownBlock title="词族" markdown={listToMarkdownBullets(localData!.wordFamily)} /> : null}
+                  {localData!.antonyms.length > 0 ? <VocabMarkdownBlock title="反义词" markdown={listToMarkdownBullets(localData!.antonyms)} /> : null}
+                  {localData!.source || localData!.attribution ? (
+                    <div className="vocab-detail-source-block">
+                      {localData!.source ? <p><span className="font-medium">来源：</span>{localData!.source}</p> : null}
+                      {localData!.license ? <p><span className="font-medium">License：</span>{localData!.license}</p> : null}
+                      {localData!.attribution ? <p>{localData!.attribution}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className="vocab-detail-grid-right">
+              {hasContexts ? (
+                <div className="vocab-detail-section">
+                  <p className="vocab-detail-section-title">
+                    <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
+                    上下文记录（{aiContexts.length}）
+                  </p>
+                  <ContextAccordion contexts={contexts} />
+                </div>
+              ) : null}
+              {hasLegacyAi ? (
+                <div className="vocab-detail-section">
+                  <p className="vocab-detail-section-title">
+                    <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
+                    AI 语境解释
+                  </p>
+                  {word?.sourceText ? (
+                    <div className="vocab-detail-source-block">
+                      <p className="font-medium">原文句子：</p>
+                      <p className="mt-1">{word.sourceText}</p>
+                    </div>
+                  ) : null}
+                  <div className="vocab-md-body max-w-none text-sm leading-relaxed">
+                    <MarkdownContent content={legacyAiContent} />
+                  </div>
+                  {word.aiContextMetadata ? (
+                    <div className="vocab-detail-ai-meta">
+                      {word.aiContextMetadata.provider ? <span>{word.aiContextMetadata.provider}</span> : null}
+                      {word.aiContextMetadata.model ? <span>{word.aiContextMetadata.model}</span> : null}
+                      {word.aiContextMetadata.generatedAt ? <span>{new Date(word.aiContextMetadata.generatedAt).toLocaleString('zh-CN')}</span> : null}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
           </div>
-        ) : null}
-
-        {/* AI Contexts section — shows multiple sentence contexts */}
-        {hasContexts ? (
-          <div className="vocab-detail-section space-y-4">
-            <p className="vocab-detail-section-title">
-              <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
-              上下文记录（{aiContexts.length}）
-            </p>
-            <ContextAccordion contexts={contexts} />
-          </div>
-        ) : null}
-
-        {/* Legacy AI explanation — only when no contexts but old aiExplanation exists */}
-        {hasLegacyAi ? (
-          <div className="vocab-detail-section space-y-4">
-            <p className="vocab-detail-section-title">
-              <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
-              AI 语境解释
-            </p>
-            {word?.sourceText ? (
-              <div className="rounded-lg border border-slate-200/60 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
-                <p className="font-medium text-slate-700 dark:text-slate-200">原文句子：</p>
-                <p className="mt-1">{word.sourceText}</p>
-              </div>
-            ) : null}
-            <div className="vocab-md-body max-w-none text-sm leading-relaxed">
-              <MarkdownContent content={legacyAiContent} />
-            </div>
-            {word.aiContextMetadata ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400 dark:text-slate-500">
-                {word.aiContextMetadata.provider ? <span>{word.aiContextMetadata.provider}</span> : null}
-                {word.aiContextMetadata.model ? <span>{word.aiContextMetadata.model}</span> : null}
-                {word.aiContextMetadata.generatedAt ? <span>{new Date(word.aiContextMetadata.generatedAt).toLocaleString('zh-CN')}</span> : null}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {/* Neither local nor AI — basic word info */}
-        {!hasLocal && !hasAi ? (
-          <div className="vocab-detail-section space-y-4">
-            <p className="vocab-detail-section-title">词条信息</p>
-            <div className="space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
-              <p><span className="font-medium">单词：</span>{word.word}</p>
-              <p><span className="font-medium">释义：</span>{word.definition || '暂无'}</p>
-              {word.sourceText ? (
-                <div className="rounded-lg border border-slate-200/60 bg-slate-50/70 px-3 py-2 text-xs leading-5 text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
-                  <p className="font-medium text-slate-700 dark:text-slate-200">原文句子：</p>
-                  <p className="mt-1">{word.sourceText}</p>
+        ) : (
+          /* Single column: local-only, AI-only, or neither */
+          <div className="vocab-detail-single-col">
+            {hasLocal ? (
+              <div className="vocab-detail-section">
+                <p className="vocab-detail-section-title">本地词典</p>
+                <div className="vocab-detail-local-body">
+                  <p><span className="font-medium">查询词：</span>{localData!.lookup.query || word.word}</p>
+                  {localData!.lemma ? <p><span className="font-medium">原形：</span>{localData!.lemma}</p> : null}
+                  <p><span className="font-medium">命中方式：</span>
+                    {localData!.lookup.entry ? (localData!.lookup.phraseMatch ? '短语命中' : localData!.lookup.matchedByLemma ? '词形还原命中' : '原词命中') : '旧数据 / 手动保存'}
+                  </p>
+                  {localData!.partOfSpeech ? <p><span className="font-medium">词性：</span>{localData!.partOfSpeech}</p> : null}
+                  <VocabMarkdownBlock title="中文释义" markdown={localData!.meaningCn ?? ''} />
+                  <VocabMarkdownBlock title="英文释义" markdown={localData!.meaningEn ?? ''} />
+                  {localData!.definitions.length > 0 ? <VocabMarkdownBlock title="英文定义" markdown={listToMarkdownBullets(localData!.definitions)} /> : null}
+                  {localData!.contextualHints.length > 0 ? <VocabMarkdownBlock title="语境提示" markdown={listToMarkdownBullets(localData!.contextualHints)} /> : null}
+                  {localData!.collocations.length > 0 ? <VocabMarkdownBlock title="搭配" markdown={listToMarkdownBullets(localData!.collocations)} /> : null}
+                  {localData!.examples.length > 0 ? <VocabMarkdownBlock title="例句" markdown={listToMarkdownBullets(localData!.examples)} /> : null}
+                  {localData!.synonyms.length > 0 ? <VocabMarkdownBlock title="同义词" markdown={listToMarkdownBullets(localData!.synonyms)} /> : null}
+                  {localData!.ieltsReplacements.length > 0 ? <VocabMarkdownBlock title="雅思替换" markdown={listToMarkdownBullets(localData!.ieltsReplacements)} /> : null}
+                  {localData!.wordFamily.length > 0 ? <VocabMarkdownBlock title="词族" markdown={listToMarkdownBullets(localData!.wordFamily)} /> : null}
+                  {localData!.antonyms.length > 0 ? <VocabMarkdownBlock title="反义词" markdown={listToMarkdownBullets(localData!.antonyms)} /> : null}
+                  {localData!.source || localData!.attribution ? (
+                    <div className="vocab-detail-source-block">
+                      {localData!.source ? <p><span className="font-medium">来源：</span>{localData!.source}</p> : null}
+                      {localData!.license ? <p><span className="font-medium">License：</span>{localData!.license}</p> : null}
+                      {localData!.attribution ? <p>{localData!.attribution}</p> : null}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
+
+            {hasContexts ? (
+              <div className="vocab-detail-section">
+                <p className="vocab-detail-section-title">
+                  <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
+                  上下文记录（{aiContexts.length}）
+                </p>
+                <ContextAccordion contexts={contexts} />
+              </div>
+            ) : null}
+
+            {hasLegacyAi ? (
+              <div className="vocab-detail-section">
+                <p className="vocab-detail-section-title">
+                  <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
+                  AI 语境解释
+                </p>
+                {word?.sourceText ? (
+                  <div className="vocab-detail-source-block">
+                    <p className="font-medium">原文句子：</p>
+                    <p className="mt-1">{word.sourceText}</p>
+                  </div>
+                ) : null}
+                <div className="vocab-md-body max-w-none text-sm leading-relaxed">
+                  <MarkdownContent content={legacyAiContent} />
+                </div>
+                {word.aiContextMetadata ? (
+                  <div className="vocab-detail-ai-meta">
+                    {word.aiContextMetadata.provider ? <span>{word.aiContextMetadata.provider}</span> : null}
+                    {word.aiContextMetadata.model ? <span>{word.aiContextMetadata.model}</span> : null}
+                    {word.aiContextMetadata.generatedAt ? <span>{new Date(word.aiContextMetadata.generatedAt).toLocaleString('zh-CN')}</span> : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!hasLocal && !hasAi ? (
+              <div className="vocab-detail-section">
+                <p className="vocab-detail-section-title">词条信息</p>
+                <div className="vocab-detail-local-body">
+                  <p><span className="font-medium">单词：</span>{word.word}</p>
+                  <p><span className="font-medium">释义：</span>{word.definition || '暂无'}</p>
+                  {word.sourceText ? (
+                    <div className="vocab-detail-source-block">
+                      <p className="font-medium">原文句子：</p>
+                      <p className="mt-1">{word.sourceText}</p>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        )}
       </div>
     </PageShell>
   );

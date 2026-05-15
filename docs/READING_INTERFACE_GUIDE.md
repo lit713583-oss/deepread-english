@@ -16,12 +16,12 @@ src/pages/
 
 ---
 
-## v0.4.2-r10 Sentence Dock Non-overlap, Dictionary Popover Layout, Multiple Contexts, Vocabulary Detail Polish
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 
-- **Sentence dock non-overlap**: `resolveFloatingPosition` enhanced to include the active sentence rect in unsafe zones, ensuring the sentence action dock never covers the active/selected sentence text.
-- **Dictionary popover learning-card layout**: local dictionary lookup popover reorganized into a structured learning-card format. Clear dedicated sections for phonetic, part of speech, definitions, examples, and usage chips with consistent spacing and typography.
-- **Multiple contexts in Vocabulary Detail**: the `contexts[]` field on `WordEntry` stores multiple source-sentence records for the same word across different sentences. Vocabulary Detail displays a collapsible list of all contexts, each with its source sentence text and AI explanation (if available). `addWordEntry` merges by sentenceId+selectedText.
-- **Vocabulary Detail topbar polish and classification fix**: sticky topbar displays the word/phrase name with proper branding. `hasLocal`/`hasAi` classification logic corrected: pure local entries show no AI section, pure AI entries show no pseudo-local dictionary, and two-column layout has no duplicate fields.
+- **Reader overlay hard non-overlap**: `resolveDockPosition` and `resolveFloatingPosition` now use 6px hard padding with `intersectsAny` strict collision detection. The sentence dock must NEVER overlap any active sentence line rect. The term popover must NEVER overlap any selected term line rect. The dock and popover must NEVER overlap each other. If no clean position exists nearby, the popover is placed farther away rather than covering text. Opening the term popover does not trigger the dock to jump onto the sentence.
+- **Dictionary popover readability**: new text cleaning functions `stripLiteralSlashN`, `splitDictionaryLines`, `normalizeDefinitionLines`, `getPrimaryMeaningCn`, `getPrimaryMeaningEn`. The hero card shows only 1-2 lines of core meaning (not a large bold paragraph). Chinese meanings, English meanings, and English definitions are displayed in separate labeled sections. English definitions default to 3 items with an expand toggle. Source URL is only shown in the source/attribution section at the bottom.
+- **Vocabulary Detail compact sticky subheader**: the old large white rectangular card topbar is replaced with `.vocab-detail-subheader` — no large border-radius, no large shadow, frosted/semi-transparent background, only a bottom hairline separator, height kept to ~56-72px. Back button is a ghost pill, word at 24-28px, actions are small pill buttons. Sticky on scroll.
+- **Vocabulary Detail deterministic grid layout**: desktop view with both local dictionary and AI contexts uses `.vocab-detail-grid` (grid-template-columns: 1fr 1fr). Left column = local dictionary only. Right column = AI contexts/context records only. Pure local entries show no AI section; pure AI entries show no local dictionary section.
 
 ## v0.4.2-r7 Dictionary UX Stabilization
 

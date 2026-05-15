@@ -77,12 +77,12 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r10');
+  mustInclude('src/lib/version.ts', '0.4.2-r11');
   mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
   mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
   mustInclude('src/types/index.ts', 'WordContext');
   mustInclude('src/pages/Reader.tsx', 'speak-sentence');
-  mustInclude('src/lib/floatingPosition.ts', 'overlapsSelection');
+  mustInclude('src/lib/floatingPosition.ts', 'intersectsAny');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
@@ -144,7 +144,7 @@ try {
   mustInclude('src/pages/Reader.tsx', 'resolveDockPosition');
   mustInclude('src/pages/Reader.tsx', 'sentenceRects');
   // v0.4.2-r10: popover local tab UI restructured
-  mustInclude('src/pages/Reader.tsx', 'splitDefinitionText');
+  mustInclude('src/pages/Reader.tsx', 'splitDictionaryLines');
   mustInclude('src/pages/Reader.tsx', 'dictionary-lookup-hero');
   // v0.4.2-r10: multiple contexts display
   mustInclude('src/pages/VocabularyDetail.tsx', 'ContextAccordion');
@@ -152,6 +152,21 @@ try {
   // v0.4.2-r10: context merge fix
   mustInclude('src/lib/storage.ts', 'sourceSentenceId');
   mustInclude('src/pages/Reader.tsx', 'sourceSentenceId: activeSentence.id');
+
+  // v0.4.2-r11: hard non-overlap positioning
+  mustInclude('src/lib/floatingPosition.ts', 'intersectsAny');
+  mustInclude('src/lib/floatingPosition.ts', 'anchorPadded');
+  // v0.4.2-r11: dictionary text cleaning functions
+  mustInclude('src/pages/Reader.tsx', 'stripLiteralSlashN');
+  mustInclude('src/pages/Reader.tsx', 'normalizeDefinitionLines');
+  mustInclude('src/pages/Reader.tsx', 'getPrimaryMeaningCn');
+  // v0.4.2-r11: vocabulary detail compact subheader
+  mustInclude('src/pages/VocabularyDetail.tsx', 'vocab-detail-subheader');
+  mustInclude('src/pages/VocabularyDetail.tsx', 'vocab-detail-grid');
+  mustInclude('src/pages/VocabularyDetail.tsx', 'showBoth');
+  // v0.4.2-r11: vocabulary detail grid layout CSS
+  mustInclude('src/index.css', 'vocab-detail-grid');
+  mustInclude('src/index.css', 'vocab-detail-subheader');
 
   console.log('v0.4 smoke: OK');
 } catch (err) {
