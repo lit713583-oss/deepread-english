@@ -1,6 +1,13 @@
 # Roadmap
 
-## v0.4.1 Dictionary Provider Layer + Importable Dictionary（当前）— 待人工验收
+## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Popover Polish（当前）— 待人工验收
+
+- **Reader Sticky Header**：中间阅读区 sticky header 展示标题、source/category、进度百分比、细进度条与 word/sentence 统计；随滚动容器保持可见。
+- **Lemma Fix**：保守词形还原覆盖 studies/studied/studying、changes/changed/changing、developed/developing、populations、processes、causes/caused/causing；species 不误还原。
+- **Popover Polish**：本地查词卡片化展示释义、音标、词性、例句、同义词、雅思替换、来源 badge 与空状态。
+- **工程**：`APP_VERSION` = `0.4.1-r2`；`package.json` = `0.4.1-alpha.1`；不做后端、TTS、IELTS Lab、PDF/EPUB、登录、支付、tag。
+
+## v0.4.1 Dictionary Provider Layer + Importable Dictionary — 待人工验收
 
 - **词典层**：统一 `DictionaryProvider`，按 imported → built-in → optional online placeholder 查询；AI 不自动兜底。
 - **导入词库**：Settings 支持 JSON / CSV 导入、校验、normalize、计数、清空确认；数据保存到 `deepread.importedDictionary`。

@@ -12,6 +12,12 @@
 - **风险**：`readingTimeMinutes` 为分钟级粗略累计；滚动推断「当前句」为启发式，极端版式下可能与主观阅读位置略有偏差。
 - **待观察**：Markdown 正文在 Reader 中仍按纯文本分句；大文章下滚动监听与防抖写入的性能；`touchArticleLastOpened` 与列表 `setArticles` 是否带来多余重渲染感。
 
+## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Dictionary Popover Polish
+
+- **价值**：解决人工验收中影响日常阅读的 3 个小痛点：滚动时看不到当前标题/进度、常见词形如 `studies` 无法命中、查词 popover 层级不清。
+- **范围**：仅做 Reader header、保守 lemma 候选、local lookup card 展示；不改变 Dictionary Provider Layer、imported 优先、本地查词不调用 AI、AI 语境解释手动触发等原则。
+- **待观察**：sticky header 在极窄窗口和不同字体/行距下的高度；lemma 规则是否仍足够保守；导入词库字段质量较差时卡片展示是否需要更强清洗。
+
 ## v0.4.1 Dictionary Provider Layer + Importable Dictionary
 
 - **价值**：把“查词 / 生词本 / Review / AI 语境解释”拆开。本地查词先用 imported / built-in provider，不烧 token；AI 成为语境补充，而不是所有词义的唯一来源。

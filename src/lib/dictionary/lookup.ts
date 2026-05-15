@@ -34,6 +34,8 @@ export function normalizeTerm(term: string): string {
     .replace(/\s+/g, ' ');
 }
 
+export const normalizeDictionaryTerm = normalizeTerm;
+
 function unique(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
 }
@@ -54,8 +56,8 @@ function doubledFinalConsonant(value: string): string {
   return value;
 }
 
-export function buildLemmaCandidates(term: string): string[] {
-  const normalized = normalizeTerm(term);
+export function generateLemmaCandidates(term: string): string[] {
+  const normalized = normalizeDictionaryTerm(term);
   if (!normalized || normalized.includes(' ')) {
     return [];
   }
@@ -133,8 +135,29 @@ function lookupProviderSync(provider: DictionaryProvider, candidate: string): Di
   return provider.lookupSync?.(candidate) ?? null;
 }
 
+export function lookupProviderWithCandidates(provider: DictionaryProvider, term: string): DictionaryLookupResult | null {
+  const normalizedQuery = normalizeDictionaryTerm(term);
+  const phrase = normalizedQuery.includes(' ');
+  const exact = lookupProviderSync(provider, normalizedQuery);
+  if (exact?.entry) {
+    return withMatch(exact, phrase ? 'phrase' : 'exact', phrase ? 0.97 : 0.99, normalizedQuery);
+  }
+  if (phrase) {
+    return null;
+  }
+  for (const lemma of generateLemmaCandidates(normalizedQuery)) {
+    const lemmaResult = lookupProviderSync(provider, lemma);
+    if (lemmaResult?.entry) {
+      return withMatch(lemmaResult, 'lemma', 0.86, normalizedQuery);
+    }
+  }
+  return null;
+}
+
+export const buildLemmaCandidates = generateLemmaCandidates;
+
 export function lookupDictionarySync(term: string): DictionaryLookupResult | null {
-  const normalizedQuery = normalizeTerm(term);
+  const normalizedQuery = normalizeDictionaryTerm(term);
   if (!normalizedQuery) {
     return null;
   }
@@ -150,7 +173,7 @@ export function lookupDictionarySync(term: string): DictionaryLookupResult | nul
   }
 
   if (!phrase) {
-    for (const lemma of buildLemmaCandidates(normalizedQuery)) {
+    for (const lemma of generateLemmaCandidates(normalizedQuery)) {
       for (const provider of providers) {
         const lemmaResult = lookupProviderSync(provider, lemma);
         if (lemmaResult?.entry) {

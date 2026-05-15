@@ -1,8 +1,15 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Popover Polish
+
+- **版本**：`APP_VERSION` = `0.4.1-r2`；`package.json` = `0.4.1-alpha.1`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **Reader Sticky Header**：阅读区顶部新增跟随中间滚动容器的毛玻璃 sticky header，展示文章标题、source/category、阅读进度百分比、细进度条、word/sentence 统计；滚动与点击句子更新后同步。
+- **lemma lookup 修复**：本地查词保守支持 `studies/studied/studying → study`、`changing → change`、`developed/developing → develop`、`populations → population`、`processes → process`、`causes/caused/causing → cause`，并避免 `species → specie` 这类误还原。
+- **Dictionary Lookup Card**：本地查词 popover 改为卡片化展示，弱化 Imported/Built-in 来源 badge，分组呈现音标、词性、中英释义、例句、同义词、雅思替换、反义词、词族/level/tags；未收录时显示友好空状态并保留手动 AI 语境解释入口。
+
 ## v0.4.1 Dictionary Provider Layer + Importable Dictionary
 
-- **版本**：`APP_VERSION` = `0.4.1-dictionary`；`package.json` = `0.4.1-alpha.0`；`APP_LAST_UPDATED` = `2026-05-14`。
+- **版本**：历史 `APP_VERSION` = `0.4.1-dictionary`；当前请以 v0.4.1-r2 为准。
 - **本地查词优先**：Reader 中选中词/短语后点 **本地查词**，走 `lookupDictionary()`，优先查询 `deepread.importedDictionary`，再查项目自建内置学习词库；不会调用 AI，也不会消耗 token。
 - **AI 语境解释作为补充**：只有用户明确点击 **AI 语境解释** 或本地 popover 中的 AI 按钮时才请求模型；term annotation 缓存仍保留。
 - **可导入词库**：Settings → **Dictionary Import** 支持 JSON 数组与 CSV。CSV 字段支持 `word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags` 等；导入词库不覆盖内置词库。

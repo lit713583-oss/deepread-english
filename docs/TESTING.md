@@ -33,6 +33,18 @@ Use this checklist before tagging a local MVP build.
 - Markdown file type can be selected; Reader still sentence-splits raw content (Alpha limitation, documented in Import UI).
 - Cancel returns to Dashboard.
 
+## v0.4.1-r2 Manual Tests (do not pre-fill pass/fail)
+
+- Reader sticky header remains visible while scrolling the middle reading area and does not cover the first line of body text.
+- Sticky header title shows the current article title or `Untitled Article`; source/category, word count, sentence count, progress percentage, and thin progress bar are readable in light and dark mode.
+- Clicking sentences and scrolling update `readingProgress`; sticky header percentage and progress bar change accordingly.
+- Collapsing/expanding the Reader left sidebar keeps the sticky header aligned with the center reading area.
+- Local lookup: `studies`, `studied`, `studying` hit `study`; `changing` hits `change`; `developed` hits `develop`; `populations` hits `population`; `species` still hits `species`; phrase lookups such as `lead to`, `in terms of`, `under stress`, `be likely to`, `all but`, `contribute to` still hit as phrases.
+- Imported dictionary entries also support lemma hits while still taking priority over built-in entries.
+- Local dictionary popover shows card sections for word/lemma, phonetic, part of speech, Chinese/English meanings, examples, synonyms, IELTS replacements, source badge, and attribution without raw markdown bullets.
+- Local lookup empty state says the term is not included locally and offers manual AI context explanation without auto-calling AI.
+- Settings dictionary import count, clear confirmation, authorization reminder, and JSON/CSV error styles remain clear.
+
 ## Reader
 
 - Article list loads from localStorage.
@@ -266,7 +278,7 @@ Use this checklist before tagging a local MVP build.
 
 ---
 
-### v0.3.9-r10 人工验收补充（结果不填）
+### v0.3.9-r10 人工验收补充
 
 - [ ] AI 语境解释 popover：默认尺寸明显大于 tooltip，正文区可滚动，header/footer 固定不随内容滚动出视野。
 - [ ] Popover：右下角拖拽缩放；缩放时不误选中文；最小约 380×320、最大宽约 `min(640px, viewport-32)`、最大高度约 `viewport-80`。
@@ -279,10 +291,60 @@ Use this checklist before tagging a local MVP build.
 - [ ] Close Reading：AI 精读自动入库时，底部 **已自动保存 / 已更新句子库 / 手动编辑** 与 **「保存到句子库」** 次要按钮语义符合预期（已入库则不应再突出主按钮）。
 - [ ] Vocabulary 词条详情：**标为已掌握 / 标为学习中 / 标记需复习 / 删除词条** 行为与文案可读。
 
-### v0.3.9-r10-fix 人工验收补充（AI 开场白清理，结果不填）
+### v0.3.9-r10-fix 人工验收补充（AI 开场白清理）
 
 - [ ] AI 精读生成并自动入库后，正文**不以**「好的，我们开始分析…」「Sure, here is the analysis」等寒暄开头；应以 `【原句】` / `## …` / 编号小节等正式结构开头。
 - [ ] 编辑精读 →「保存修改」后，若编辑区顶部曾粘贴寒暄行，保存后句子库 / 右侧展示**不再保留**该行。
 - [ ] 粘贴带寒暄的讲义后保存（或先「规范化为 Markdown」再保存），最终入库正文从正式板块起笔。
 - [ ] Sentence Bank / Review 中**旧数据**若曾含开场白，打开后展示应从正式板块开始（`sanitizeAnalysisContent` 在读库 normalize 时生效）。
 - [ ] 以「【原句】」开头且正文含 `Good, ...` 的句子**不被**误删正文（sanitizer 只剥离开头非正式行）。
+
+---
+
+### v0.4.1-dictionary 人工验收结果
+
+- [x] Reader 本地查词不调用 AI
+  - 结果：通过
+  - 问题：无
+
+- [ ] 常见词 / 短语 / lemma 命中正常
+  - 结果：部分通过
+  - 问题：普通词和短语可命中，但 studies → study 这类 lemma 不能命中，需要修复保守词形还原规则。
+
+- [x] Settings 可导入 JSON / CSV 词典
+  - 结果：通过
+  - 问题：无
+
+- [x] importedDictionary 优先于 built-in
+  - 结果：通过
+  - 问题：导入 adverse 后可优先命中 imported dictionary。
+
+- [x] 加入生词本后 Vocabulary 自动补全词典字段
+  - 结果：通过
+  - 问题：无
+
+- [x] Vocabulary 详情页显示完整词典信息
+  - 结果：通过
+  - 问题：无
+
+- [x] Review 答案区复用词典字段
+  - 结果：通过
+  - 问题：无
+
+- [x] Backup 导出包含 importedDictionary 且不含 API Key
+  - 结果：通过
+  - 问题：无
+
+- [x] npm.cmd run v0.4:smoke 通过
+  - 结果：通过
+  - 问题：无
+
+### v0.4.1-dictionary 人工验收补充
+
+- [ ] Reader 阅读标题与进度悬浮显示
+  - 结果：未通过
+  - 问题：阅读过程中当前文章标题和阅读进度没有 sticky/floating 显示，滚动后上下文感弱。
+
+- [ ] 本地查词 Popover 视觉
+  - 结果：未通过
+  - 问题：本地查词结果可用，但视觉像普通 bullet list，不够精致；字段层级、释义、例句、来源、按钮区需要重新排版。

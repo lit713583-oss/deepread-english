@@ -105,6 +105,10 @@
     @apply bg-[#fbfaf8] text-slate-800 dark:bg-[#17191c] dark:text-slate-100;
   }
 
+  .reader-sticky-header {
+    @apply sticky top-0 z-20 flex min-h-[56px] items-center gap-4 rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.055)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/80 dark:shadow-[0_12px_32px_rgba(0,0,0,0.24)];
+  }
+
   .splitter {
     @apply w-1 shrink-0 cursor-col-resize bg-slate-200/60 transition-colors hover:bg-slate-400/80 active:bg-slate-500 dark:bg-white/10 dark:hover:bg-slate-500;
   }
@@ -324,12 +328,20 @@
     @apply text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
   }
 
+  .reader-term-popover-title {
+    @apply shrink-0 text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-50;
+  }
+
   .reader-term-popover-chip {
     @apply mt-0 inline-flex max-w-[min(280px,100%)] min-w-0 shrink truncate rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-900 dark:border-violet-800/45 dark:bg-violet-950/35 dark:text-violet-100;
   }
 
   .reader-term-popover-phonetic {
     @apply mt-0 inline-flex min-h-[24px] max-w-full shrink-0 items-center rounded-full border border-slate-200/70 bg-slate-50 px-2 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300;
+  }
+
+  .reader-term-popover-source-badge {
+    @apply inline-flex min-h-[24px] shrink-0 items-center rounded-full border border-slate-200/70 bg-white/60 px-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-500;
   }
 
   .reader-term-popover-icon-btn {
@@ -350,6 +362,10 @@
 
   .reader-term-popover-actions {
     @apply mt-2 flex flex-wrap gap-2;
+  }
+
+  .reader-term-popover-vocab-status {
+    @apply inline-flex min-h-[36px] items-center rounded-xl border border-emerald-200/70 bg-emerald-50/75 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/45 dark:bg-emerald-950/25 dark:text-emerald-200;
   }
 
   .reader-term-popover-footer {

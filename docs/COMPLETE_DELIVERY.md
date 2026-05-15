@@ -1,5 +1,21 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Dictionary Popover Polish（追加交付）
+
+**日期：** 2026-05-14  
+**范围：** 小修 Reader 阅读体验、本地词形还原与本地查词 popover 展示；不重建项目、不新增后端、不改变 AI 手动触发原则。
+
+| 能力 | 说明 |
+|------|------|
+| Sticky Reading Header | Reader 中间滚动区顶部新增 Apple-style 毛玻璃 sticky header，持续显示标题、source/category、进度百分比、细进度条、word/sentence 统计 |
+| Lemma Lookup | 加强保守候选：`studies/studied/studying → study`、`changing → change`、`developed → develop`、`populations → population`、`processes → process`、`causes/caused/causing → cause`；`species` 不误改 |
+| Provider Consistency | importedDictionary 与 built-in dictionary 继续共用 normalize / lemma 候选逻辑，exact/phrase 优先于 lemma |
+| Dictionary Lookup Card | 本地查词 popover 改为分组卡片，清晰展示查询词、lemma、matchType、音标、词性、中英释义、例句、同义词、雅思替换、source badge 与 attribution |
+| Empty State | 未收录时显示友好空状态并保留 AI 语境解释按钮；本地查词本身不调用 AI |
+| 工程 | `APP_VERSION` = `0.4.1-r2`；`package.json` = `0.4.1-alpha.1` |
+
+---
+
 ## v0.4.1 Dictionary Provider Layer + Importable Dictionary（追加交付）
 
 **日期：** 2026-05-14  

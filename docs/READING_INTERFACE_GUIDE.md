@@ -16,6 +16,13 @@ src/pages/
 
 ---
 
+## v0.4.1-r2：Reader Sticky Header + Local Dictionary Polish
+
+- Reader 中间阅读区顶部新增 sticky / floating reading header，属于 `readerPaperRef` 滚动容器内部，不是全局导航；左侧栏收起/展开时随中间栏自然对齐。
+- Header 显示当前文章标题（空标题显示 Untitled Article）、source/category、readingProgress 百分比、细进度条、wordCount 与 sentenceCount；滚动和点击句子后与现有 `readingProgress` 字段同步。
+- 本地查词 popover 改为 Dictionary Lookup Card：header 保留查询词/音标/source badge，正文使用卡片化释义、例句、同义词、雅思替换等分组，未命中时显示“本地词典未收录”并提供手动 AI 语境解释入口。
+- 本地查词仍不自动调用 AI；AI 语境解释仍必须由用户点击触发。
+
 ## v0.4.0 Alpha：阅读进度与文档库（与 Reader 主链路）
 
 ### 文章字段（`Document` / `storage.normalizeDocument`）

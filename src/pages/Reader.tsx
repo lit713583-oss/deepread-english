@@ -102,6 +102,7 @@ type TermPopoverState = {
   attribution?: string;
   model?: string;
   generatedAt?: string;
+  localLookup?: ReturnType<typeof lookupLocalTermDetailed>;
 };
 
 const READER_LEFT_SIDEBAR_COLLAPSED_KEY = 'deepread.readerLeftSidebarCollapsed';
@@ -496,6 +497,108 @@ function truncateTermPreview(term: string) {
   return term.length > 34 ? `${term.slice(0, 34)}...` : term;
 }
 
+function matchTypeLabel(matchType?: string) {
+  if (matchType === 'lemma') return '原形命中';
+  if (matchType === 'phrase') return '短语命中';
+  if (matchType === 'exact') return '原词命中';
+  return '未命中';
+}
+
+function sourceBadgeLabel(provider?: string) {
+  return provider?.toLowerCase().includes('import') ? 'Imported' : 'Built-in';
+}
+
+function ChipList({ items }: { items?: string[] }) {
+  const clean = (items ?? []).map((item) => item.trim()).filter(Boolean);
+  if (!clean.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {clean.map((item) => (
+        <span key={item} className="rounded-full border border-slate-200/70 bg-white/70 px-2 py-1 text-[11px] font-medium text-slate-600 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300">
+          {item}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabulary, onCopy, onSaveTerm, onRegenerate, onClose }: {
+  popover: TermPopoverState;
+  isExplainingTerm: boolean;
+  termAlreadyInVocabulary: boolean;
+  onCopy: () => void;
+  onSaveTerm: () => void;
+  onRegenerate: () => void;
+  onClose: () => void;
+}) {
+  const lookup = popover.localLookup;
+  const entry = lookup?.entry ?? null;
+  const phonetic = termPopoverPhoneticDisplay(popover);
+  const sections = entry
+    ? [
+        ['常见搭配', entry.collocations],
+        ['例句', entry.examples],
+        ['同义词', entry.synonyms],
+        ['雅思替换', entry.ieltsReplacements],
+        ['反义词', entry.antonyms],
+        ['词族 / level / tags', [...entry.wordFamily, entry.level, ...entry.tags]],
+      ] as const
+    : [];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <p className="reader-term-popover-sentence" title={popover.sentence}>{popover.sentence}</p>
+      <div className="reader-term-popover-body calm-scrollbar space-y-3">
+        {!entry ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/75 p-5 text-center dark:border-white/10 dark:bg-white/[0.035]">
+            <p className="text-base font-semibold text-slate-900 dark:text-slate-50">本地词典未收录</p>
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">查询词 {lookup?.query || popover.term} 暂无本地释义，可手动触发 AI 语境解释。</p>
+          </div>
+        ) : (
+          <>
+            <section className="rounded-2xl border border-slate-200/65 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.045]">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="min-w-0 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">{entry.word}</h3>
+                {lookup?.query && lookup.query.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">查询：{lookup.query}</span> : null}
+                {entry.lemma && entry.lemma.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">原形：{entry.lemma}</span> : null}
+                <span className="status-chip">{matchTypeLabel(lookup?.matchType)}</span>
+                {entry.partOfSpeech ? <span className="status-chip">{entry.partOfSpeech}</span> : null}
+              </div>
+              {phonetic !== '暂无音标' ? <p className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">{phonetic}</p> : null}
+              {entry.meaningCn ? <p className="mt-3 text-base font-semibold leading-7 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p> : null}
+              {entry.meaningEn ? <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{entry.meaningEn}</p> : null}
+            </section>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {sections.map(([label, items]) => {
+                const clean = items.map((item) => item.trim()).filter(Boolean);
+                if (!clean.length) return null;
+                return (
+                  <section key={label} className="rounded-2xl border border-slate-200/55 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.035]">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{label}</p>
+                    <ChipList items={clean} />
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="reader-term-popover-footer">
+        <div className="reader-term-popover-meta">
+          {popover.provider ? <span className="status-chip">{sourceBadgeLabel(popover.provider)}</span> : null}
+          {popover.attribution ? <span>{popover.attribution}</span> : null}
+        </div>
+        <div className="reader-term-popover-actions">
+          <button type="button" onClick={onCopy} className="btn-secondary px-3 py-2 text-xs"><Copy className="mr-1.5 h-3.5 w-3.5" />复制解释</button>
+          {termAlreadyInVocabulary ? <span className="reader-term-popover-vocab-status" role="status">已在生词本</span> : <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-2 text-xs"><BookOpen className="mr-1.5 h-3.5 w-3.5" />加入生词本</button>}
+          <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-2 text-xs"><RefreshCw className="mr-1.5 h-3.5 w-3.5" />{isExplainingTerm ? '生成中...' : 'AI 语境解释'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost px-3 py-2 text-xs">关闭</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InlineSentenceToolbar({
   actions,
   onClose,
@@ -692,6 +795,9 @@ function TermExplanationPopover({
               {truncateTermPreview(popover.term)}
             </div>
             <span className="reader-term-popover-phonetic">{phonetic}</span>
+            {popover.source === 'local' && popover.provider ? (
+              <span className="reader-term-popover-source-badge">{sourceBadgeLabel(popover.provider)}</span>
+            ) : null}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -704,42 +810,56 @@ function TermExplanationPopover({
           </button>
         </div>
       </div>
-      <p className="reader-term-popover-sentence" title={popover.sentence}>
-        {popover.sentence}
-      </p>
-      <div className="reader-term-popover-body calm-scrollbar">
-        <MarkdownContent content={popover.explanation} />
-      </div>
-      <div className="reader-term-popover-footer">
-        {(popover.provider || popover.model || popover.generatedAt || popover.attribution) && (
-          <div className="reader-term-popover-meta">
-            {popover.provider ? <span>{popover.provider}</span> : null}
-            {popover.model ? <span>{popover.model}</span> : null}
-            {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
-            {popover.attribution ? <span>{popover.attribution}</span> : null}
+      {popover.source === 'local' ? (
+        <DictionaryLookupCard
+          popover={popover}
+          isExplainingTerm={isExplainingTerm}
+          termAlreadyInVocabulary={termAlreadyInVocabulary}
+          onCopy={onCopy}
+          onSaveTerm={onSaveTerm}
+          onRegenerate={onRegenerate}
+          onClose={onClose}
+        />
+      ) : (
+        <>
+          <p className="reader-term-popover-sentence" title={popover.sentence}>
+            {popover.sentence}
+          </p>
+          <div className="reader-term-popover-body calm-scrollbar">
+            <MarkdownContent content={popover.explanation} />
           </div>
-        )}
-        <div className="reader-term-popover-actions">
-          <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
-            <Copy className="mr-1.5 h-3.5 w-3.5" />
-            复制解释
-          </button>
-          {termAlreadyInVocabulary ? (
-            <span className="reader-term-popover-vocab-status" role="status">
-              已在生词本
-            </span>
-          ) : (
-            <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-1.5 text-xs">
-              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-              加入生词本
-            </button>
-          )}
-          <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            {isExplainingTerm ? '生成中...' : popover.source === 'local' ? 'AI 语境解释' : '重新生成'}
-          </button>
-        </div>
-      </div>
+          <div className="reader-term-popover-footer">
+            {(popover.provider || popover.model || popover.generatedAt || popover.attribution) && (
+              <div className="reader-term-popover-meta">
+                {popover.provider ? <span>{popover.provider}</span> : null}
+                {popover.model ? <span>{popover.model}</span> : null}
+                {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
+                {popover.attribution ? <span>{popover.attribution}</span> : null}
+              </div>
+            )}
+            <div className="reader-term-popover-actions">
+              <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
+                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                复制解释
+              </button>
+              {termAlreadyInVocabulary ? (
+                <span className="reader-term-popover-vocab-status" role="status">
+                  已在生词本
+                </span>
+              ) : (
+                <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-1.5 text-xs">
+                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                  加入生词本
+                </button>
+              )}
+              <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                {isExplainingTerm ? '生成中...' : '重新生成'}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
       <button
         type="button"
         className="reader-term-popover-resize"
@@ -2471,6 +2591,7 @@ export function Reader() {
       sentence: activeSentence.text,
       provider: lookup.provider,
       attribution: lookup.attribution,
+      localLookup: lookup,
       ...phoneticInfo,
     }, selectedTermRangeRef.current ?? selectedTermRange);
   }, [activeSentence, openTermPopover, selectedTermRange, selectedTermText]);
@@ -3158,26 +3279,31 @@ export function Reader() {
       >
         {selectedDoc ? (
           <div className="mx-auto max-w-3xl">
-            <h1 className="mb-2 text-4xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
-              {selectedDoc.title}
-            </h1>
-            <div className="mb-6">
-              <div className="mb-1 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>阅读进度</span>
-                <span>{Math.round(selectedDoc.readingProgress ?? 0)}%</span>
+            <div className="reader-sticky-header mb-8">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={selectedDoc.title || 'Untitled Article'}>
+                    {selectedDoc.title || 'Untitled Article'}
+                  </h1>
+                  {(selectedDoc.source || selectedDoc.category) && (
+                    <span className="hidden shrink-0 truncate text-xs text-slate-500 dark:text-slate-400 sm:inline">
+                      {selectedDoc.source || selectedDoc.category}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>{selectedDoc.wordCount ?? 0} words</span>
+                  <span>{paragraphSentences.flat().length} sentences</span>
+                </div>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                  <div className="h-full rounded-full bg-emerald-500/90 transition-all" style={{ width: `${Math.min(100, Math.max(0, selectedDoc.readingProgress ?? 0))}%` }} />
+                </div>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all"
-                  style={{ width: `${Math.min(100, Math.max(0, selectedDoc.readingProgress ?? 0))}%` }}
-                />
+              <div className="shrink-0 text-right">
+                <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-50">{Math.round(selectedDoc.readingProgress ?? 0)}%</div>
+                <div className="text-[11px] uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">Progress</div>
               </div>
             </div>
-            {selectedDoc.author && (
-              <p className="mb-8 text-sm text-slate-500 dark:text-slate-400">
-                by {selectedDoc.author}
-              </p>
-            )}
             <div
               className="select-text space-y-7"
               style={{ fontSize: `${readerFontSizePx}px`, lineHeight: readerLineHeight }}
