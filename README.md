@@ -1,20 +1,28 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.1` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r2`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.2` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r3`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r3 Dictionary Import Button Wiring Fix
+
+- **ECDICT and Custom Small Dictionary Import are now fully isolated** with separate file input refs, button handlers, import handlers, loading/progress states, and error/success messages.
+- ECDICT guard message ("检测到这像是 ECDICT CSV...") now only appears in the Custom Small Dictionary Import section, never in the ECDICT section.
+- ECDICT section validates CSV headers before importing and shows its own error ("这不像原始 ECDICT CSV...") for invalid files.
+- Custom import button wiring fixed: `type="button"`, hidden file input with proper `accept`, `onChange` calls dedicated handler, file input resets after selection.
+- Both sections reset file input value after each import so the same file can be re-selected.
+- Error messages are strictly partitioned: ECDICT errors only appear in ECDICT card, Custom errors only in Custom card.
+- **v0.4.2-r2 improvements (retained):**
+  - Fixed page refresh issue during ECDICT import.
+  - Enhanced import reliability with progress tracking and validation.
+  - Added protection against mistakenly importing ECDICT CSV into Custom Dictionary Import.
+  - ECDICT area moved above Custom Dictionary Import for better UX.
 
 ## v0.4.2 ECDICT Indexed Dictionary Engine
 
 - Added IndexedDB-based local dictionary engine to support large-scale dictionary data without bloating the JS bundle.
-- Users can import ECDICT CSV files (770k+ entries) via Settings → **ECDICT Local Dictionary Engine** (moved above regular Dictionary Import).
+- Users can import ECDICT CSV files (770k+ entries) via Settings → **ECDICT Local Dictionary Engine**.
 - Reader local dictionary lookup now checks: imported dictionary → ECDICT IndexedDB → built-in dictionary.
 - Vocabulary / Review pages reuse ECDICT fields (phonetic, definitions, examples, tags, etc.).
 - Large ECDICT data is not exported in regular backups; users can re-import CSV if needed.
-- **v0.4.2-r2 improvements:**
-  - Fixed page refresh issue during ECDICT import (added `type="button"` and proper error handling).
-  - Enhanced import reliability with progress tracking and validation (rejects if 0 rows imported).
-  - Added protection against mistakenly importing ECDICT CSV into regular Dictionary Import.
-  - ECDICT area moved above regular Dictionary Import for better UX.
-  - Regular Dictionary Import renamed to "Custom Small Dictionary Import" with clear guidance.
 - ECDICT attribution: MIT License, source: https://github.com/skywind3000/ECDICT
 
 ## v0.4.1-r8-fix dictionary popover position lock after resize

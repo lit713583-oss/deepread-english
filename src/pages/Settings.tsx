@@ -65,14 +65,20 @@ export function Settings() {
   const [aiSettings, setAiSettings] = useState<AiSettings>(() => storage.getAiSettings());
   const [aiSavedFlash, setAiSavedFlash] = useState(false);
   const [autoSavedFlash, setAutoSavedFlash] = useState(false);
-  const [dictionaryImportMessage, setDictionaryImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // ── Custom Small Dictionary Import (completely isolated from ECDICT) ──
+  const [customDictionaryMessage, setCustomDictionaryMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [importedDictionaryCount, setImportedDictionaryCount] = useState(() => readImportedDictionary().length);
+  const customDictionaryFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // ── ECDICT Local Dictionary Engine (completely isolated from Custom) ──
   const [ecdictMeta, setEcdictMeta] = useState<Awaited<ReturnType<typeof getDictionaryMeta>> | null>(null);
-  const [ecdictImportProgress, setEcdictImportProgress] = useState<{ current: number; total: number } | null>(null);
-  const [ecdictImporting, setEcdictImporting] = useState(false);
-  const autoSaveTimerRef = useRef<number | null>(null);
-  const dictionaryFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [ecdictProgress, setEcdictProgress] = useState<{ current: number; total: number } | null>(null);
+  const [isEcdictImporting, setIsEcdictImporting] = useState(false);
+  const [ecdictImportMessage, setEcdictImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const ecdictFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const autoSaveTimerRef = useRef<number | null>(null);
 
   const flashAutoSaved = useCallback(() => {
     setAutoSavedFlash(true);
@@ -131,81 +137,89 @@ export function Settings() {
     }));
   };
 
-  const handleDictionaryImportFile = async (file: File | undefined) => {
-    if (!file) {
-      return;
-    }
+  // ── Custom Small Dictionary Import handlers ──
+
+  const handleImportCustomDictionary = async (file: File | undefined) => {
+    if (!file) return;
 
     try {
       const text = await file.text();
       const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type.includes('csv');
-      
-      // Check if this looks like ECDICT CSV
+
+      // ECDICT CSV guard — only for Custom Small Dictionary Import
       if (isCsv) {
         const firstLine = text.split('\n')[0].toLowerCase();
         const ecdictHeaders = ['word', 'phonetic', 'definition', 'translation', 'pos', 'collins', 'oxford', 'tag', 'bnc', 'frq', 'exchange'];
         const hasEcdictHeaders = ecdictHeaders.filter(h => firstLine.includes(h)).length >= 5;
-        
+
         if (hasEcdictHeaders) {
-          setDictionaryImportMessage({
+          setCustomDictionaryMessage({
             type: 'error',
             text: '检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入，不要用普通词库导入。',
           });
-          if (dictionaryFileInputRef.current) {
-            dictionaryFileInputRef.current.value = '';
-          }
           return;
         }
       }
-      
+
       const result = isCsv ? importLocalDictionaryCsv(text) : importLocalDictionaryJson(text);
       setImportedDictionaryCount(result.entries.length);
       const skipped = result.skipped ? `，跳过 ${result.skipped} 条` : '';
       const warning = result.errors.length ? `。前几条错误：${result.errors.slice(0, 3).join('；')}` : '';
-      setDictionaryImportMessage({
+      setCustomDictionaryMessage({
         type: result.imported > 0 ? 'success' : 'error',
         text: result.imported > 0 ? `已导入 ${result.imported} 条词典记录${skipped}${warning}` : `未导入词条：${result.errors.join('；') || '文件为空或格式不支持'}`,
       });
     } catch {
-      setDictionaryImportMessage({ type: 'error', text: '词典导入失败：无法读取或解析文件。' });
+      setCustomDictionaryMessage({ type: 'error', text: '词典导入失败：无法读取或解析文件。' });
     } finally {
-      if (dictionaryFileInputRef.current) {
-        dictionaryFileInputRef.current.value = '';
+      if (customDictionaryFileInputRef.current) {
+        customDictionaryFileInputRef.current.value = '';
       }
     }
   };
 
   const handleClearImportedDictionary = () => {
-    if (!window.confirm('确定清空用户导入词库吗？内置词库不会受影响。')) {
-      return;
-    }
+    if (!window.confirm('确定清空用户导入词库吗？内置词库不会受影响。')) return;
     clearImportedDictionary();
     setImportedDictionaryCount(0);
-    setDictionaryImportMessage({ type: 'success', text: '已清空用户导入词库。' });
+    setCustomDictionaryMessage({ type: 'success', text: '已清空用户导入词库。' });
   };
 
-  // Load ECDICT meta on mount
+  // ── ECDICT Local Dictionary Engine handlers ──
+
   useEffect(() => {
     void getDictionaryMeta().then(setEcdictMeta);
   }, []);
 
-  const handleEcdictImportFile = async (file: File | undefined) => {
-    if (!file) {
-      return;
-    }
+  const handleImportEcdictCsv = async (file: File | undefined) => {
+    if (!file) return;
 
     if (!file.name.toLowerCase().endsWith('.csv')) {
-      setDictionaryImportMessage({ type: 'error', text: 'ECDICT 仅支持 CSV 格式文件。' });
+      setEcdictImportMessage({ type: 'error', text: 'ECDICT 仅支持 CSV 格式文件。' });
       return;
     }
 
     try {
-      setEcdictImporting(true);
-      setEcdictImportProgress({ current: 0, total: 0 });
-      
+      // Validate that headers look like ECDICT CSV
+      const headerSlice = await file.slice(0, 2048).text();
+      const firstLine = headerSlice.split('\n')[0].toLowerCase();
+      const ecdictFields = ['word', 'translation', 'definition'];
+      const missingFields = ecdictFields.filter(f => !firstLine.includes(f));
+      if (missingFields.length > 0) {
+        setEcdictImportMessage({
+          type: 'error',
+          text: '这不像原始 ECDICT CSV，请检查文件字段是否包含 word / translation / definition 等。',
+        });
+        return;
+      }
+
+      setIsEcdictImporting(true);
+      setEcdictProgress({ current: 0, total: 0 });
+      setEcdictImportMessage(null);
+
       const { importEcdictCsv } = await import('../lib/dictionary/ecdictParser');
       const result = await importEcdictCsv(file, (current, total) => {
-        setEcdictImportProgress({ current, total });
+        setEcdictProgress({ current, total });
       });
 
       const meta = await getDictionaryMeta();
@@ -213,18 +227,18 @@ export function Settings() {
 
       const errorMsg = result.errors.length > 0 ? `。错误：${result.errors.slice(0, 3).join('；')}` : '';
       const corruptedWarning = result.corrupted > 0 ? `\n\n⚠️ 检测到 ${result.corrupted} 条 #NAME? 词条，文件可能被 Excel 污染。请从 GitHub Raw 重新下载原始 ecdict.csv。` : '';
-      setDictionaryImportMessage({
+      setEcdictImportMessage({
         type: result.corrupted > 0 ? 'error' : 'success',
         text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名，跳过 ${result.skipped} 条${corruptedWarning}${errorMsg}`,
       });
     } catch (error) {
-      setDictionaryImportMessage({
+      setEcdictImportMessage({
         type: 'error',
         text: `ECDICT 导入失败：${error instanceof Error ? error.message : String(error)}`,
       });
     } finally {
-      setEcdictImporting(false);
-      setEcdictImportProgress(null);
+      setIsEcdictImporting(false);
+      setEcdictProgress(null);
       if (ecdictFileInputRef.current) {
         ecdictFileInputRef.current.value = '';
       }
@@ -232,16 +246,14 @@ export function Settings() {
   };
 
   const handleClearEcdictDictionary = async () => {
-    if (!window.confirm('确定清空 ECDICT 本地词典吗？此操作不可恢复，需要重新导入 CSV 文件。')) {
-      return;
-    }
+    if (!window.confirm('确定清空 ECDICT 本地词典吗？此操作不可恢复，需要重新导入 CSV 文件。')) return;
 
     try {
       await clearIndexedDictionary();
       setEcdictMeta(null);
-      setDictionaryImportMessage({ type: 'success', text: '已清空 ECDICT 本地词典。' });
+      setEcdictImportMessage({ type: 'success', text: '已清空 ECDICT 本地词典。' });
     } catch (error) {
-      setDictionaryImportMessage({
+      setEcdictImportMessage({
         type: 'error',
         text: `清空失败：${error instanceof Error ? error.message : String(error)}`,
       });
@@ -506,7 +518,7 @@ export function Settings() {
         </div>
       </section>
 
-      {/* ECDICT Local Dictionary Engine - moved above regular Dictionary Import */}
+      {/* ECDICT Local Dictionary Engine — isolated states, no cross-contamination with Custom */}
       <section className="setting-card">
         <div className="setting-card-head">
           <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
@@ -517,11 +529,13 @@ export function Settings() {
             </p>
           </div>
         </div>
-        {dictionaryImportMessage && !dictionaryImportMessage.text.includes('ECDICT') ? null : dictionaryImportMessage ? (
-          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
-            {dictionaryImportMessage.text}
+
+        {ecdictImportMessage && (
+          <div className={ecdictImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
+            {ecdictImportMessage.text}
           </div>
-        ) : null}
+        )}
+
         <div className="space-y-4">
           <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-sm leading-6 text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-200">
             ECDICT 是开源英汉词典数据（MIT License）。可导入大型 CSV 文件，支持 77 万+ 词条。请保留原始 LICENSE 与 attribution。
@@ -529,19 +543,19 @@ export function Settings() {
             <span className="text-xs opacity-80">来源：https://github.com/skywind3000/ECDICT</span>
           </p>
 
-          {ecdictImportProgress && (
+          {ecdictProgress && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
               <div className="mb-1 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span>导入进度</span>
                 <span>
-                  {ecdictImportProgress.current.toLocaleString()} / {ecdictImportProgress.total.toLocaleString()}
+                  {ecdictProgress.current.toLocaleString()} / {ecdictProgress.total.toLocaleString()}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
                   className="h-full bg-blue-600 transition-all duration-300"
                   style={{
-                    width: `${ecdictImportProgress.total > 0 ? (ecdictImportProgress.current / ecdictImportProgress.total) * 100 : 0}%`,
+                    width: `${ecdictProgress.total > 0 ? (ecdictProgress.current / ecdictProgress.total) * 100 : 0}%`,
                   }}
                 />
               </div>
@@ -552,26 +566,28 @@ export function Settings() {
             <button
               type="button"
               onClick={() => ecdictFileInputRef.current?.click()}
-              disabled={ecdictImporting}
+              disabled={isEcdictImporting}
               className="btn-primary sm:flex-1 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {ecdictImporting ? '导入中...' : '导入 ECDICT CSV'}
+              {isEcdictImporting ? '导入中...' : '导入 ECDICT CSV'}
             </button>
             <button
               type="button"
               onClick={handleClearEcdictDictionary}
-              disabled={!ecdictMeta || ecdictImporting}
+              disabled={!ecdictMeta || isEcdictImporting}
               className="btn-danger sm:w-auto sm:px-6 disabled:cursor-not-allowed disabled:opacity-50"
             >
               清空 ECDICT 词典
             </button>
           </div>
+
           <input
             ref={ecdictFileInputRef}
             type="file"
             accept=".csv,text/csv"
             onChange={(event) => {
-              void handleEcdictImportFile(event.target.files?.[0]);
+              void handleImportEcdictCsv(event.target.files?.[0]);
+              event.currentTarget.value = '';
             }}
             className="hidden"
           />
@@ -623,6 +639,7 @@ export function Settings() {
         </div>
       </section>
 
+      {/* Custom Small Dictionary Import — isolated states, ECDICT guard only appears HERE */}
       <section className="setting-card">
         <div className="setting-card-head">
           <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
@@ -633,31 +650,45 @@ export function Settings() {
             </p>
           </div>
         </div>
-        {dictionaryImportMessage && dictionaryImportMessage.text.includes('ECDICT') ? null : dictionaryImportMessage ? (
-          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
-            {dictionaryImportMessage.text}
+
+        {customDictionaryMessage && (
+          <div className={customDictionaryMessage.type === 'success' ? 'message-success' : 'message-error'}>
+            {customDictionaryMessage.text}
           </div>
-        ) : null}
+        )}
+
         <div className="space-y-4">
           <p className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-sm leading-6 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
             请仅导入你有权使用的词典数据。JSON 支持对象数组；CSV 支持 word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags 等字段。
             <br />
             <span className="text-xs opacity-80">如果你要导入 ECDICT，请使用上方「ECDICT Local Dictionary Engine」。</span>
           </p>
+
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => dictionaryFileInputRef.current?.click()} className="btn-primary sm:flex-1">
+            <button
+              type="button"
+              onClick={() => customDictionaryFileInputRef.current?.click()}
+              className="btn-primary sm:flex-1"
+            >
               导入自定义 JSON / CSV 小词库
             </button>
-            <button type="button" onClick={handleClearImportedDictionary} disabled={importedDictionaryCount === 0} className="btn-danger sm:w-auto sm:px-6">
+            <button
+              type="button"
+              onClick={handleClearImportedDictionary}
+              disabled={importedDictionaryCount === 0}
+              className="btn-danger sm:w-auto sm:px-6"
+            >
               清空导入词库
             </button>
           </div>
+
           <input
-            ref={dictionaryFileInputRef}
+            ref={customDictionaryFileInputRef}
             type="file"
-            accept="application/json,.json,text/csv,.csv"
+            accept=".json,.csv,application/json,text/csv"
             onChange={(event) => {
-              void handleDictionaryImportFile(event.target.files?.[0]);
+              void handleImportCustomDictionary(event.target.files?.[0]);
+              event.currentTarget.value = '';
             }}
             className="hidden"
           />

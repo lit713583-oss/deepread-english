@@ -1,6 +1,16 @@
 # Roadmap
 
-## v0.4.2-r2 ECDICT Import Reliability + UX Guard（当前）— 待人工验收
+## v0.4.2-r3 Dictionary Import Button Wiring Fix（当前）— 待人工验收
+
+- **导入入口隔离**：ECDICT 和 Custom Small Dictionary Import 使用完全独立的 refs、handlers、states、error messages，互不污染。
+- **ECDICT guard 修复**："检测到这像是 ECDICT CSV" 提示只出现在 Custom 区域，不再出现在 ECDICT 区域。
+- **按钮 wiring 修复**：Custom 导入按钮确保 `type="button"`、onClick 触发 file input click、onChange 调用 custom handler。
+- **ECDICT 字段验证**：ECDICT 导入时先验证 CSV header 包含 word / translation / definition，不匹配时显示专属错误。
+- **文件输入重置**：每次处理后 `event.currentTarget.value = ''`。
+- **错误分区**：ECDICT errors 只在 ECDICT card，Custom errors 只在 Custom card。
+- **工程**：`APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2`。
+
+## v0.4.2-r2 ECDICT Import Reliability + UX Guard（已验收未通过）
 
 - **Import reliability**：修复导入时页面刷新问题，强化错误处理与验证。
 - **UX guard**：防止误导入到普通 Dictionary Import；ECDICT 区域上移并明确说明用途。

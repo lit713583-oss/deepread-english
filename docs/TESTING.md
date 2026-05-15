@@ -2,6 +2,29 @@
 
 Use this checklist before tagging a local MVP build.
 
+## v0.4.2-r3 Dictionary Import Button Wiring（手动测试 — 结果不填）
+
+### Settings - ECDICT Local Dictionary Engine
+- [ ] 点击 "导入 ECDICT CSV" 按钮弹出文件选择器，页面不刷新。
+- [ ] 选择小型 ECDICT CSV 后显示导入进度条。
+- [ ] 导入完成后显示 entriesCount / aliasesCount / corruptedRows / importedAt。
+- [ ] 刷新 Settings 后仍显示已导入状态。
+- [ ] 选择非 ECDICT CSV 文件，显示 "这不像原始 ECDICT CSV，请检查文件字段是否包含 word / translation / definition 等。" 错误，且此错误只出现在 ECDICT 区域。
+- [ ] ECDICT 区域不显示 "检测到这像是 ECDICT CSV。请使用上方..." 这条提示。
+
+### Settings - Custom Small Dictionary Import
+- [ ] 点击 "导入自定义 JSON / CSV 小词库" 按钮弹出文件选择器。
+- [ ] 选择普通 JSON 小词库文件，导入成功，显示导入条数。
+- [ ] 选择普通 CSV 小词库文件，导入成功，显示导入条数。
+- [ ] 选择 ECDICT CSV 文件，显示 "检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入，不要用普通词库导入。" 此提示只出现在 Custom 区域。
+- [ ] 取消文件选择不报错。
+- [ ] 同一个文件可选择两次（file input 已重置）。
+
+### Settings - 错误分区
+- [ ] ECDICT 区域不显示 Custom 的 guard 提示。
+- [ ] Custom 区域不显示 ECDICT 的导入进度。
+- [ ] 两边状态互不污染，操作一边不影响另一边。
+
 ## v0.4.2-r2 ECDICT Import Reliability
 
 ### Settings - ECDICT Local Dictionary Engine

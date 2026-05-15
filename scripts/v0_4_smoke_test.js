@@ -77,10 +77,14 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r2');
+  mustInclude('src/lib/version.ts', '0.4.2-r3');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
+  mustInclude('src/pages/Settings.tsx', 'ecdictFileInputRef');
+  mustInclude('src/pages/Settings.tsx', 'customDictionaryFileInputRef');
+  mustInclude('src/pages/Settings.tsx', 'handleImportEcdictCsv');
+  mustInclude('src/pages/Settings.tsx', 'handleImportCustomDictionary');
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
   mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');

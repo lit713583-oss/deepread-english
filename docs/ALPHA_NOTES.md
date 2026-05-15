@@ -6,15 +6,30 @@
 
 ---
 
+## v0.4.2-r3 Dictionary Import Button Wiring Fix
+
+- **原因**：v0.4.2-r2 人工验收失败。Custom import 按钮点着没反应；ECDICT guard 提示出现在 ECDICT 区域而非 Custom 区域；两个导入入口共用 `dictionaryImportMessage` / `fileInputRef` / `handleDictionaryImport` 等状态导致串线。
+- **处理**：
+  - 完全隔离两个导入入口：各自的 file input ref、button handler、import handler、loading state、progress state、error state、success state。
+  - ECDICT guard 只在 Custom 区域的 `handleImportCustomDictionary` 中检测并显示，使用独立的 `customDictionaryMessage` 状态。
+  - ECDICT 区域使用独立的 `ecdictImportMessage` 状态，永远不显示 Custom 的 guard 提示。
+  - ECDICT 导入前先验证 CSV header（word / translation / definition），不匹配时显示 “这不像原始 ECDICT CSV”。
+  - 文件输入 onChange 中重置 `event.currentTarget.value`。
+- **命名规范**：
+  - ECDICT：`ecdictFileInputRef`、`handleImportEcdictCsv`、`isEcdictImporting`、`ecdictProgress`、`ecdictImportMessage`
+  - Custom：`customDictionaryFileInputRef`、`handleImportCustomDictionary`、`customDictionaryMessage`
+- **保留**：v0.4.2-r2 的所有能力（IndexedDB storage、ECDICT CSV import、Dictionary Provider Layer、Vocabulary/Review reuse、Backup strategy）均保留。
+- **待观察**：实际导入大型 ECDICT CSV（77 万+ 词条）时的性能和内存占用；Custom import 连续多次导入不同文件时的状态清理。
+
 ## v0.4.2-r2 ECDICT Import Reliability + UX Guard
 
-- **原因**：v0.4.2 验收发现导入 ECDICT CSV 后页面闪一下，然后显示“未导入 ECDICT 词典”，说明导入流程不可靠。
+- **原因**：v0.4.2 验收发现导入 ECDICT CSV 后页面闪一下，然后显示”未导入 ECDICT 词典”，说明导入流程不可靠。
 - **处理**：
-  - 修复按钮 `type="button"` 防止表单 submit 导致页面刷新。
+  - 修复按钮 `type=”button”` 防止表单 submit 导致页面刷新。
   - 强化 `importEcdictCsv` Promise 和错误处理，确保 IndexedDB 写入完成后才 resolve。
   - 增加验证：如果导入 0 条则 reject 并显示明确错误信息。
   - 普通 Dictionary Import 检测 ECDICT headers 并阻止误导入，提示用户使用上方 ECDICT 区域。
-  - UI 布局优化：ECDICT 区域上移，普通 Dictionary Import 改名为 "Custom Small Dictionary Import"。
+  - UI 布局优化：ECDICT 区域上移，普通 Dictionary Import 改名为 “Custom Small Dictionary Import”。
 - **保留**：v0.4.2 的所有能力（IndexedDB storage、ECDICT CSV import、Dictionary Provider Layer、Vocabulary/Review reuse、Backup strategy）均保留。
 - **待观察**：实际导入大型 ECDICT CSV（77 万+ 词条）时的性能和内存占用。
 

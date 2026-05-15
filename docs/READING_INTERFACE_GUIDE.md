@@ -16,6 +16,15 @@ src/pages/
 
 ---
 
+## v0.4.2-r3 Dictionary Import Button Wiring Fix
+
+- **导入入口完全隔离**：ECDICT Local Dictionary Engine 和 Custom Small Dictionary Import 使用完全独立的 `ecdictFileInputRef` / `customDictionaryFileInputRef`、`handleImportEcdictCsv` / `handleImportCustomDictionary`、`isEcdictImporting` / `customDictionaryMessage` 等状态，互不污染。
+- **ECDICT guard 显示修复**："检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入" 提示只出现在 Custom Small Dictionary Import 区域，ECDICT 区域永远不会显示此提示。
+- **Custom import 按钮 wiring 修复**：按钮 `type="button"`，onClick 触发 `customDictionaryFileInputRef.current?.click()`，隐藏 input 存在且 onChange 调用 `handleImportCustomDictionary`。
+- **ECDICT 字段验证**：ECDICT 导入时先用 `file.slice(0, 2048)` 读 header 验证 word / translation / definition 字段，不匹配时显示 "这不像原始 ECDICT CSV，请检查文件字段是否包含 word / translation / definition 等。"
+- **文件输入重置**：每次 onChange 后 `event.currentTarget.value = ''`，同一文件可重复选择测试。
+- **错误分区**：ECDICT errors 只显示在 ECDICT card，Custom errors 只显示在 Custom card，互不串线。
+
 ## v0.4.1-r8-fix：Dictionary Popover Manual Position Lock
 
 - **Resize stability**：本地查词 popover resize 放大后，滚动正文不再跳到页面中心。对于 `source === 'local'` 的 popover，无论是否手动拖拽，滚动时只执行 safe-area clamp，不再重新计算位置。

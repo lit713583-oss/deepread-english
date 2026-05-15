@@ -1,5 +1,21 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.2-r3 Dictionary Import Button Wiring Fix（本轮交付）
+
+**日期：** 2026-05-14
+
+**范围：** 修复 Settings 两个词典导入入口的按钮 wiring 和错误显示串线问题。
+
+| 能力 | 说明 |
+|------|------|
+| 导入入口完全隔离 | ECDICT 和 Custom Small Dictionary Import 使用完全独立的 file input ref、button handler、import handler、loading state、progress state、error state、success state |
+| ECDICT guard 显示修复 | "检测到这像是 ECDICT CSV" 提示只出现在 Custom 区域，不再出现在 ECDICT 区域 |
+| Custom import 按钮 wiring | 按钮 `type="button"`、onClick 触发 `customDictionaryFileInputRef.current?.click()`、隐藏 input 存在且 onChange 调用 `handleImportCustomDictionary` |
+| ECDICT 字段验证 | ECDICT 导入前用 `file.slice(0, 2048)` 验证 CSV header 包含 word / translation / definition，不匹配时显示专属错误 |
+| 文件输入重置 | onChange 后 `event.currentTarget.value = ''` |
+| 错误分区 | ECDICT errors 只在 ECDICT card，Custom errors 只在 Custom card，互不串线 |
+| 工程 | `APP_VERSION` = `0.4.2-r3`；`package.json` = `0.4.2-alpha.2` |
+
 ## v0.4.2 ECDICT Indexed Dictionary Engine（追加交付）
 
 **日期：** 2026-05-15
@@ -855,3 +871,19 @@ A: 确保 HTML 根元素有 `dark` 类名：`document.documentElement.classList.
 - 是否建议打 tag：是
 - tag 建议：v0.4.1-r8-fix
 - 备注：本版本修复本地查词 popover resize 后滚动跳中心问题，可作为 v0.4.1 Dictionary Provider Layer 的稳定收口版本。
+
+
+
+### v0.4.2-r2 人工验收补充
+
+- [ ] Custom Small Dictionary Import 按钮响应
+  - 结果：未通过
+  - 问题：点击导入自定义 JSON / CSV 小词库没有反应，无法确认 file input 是否被触发。
+
+- [ ] ECDICT Local Dictionary Engine 导入入口
+  - 结果：未通过
+  - 问题：在 ECDICT 区域导入时显示“检测到这像是 ECDICT CSV。请使用上方 ECDICT Local Dictionary Engine 导入”，说明 ECDICT guard 错误出现在 ECDICT 区域，或 ECDICT 导入误走普通导入逻辑。
+
+- [ ] 导入错误状态隔离
+  - 结果：未通过
+  - 问题：普通词库导入错误与 ECDICT 导入错误疑似共用/串线，导致错误提示显示在错误区域。
