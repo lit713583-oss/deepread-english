@@ -6,6 +6,13 @@
 
 ---
 
+## v0.4.1-r8 Freeze Local Popover + Progress Guard + Import CTA
+
+- **原因**：r7 验收发现本地查词 popover 仍有概率左右乱跳；切换文章时进度条会回跳；Reader 页面缺少导入入口。
+- **处理**：彻底冻结本地查词 popover 位置，打开后仅做 safe-area clamp。引入 `switchingArticleRef` 守卫，在切换文章及滚动恢复期间暂停进度写入。在左侧栏 Header 增加 FilePlus 导入按钮。
+- **保留**：r7 的 contentHash 去重、r6 的 safe area、r5 的 resize 记忆、r2 lemma lookup、Dictionary Provider Layer。
+- **待观察**：快速切换文章时进度写入的延迟是否导致用户感知到“保存慢”；Popover 冻结后在极小窗口下的可用性。
+
 ## v0.4.1-r7 Floating Layer Stability + Duplicate Article Fix
 
 - **原因**：r6 人工验收发现句子 action dock 在锚点移出屏幕后会跳到右下角，本地查词 popover 滚动时左右乱跳；同时同标题同内容文章重复出现并共享进度。

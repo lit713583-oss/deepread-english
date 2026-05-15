@@ -20,6 +20,12 @@ Use this checklist before tagging a local MVP build.
 - Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
+## v0.4.1-r8 Manual Tests (do not pre-fill pass/fail)
+
+- Local dictionary popover stability: open local lookup, scroll the Reader body extensively, and confirm the popover never jumps left/right or re-anchors to the selected word.
+- Article switching progress: click through 5 different articles in the left sidebar rapidly; confirm that reading progress bars do not jump forward/backward and each article retains its own independent progress.
+- Reader import entry: confirm there is a "FilePlus" icon in the left sidebar header; clicking it should navigate to /import without breaking the sidebar collapse/expand logic.
+
 ## v0.4.1-r7 Manual Tests (do not pre-fill pass/fail)
 
 - Floating layer stability: select a sentence, scroll down until the sentence disappears, and confirm the action dock stays at the top/bottom safe boundary instead of jumping to the bottom-right corner.
@@ -478,3 +484,19 @@ Use this checklist before tagging a local MVP build.
 - [ ] 同标题同内容文章处理
   - 结果：未通过
   - 问题：同标题同内容文章在 Articles 里出现两个，并且共享进度条，互相影响。期望：完全重复导入应避免重复创建；若历史中已有重复项，也不能共享进度。
+
+
+
+### v0.4.1-r7 人工验收补充
+
+- [ ] 本地查词 popover 滚动稳定性
+  - 结果：未通过
+  - 问题：本地查词 popover 仍有概率在滚动时左右乱跳。期望：打开后位置稳定，滚动只做边界夹紧，不再重新追随选词或切换左右 placement。
+
+- [ ] Reader 切换文章后的阅读进度稳定性
+  - 结果：未通过
+  - 问题：点击切换 Articles 时，文章进度容易往前跳 / 回跳。怀疑是切换文章、恢复阅读位置、scroll listener 保存进度、lastOpenedAt 排序或 debounce 写入之间有冲突。
+
+- [ ] Reader 导入文章入口
+  - 结果：未完成
+  - 问题：Reader 页面内缺少导入文章入口，用户在阅读时想导入新文章需要离开当前上下文。

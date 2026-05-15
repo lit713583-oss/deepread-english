@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, GripHorizontal, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, FilePlus, GripHorizontal, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -1064,6 +1064,8 @@ export function Reader() {
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
   const dockLastStableRef = useRef<FloatingRect | null>(null);
+  const switchingArticleRef = useRef(false);
+  const restoreScrollTimerRef = useRef<number | null>(null);
   const currentArticleIdRef = useRef(selectedDocId);
   const pendingUrlArticleIdRef = useRef<string | null>(null);
 
@@ -1130,7 +1132,7 @@ export function Reader() {
 
   const persistReadingProgress = useCallback(
     (sentenceId: string, paragraphIndex: number) => {
-      if (!selectedDoc) {
+      if (!selectedDoc || switchingArticleRef.current) {
         return;
       }
 
@@ -1168,7 +1170,7 @@ export function Reader() {
   );
 
   const scheduleProgressFromScroll = useCallback(() => {
-    if (!selectedDoc) {
+    if (!selectedDoc || switchingArticleRef.current) {
       return;
     }
 
@@ -1632,6 +1634,11 @@ export function Reader() {
       return;
     }
 
+    switchingArticleRef.current = true;
+    if (restoreScrollTimerRef.current) {
+      window.clearTimeout(restoreScrollTimerRef.current);
+      restoreScrollTimerRef.current = null;
+    }
     if (progressSaveTimerRef.current) {
       window.clearTimeout(progressSaveTimerRef.current);
       progressSaveTimerRef.current = null;
@@ -1654,6 +1661,12 @@ export function Reader() {
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
+
+    // 延迟恢复进度写入，防止滚动恢复期间产生脏数据
+    restoreScrollTimerRef.current = window.setTimeout(() => {
+      switchingArticleRef.current = false;
+      restoreScrollTimerRef.current = null;
+    }, 800);
   }, [clearSelectedTerm, closeTermPopover, navigate]);
 
   const handleDeleteCurrentArticle = () => {
@@ -1809,15 +1822,23 @@ export function Reader() {
   const openTermPopover = useCallback(
     (popover: TermPopoverState, range?: TextRange | null) => {
       const key = `${popover.term}\u0001${popover.sentence ?? ''}`;
-      if (lastTermPopoverKeyRef.current !== null && lastTermPopoverKeyRef.current !== key) {
+      const isNewKey = lastTermPopoverKeyRef.current !== key;
+      
+      if (isNewKey) {
         isTermPopoverManualRef.current = false;
         setIsTermPopoverManual(false);
       }
+      
       lastTermPopoverKeyRef.current = key;
       setTermPopover(popover);
-      if (!isTermPopoverManualRef.current) {
+
+      // 彻底冻结本地查词 Popover：仅在首次打开或重置位置时计算，之后只做 clamp
+      if (popover.source === 'local' && isNewKey && !isTermPopoverManualRef.current) {
         updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
         window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source }));
+      } else if (!isTermPopoverManualRef.current) {
+        // AI 解释或其他情况仍保持一定的跟随性（如果之前有逻辑的话），或者也改为稳定
+        updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
       }
     },
     [updateTermPopoverPosition],
@@ -3328,7 +3349,7 @@ export function Reader() {
           style={{ width: layout.leftWidth }}
         >
           <div data-reader-sidebar-header="true" className="reader-sidebar-header">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h3 className="mb-0.5 text-sm font-semibold text-slate-900 dark:text-slate-50">
                 Articles
               </h3>
@@ -3336,15 +3357,24 @@ export function Reader() {
                 Local reading library
               </p>
             </div>
-            <button
-              type="button"
-              onClick={toggleLeftSidebarCollapsed}
-              className="reader-sidebar-toggle"
-              aria-label="收起文章列表"
-              title="收起 Articles"
-            >
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <Link
+                to="/import"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                title="导入文章"
+              >
+                <FilePlus className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={toggleLeftSidebarCollapsed}
+                className="reader-sidebar-toggle"
+                aria-label="收起文章列表"
+                title="收起 Articles"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           <div className="reader-sidebar-list">
           {articles.length > 0 ? (
