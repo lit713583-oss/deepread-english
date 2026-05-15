@@ -9,13 +9,14 @@
 | 能力 | 说明 |
 |------|------|
 | IndexedDB Storage | `src/lib/dictionary/indexedDbDictionary.ts`：基于 IndexedDB 存储大型词典数据，不阻塞主线程，支持分批导入 |
-| ECDICT CSV Import | Settings → ECDICT Local Dictionary Engine 可导入 ECDICT CSV；显示导入进度、元信息（来源、许可证、词条数、导入日期） |
+| ECDICT CSV Import | Settings → **ECDICT Local Dictionary Engine**（已移到普通 Dictionary Import 上方）可导入 ECDICT CSV；显示导入进度、元信息（来源、许可证、词条数、别名数、corrupted rows、导入日期） |
 | Dictionary Provider Layer | Reader 本地查词顺序：imported dictionary → ECDICT IndexedDB → built-in dictionary；不调用 AI |
 | Vocabulary / Review Reuse | 加入生词本时自动写入 ECDICT 字段（音标、释义、例句、标签等）；Vocabulary 列表与详情页、Review 答案区优先展示这些字段 |
 | Backup Strategy | 普通备份不导出 ECDICT entries，只导出 meta 信息；用户可重新导入 CSV |
 | License & Attribution | ECDICT 为 MIT License，来源 https://github.com/skywind3000/ECDICT；请保留原始 LICENSE 与 attribution |
 | Performance | App 启动时不加载全部 ECDICT entries；Reader 查词只查当前 term；导入时分批写入 IndexedDB |
-| Engineering | `APP_VERSION` = `0.4.2-ecdict`；`package.json` = `0.4.2-alpha.0`；新增 papaparse 依赖 |
+| Engineering | `APP_VERSION` = `0.4.2-r2`；`package.json` = `0.4.2-alpha.1`；新增 papaparse 依赖 |
+| **v0.4.2-r2 Reliability** | 修复导入时页面刷新问题；增强错误处理与验证；防止误导入到普通 Dictionary Import；UI 布局优化 |
 
 ---
 

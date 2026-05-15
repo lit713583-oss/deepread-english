@@ -2,6 +2,29 @@
 
 Use this checklist before tagging a local MVP build.
 
+## v0.4.2-r2 ECDICT Import Reliability
+
+### Settings - ECDICT Local Dictionary Engine
+- [ ] ECDICT section is displayed above "Custom Small Dictionary Import".
+- [ ] Clicking "导入 ECDICT CSV" opens file picker without page refresh.
+- [ ] Selecting a valid ECDICT CSV shows progress bar and updates in real-time.
+- [ ] After import, meta info displays: entries count, aliases count, corrupted rows, imported date.
+- [ ] If CSV has `#NAME?` rows, corrupted warning is shown with red background.
+- [ ] Refreshing Settings page still shows imported status (meta persists in IndexedDB).
+- [ ] DevTools → Application → IndexedDB → deepread-dictionary shows entries/aliases/meta stores.
+
+### Settings - Custom Small Dictionary Import
+- [ ] Attempting to import ECDICT CSV into regular Dictionary Import shows error message.
+- [ ] Error message says: "检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入，不要用普通词库导入。"
+- [ ] Regular JSON/CSV small dictionary imports work normally.
+- [ ] Section title is "Custom Small Dictionary Import" with clear description.
+
+### Import Validation
+- [ ] Importing invalid/non-ECDICT CSV into ECDICT section shows appropriate error.
+- [ ] If 0 rows are imported, error message says: "没有成功导入任何 ECDICT 词条，请检查 CSV 文件是否为原始 ECDICT CSV。"
+- [ ] All errors are displayed in UI, not just console.error.
+- [ ] No page refresh during any import process.
+
 ## Dashboard
 
 - Page loads without errors.

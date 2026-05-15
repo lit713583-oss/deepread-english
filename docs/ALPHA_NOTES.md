@@ -6,6 +6,18 @@
 
 ---
 
+## v0.4.2-r2 ECDICT Import Reliability + UX Guard
+
+- **原因**：v0.4.2 验收发现导入 ECDICT CSV 后页面闪一下，然后显示“未导入 ECDICT 词典”，说明导入流程不可靠。
+- **处理**：
+  - 修复按钮 `type="button"` 防止表单 submit 导致页面刷新。
+  - 强化 `importEcdictCsv` Promise 和错误处理，确保 IndexedDB 写入完成后才 resolve。
+  - 增加验证：如果导入 0 条则 reject 并显示明确错误信息。
+  - 普通 Dictionary Import 检测 ECDICT headers 并阻止误导入，提示用户使用上方 ECDICT 区域。
+  - UI 布局优化：ECDICT 区域上移，普通 Dictionary Import 改名为 "Custom Small Dictionary Import"。
+- **保留**：v0.4.2 的所有能力（IndexedDB storage、ECDICT CSV import、Dictionary Provider Layer、Vocabulary/Review reuse、Backup strategy）均保留。
+- **待观察**：实际导入大型 ECDICT CSV（77 万+ 词条）时的性能和内存占用。
+
 ## v0.4.1-r8-fix Dictionary Popover Manual Position Lock
 
 - **原因**：r8 验收发现本地查词 popover 在用户 resize 放大后，滚动正文时会跳到页面正中间。

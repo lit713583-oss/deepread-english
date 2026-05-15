@@ -1,14 +1,20 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.0` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-ecdict`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.1` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r2`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
 
 ## v0.4.2 ECDICT Indexed Dictionary Engine
 
 - Added IndexedDB-based local dictionary engine to support large-scale dictionary data without bloating the JS bundle.
-- Users can import ECDICT CSV files (770k+ entries) via Settings → ECDICT Local Dictionary Engine.
+- Users can import ECDICT CSV files (770k+ entries) via Settings → **ECDICT Local Dictionary Engine** (moved above regular Dictionary Import).
 - Reader local dictionary lookup now checks: imported dictionary → ECDICT IndexedDB → built-in dictionary.
 - Vocabulary / Review pages reuse ECDICT fields (phonetic, definitions, examples, tags, etc.).
 - Large ECDICT data is not exported in regular backups; users can re-import CSV if needed.
+- **v0.4.2-r2 improvements:**
+  - Fixed page refresh issue during ECDICT import (added `type="button"` and proper error handling).
+  - Enhanced import reliability with progress tracking and validation (rejects if 0 rows imported).
+  - Added protection against mistakenly importing ECDICT CSV into regular Dictionary Import.
+  - ECDICT area moved above regular Dictionary Import for better UX.
+  - Regular Dictionary Import renamed to "Custom Small Dictionary Import" with clear guidance.
 - ECDICT attribution: MIT License, source: https://github.com/skywind3000/ECDICT
 
 ## v0.4.1-r8-fix dictionary popover position lock after resize

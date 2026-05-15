@@ -1,6 +1,14 @@
 # Roadmap
 
-## v0.4.1-r8-fix Dictionary Popover Manual Position Lock（当前）— 待人工验收
+## v0.4.2-r2 ECDICT Import Reliability + UX Guard（当前）— 待人工验收
+
+- **Import reliability**：修复导入时页面刷新问题，强化错误处理与验证。
+- **UX guard**：防止误导入到普通 Dictionary Import；ECDICT 区域上移并明确说明用途。
+- **Progress tracking**：实时显示导入进度、词条数、别名数、corrupted rows。
+- **Validation**：如果导入 0 条则报错，提示用户检查 CSV 文件格式。
+- **工程**：`APP_VERSION` = `0.4.2-r2`；`package.json` = `0.4.2-alpha.1`。
+
+## v0.4.1-r8-fix Dictionary Popover Manual Position Lock — 已完成
 
 - **Resize stability**：本地查词 popover resize 放大后，滚动正文不再跳到页面中心。对于 `source === 'local'` 的 popover，无论是否手动拖拽，滚动时只执行 safe-area clamp。
 - **Force recalc**：增加 `forceRecalc` 参数，仅在点击“重置位置”按钮时才允许重新锚定到选词。

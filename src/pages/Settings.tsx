@@ -139,6 +139,25 @@ export function Settings() {
     try {
       const text = await file.text();
       const isCsv = file.name.toLowerCase().endsWith('.csv') || file.type.includes('csv');
+      
+      // Check if this looks like ECDICT CSV
+      if (isCsv) {
+        const firstLine = text.split('\n')[0].toLowerCase();
+        const ecdictHeaders = ['word', 'phonetic', 'definition', 'translation', 'pos', 'collins', 'oxford', 'tag', 'bnc', 'frq', 'exchange'];
+        const hasEcdictHeaders = ecdictHeaders.filter(h => firstLine.includes(h)).length >= 5;
+        
+        if (hasEcdictHeaders) {
+          setDictionaryImportMessage({
+            type: 'error',
+            text: '检测到这像是 ECDICT CSV。请使用上方「ECDICT Local Dictionary Engine」导入，不要用普通词库导入。',
+          });
+          if (dictionaryFileInputRef.current) {
+            dictionaryFileInputRef.current.value = '';
+          }
+          return;
+        }
+      }
+      
       const result = isCsv ? importLocalDictionaryCsv(text) : importLocalDictionaryJson(text);
       setImportedDictionaryCount(result.entries.length);
       const skipped = result.skipped ? `，跳过 ${result.skipped} 条` : '';
@@ -487,57 +506,22 @@ export function Settings() {
         </div>
       </section>
 
-      <section className="setting-card">
-        <div className="setting-card-head">
-          <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <h2 className="setting-card-title">Dictionary Import</h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              已导入 {importedDictionaryCount} 条；Reader 本地查词会优先使用导入词库，再查内置学习词库。
-            </p>
-          </div>
-        </div>
-        {dictionaryImportMessage ? (
-          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
-            {dictionaryImportMessage.text}
-          </div>
-        ) : null}
-        <div className="space-y-4">
-          <p className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-sm leading-6 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
-            请仅导入你有权使用的词典数据。JSON 支持对象数组；CSV 支持 word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags 等字段。
-          </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => dictionaryFileInputRef.current?.click()} className="btn-primary sm:flex-1">
-              导入 JSON / CSV 词库
-            </button>
-            <button type="button" onClick={handleClearImportedDictionary} disabled={importedDictionaryCount === 0} className="btn-danger sm:w-auto sm:px-6">
-              清空导入词库
-            </button>
-          </div>
-          <input
-            ref={dictionaryFileInputRef}
-            type="file"
-            accept="application/json,.json,text/csv,.csv"
-            onChange={(event) => {
-              void handleDictionaryImportFile(event.target.files?.[0]);
-            }}
-            className="hidden"
-          />
-        </div>
-      </section>
-
+      {/* ECDICT Local Dictionary Engine - moved above regular Dictionary Import */}
       <section className="setting-card">
         <div className="setting-card-head">
           <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
           <div className="min-w-0 flex-1">
             <h2 className="setting-card-title">ECDICT Local Dictionary Engine</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {ecdictMeta
-                ? `已导入 ${ecdictMeta.entriesCount.toLocaleString()} 条词条（${new Date(ecdictMeta.importedAt).toLocaleDateString()}）`
-                : '未导入 ECDICT 词典'}
+              导入 ECDICT 原始 CSV 到 IndexedDB。适合大型本地词典，不会进入主 bundle，也不会随普通 backup 导出完整词条。
             </p>
           </div>
         </div>
+        {dictionaryImportMessage && !dictionaryImportMessage.text.includes('ECDICT') ? null : dictionaryImportMessage ? (
+          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
+            {dictionaryImportMessage.text}
+          </div>
+        ) : null}
         <div className="space-y-4">
           <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-sm leading-6 text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-200">
             ECDICT 是开源英汉词典数据（MIT License）。可导入大型 CSV 文件，支持 77 万+ 词条。请保留原始 LICENSE 与 attribution。
@@ -636,6 +620,47 @@ export function Settings() {
           <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
             注意：大型 ECDICT 数据不随普通备份导出，可重新导入 CSV。Reader 本地查词会自动使用 ECDICT 数据。
           </p>
+        </div>
+      </section>
+
+      <section className="setting-card">
+        <div className="setting-card-head">
+          <Database className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <h2 className="setting-card-title">Custom Small Dictionary Import</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              用于导入你自己整理的小型 JSON/CSV 词库，不适合 ECDICT 大词典。已导入 {importedDictionaryCount} 条。
+            </p>
+          </div>
+        </div>
+        {dictionaryImportMessage && dictionaryImportMessage.text.includes('ECDICT') ? null : dictionaryImportMessage ? (
+          <div className={dictionaryImportMessage.type === 'success' ? 'message-success' : 'message-error'}>
+            {dictionaryImportMessage.text}
+          </div>
+        ) : null}
+        <div className="space-y-4">
+          <p className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-sm leading-6 text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+            请仅导入你有权使用的词典数据。JSON 支持对象数组；CSV 支持 word, lemma, phonetic, ipa, partOfSpeech, meaningCn, meaningEn, examples, synonyms, ieltsReplacements, level, tags 等字段。
+            <br />
+            <span className="text-xs opacity-80">如果你要导入 ECDICT，请使用上方「ECDICT Local Dictionary Engine」。</span>
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={() => dictionaryFileInputRef.current?.click()} className="btn-primary sm:flex-1">
+              导入自定义 JSON / CSV 小词库
+            </button>
+            <button type="button" onClick={handleClearImportedDictionary} disabled={importedDictionaryCount === 0} className="btn-danger sm:w-auto sm:px-6">
+              清空导入词库
+            </button>
+          </div>
+          <input
+            ref={dictionaryFileInputRef}
+            type="file"
+            accept="application/json,.json,text/csv,.csv"
+            onChange={(event) => {
+              void handleDictionaryImportFile(event.target.files?.[0]);
+            }}
+            className="hidden"
+          />
         </div>
       </section>
 

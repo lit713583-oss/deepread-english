@@ -388,6 +388,12 @@ export async function importEcdictCsv(
           version: 'ECDICT v770k',
         });
 
+        // Validate that we actually imported something
+        if (imported === 0) {
+          reject(new Error('没有成功导入任何 ECDICT 词条，请检查 CSV 文件是否为原始 ECDICT CSV。'));
+          return;
+        }
+
         resolve({ imported, skipped, corrupted, aliasesCount, errors });
       } catch (error) {
         reject(error);
