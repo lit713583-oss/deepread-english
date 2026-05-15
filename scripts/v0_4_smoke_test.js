@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r4');
+  mustInclude('src/lib/version.ts', '0.4.2-r5');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');

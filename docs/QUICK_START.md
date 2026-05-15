@@ -1,5 +1,15 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+## v0.4.2-r5 ECDICT Import Status Polish
+
+- **版本**：`APP_VERSION` = `0.4.2-r5`；`package.json` = `0.4.2-alpha.4`；`APP_LAST_UPDATED` = `2026-05-15`。
+- **成功/警告/错误状态分离**：ECDICT 导入成功使用绿色 `message-success`，corrupted rows 使用琥珀色 `message-warning`，真正错误使用红色 `message-error`。
+- **#NAME? 污染行独立警告**：corrupted rows 在成功消息下方单独显示为 amber 警告，不再混入成功文本或显示为红色错误。
+- **Skipped 统计包含 corrupted**：UI 展示层 `Skipped = skippedRows + corruptedRows`，`Corrupted` 单独显示。
+- **ECDICT 成功导入清空 Custom guard**：`handleImportEcdictCsv` 成功后重置 `customDictionaryMessage`，清除 Custom 区域残留的 "检测到这像是 ECDICT CSV" 提示。
+- **ECDICT meta 卡片优化**：更清晰的层级（Header / Stats / Warning），amber 警告代替红色错误，底部说明大型 ECDICT 数据不随普通 Backup 导出。
+- **新增 `message-warning` CSS 类**：用于 amber 风格警告消息。
+
 ## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix
 
 - **版本**：`APP_VERSION` = `0.4.2-r4`；`package.json` = `0.4.2-alpha.3`；`APP_LAST_UPDATED` = `2026-05-14`。

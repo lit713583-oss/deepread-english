@@ -1,6 +1,15 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.3` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r4`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.4` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r5`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r5 ECDICT Import Status Polish
+
+- **ECDICT success/warning/error states are now visually separated**: success uses green (`message-success`), corrupted rows use amber (`message-warning`), and real errors use red (`message-error`).
+- **#NAME? corrupted rows are displayed as a separate warning** below the success message, no longer mixed into the success text or shown as a red error.
+- **Skipped rows count now includes corrupted rows** in the UI display layer: `Skipped = skippedRows + corruptedRows`, with `Corrupted` shown separately for clarity.
+- **ECDICT successful import clears Custom guard residue**: after ECDICT import succeeds, `customDictionaryMessage` is reset to `null`, removing any lingering "检测到这像是 ECDICT CSV" guard message from the Custom section.
+- **ECDICT meta card redesigned**: clearer header ("已导入 ECDICT"), grouped stats (Source, License, Entries, Aliases, Skipped, Corrupted, Imported), amber warning for corrupted rows instead of red error, and a note about large ECDICT data not being exported in regular backups.
+- **Added `message-warning` CSS class** for amber warning messages.
 
 ## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix
 

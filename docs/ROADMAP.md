@@ -1,6 +1,16 @@
 # Roadmap
 
-## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix（当前）— 待人工验收
+## v0.4.2-r5 ECDICT Import Status Polish（当前）— 待人工验收
+
+- **成功/警告/错误状态分离**：ECDICT 导入成功使用绿色 `message-success`，corrupted rows 使用琥珀色 `message-warning`，真正错误使用红色 `message-error`。
+- **#NAME? 污染行独立警告**：corrupted rows 在成功消息下方单独显示为 amber 警告，不再混入成功文本或显示为红色错误。
+- **Skipped 统计包含 corrupted**：UI 展示层 `Skipped = skippedRows + corruptedRows`，`Corrupted` 单独显示。
+- **ECDICT 成功导入清空 Custom guard**：`handleImportEcdictCsv` 成功后重置 `customDictionaryMessage`，清除 Custom 区域残留的 "检测到这像是 ECDICT CSV" 提示。
+- **ECDICT meta 卡片优化**：更清晰的层级（Header / Stats / Warning），amber 警告代替红色错误，底部说明大型 ECDICT 数据不随普通 Backup 导出。
+- **新增 `message-warning` CSS 类**：用于 amber 风格警告消息。
+- **工程**：`APP_VERSION` = `0.4.2-r5`；`package.json` = `0.4.2-alpha.4`。
+
+## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath Fix — 已完成
 
 - **BOM 处理**：CSV header `﻿word` (UTF-8 BOM) 正确识别；PapaParse `transformHeader` 使用 `normalizeCsvHeaderKey`。
 - **KeyPath 校验**：entries 写入前过滤无 `normalizedWord` 条目；aliases 写入前过滤无 `normalizedAlias` / `normalizedWord` 条目。
@@ -223,3 +233,42 @@ Pick one of the following as the next main milestone:
 - Question types and answer review
 - IELTS vocabulary and sentence patterns
 - Practice history and lightweight stats
+
+
+
+### v0.4.2-r4 人工验收结果
+
+- [x] ECDICT CSV header BOM 可正确处理
+  - 结果：通过
+  - 问题：无
+
+- [x] ECDICT 小型测试 CSV 可成功导入
+  - 结果：通过
+  - 问题：导入成功，但顶部成功信息与 #NAME? 警告混在红色提示框中，容易误认为失败，建议后续 UI polish。
+
+- [x] IndexedDB entries 不再出现 keyPath 缺失错误
+  - 结果：通过
+  - 问题：无
+
+- [x] IndexedDB aliases 不再出现 keyPath 缺失错误
+  - 结果：通过
+  - 问题：aliases store 已生成 7 条，包含 studies / studied / studying 等别名。
+
+- [x] #NAME? 污染行会跳过并计入 corruptedRows
+  - 结果：通过
+  - 问题：corruptedRows 正常统计为 1，但 UI 中“跳过 0 条”和 corruptedRows 的关系不够清楚，建议后续改为 Skipped: 1 / Corrupted: 1。
+
+- [x] Settings 中 ECDICT 与 Custom 导入错误状态不串线
+  - 结果：基本通过
+  - 问题：Custom 区域 guard 只显示在 Custom 区，但 ECDICT 成功导入后 Custom guard 残留，建议后续在 ECDICT 成功导入时清空 custom message。
+
+- [x] npm.cmd run lint / build / v0.4:smoke 已通过
+  - 结果：通过
+  - 问题：仅有 Vite chunk size warning，不影响通过
+
+### v0.4.2-r4 验收结论
+
+- 结论：小型 ECDICT CSV 核心导入通过
+- 是否建议打 tag：暂不打 tag
+- 下一步：验证 Reader 查词命中 ECDICT；随后测试 ecdict.mini.csv 和完整 ecdict.csv 导入性能
+- 备注：r4 修复 BOM 与 IndexedDB keyPath 问题；Settings UI 的成功/警告提示语义需要后续 polish。

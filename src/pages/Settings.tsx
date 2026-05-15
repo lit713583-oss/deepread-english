@@ -76,6 +76,7 @@ export function Settings() {
   const [ecdictProgress, setEcdictProgress] = useState<{ current: number; total: number } | null>(null);
   const [isEcdictImporting, setIsEcdictImporting] = useState(false);
   const [ecdictImportMessage, setEcdictImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [ecdictCorruptedWarning, setEcdictCorruptedWarning] = useState<string | null>(null);
   const ecdictFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const autoSaveTimerRef = useRef<number | null>(null);
@@ -225,12 +226,27 @@ export function Settings() {
       const meta = await getDictionaryMeta();
       setEcdictMeta(meta);
 
-      const errorMsg = result.errors.length > 0 ? `。错误：${result.errors.slice(0, 3).join('；')}` : '';
-      const corruptedWarning = result.corrupted > 0 ? `\n\n⚠️ 检测到 ${result.corrupted} 条 #NAME? 词条，文件可能被 Excel 污染。请从 GitHub Raw 重新下载原始 ecdict.csv。` : '';
+      // ── ECDICT 成功导入后清空 Custom guard 残留 ──
+      setCustomDictionaryMessage(null);
+
+      // ── 成功摘要（始终显示 success 风格） ──
+      const displaySkipped = result.skipped + result.corrupted;
+      const successText = `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名。`;
       setEcdictImportMessage({
-        type: result.corrupted > 0 ? 'error' : 'success',
-        text: `ECDICT 导入完成：${result.imported.toLocaleString()} 条词条，${result.aliasesCount.toLocaleString()} 个词形别名，跳过 ${result.skipped} 条${corruptedWarning}${errorMsg}`,
+        type: 'success',
+        text: successText,
       });
+
+      // ── 如果存在 corrupted 行，额外显示 warning 提示 ──
+      if (result.corrupted > 0) {
+        // We'll show a separate warning message below the success message
+        // by setting a separate state for the warning
+        setEcdictCorruptedWarning(
+          `检测到 ${result.corrupted} 条 #NAME? 词条，可能是 Excel 打开/保存导致的污染，已跳过。建议从 GitHub Raw 重新下载原始 ecdict.csv，不要用 Excel 另存。`
+        );
+      } else {
+        setEcdictCorruptedWarning(null);
+      }
     } catch (error) {
       const rawMessage = error instanceof Error ? error.message : String(error);
       console.error('ECDICT import error:', error);
@@ -545,6 +561,12 @@ export function Settings() {
           </div>
         )}
 
+        {ecdictCorruptedWarning && (
+          <div className="message-warning">
+            {ecdictCorruptedWarning}
+          </div>
+        )}
+
         <div className="space-y-4">
           <p className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3 py-2 text-sm leading-6 text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/20 dark:text-blue-200">
             ECDICT 是开源英汉词典数据（MIT License）。可导入大型 CSV 文件，支持 77 万+ 词条。请保留原始 LICENSE 与 attribution。
@@ -603,42 +625,61 @@ export function Settings() {
 
           {ecdictMeta && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Source:</span>{' '}
-                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.source}</span>
+              <div className="mb-2 flex items-center gap-2 border-b border-slate-200/60 pb-2 dark:border-slate-700/60">
+                <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                <span className="font-semibold text-slate-800 dark:text-slate-100">已导入 ECDICT</span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 dark:text-slate-400">Source:</span>{' '}
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{ecdictMeta.source}</span>
                 </div>
-                <div>
-                  <span className="font-medium text-slate-600 dark:text-slate-400">License:</span>{' '}
-                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.license}</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 dark:text-slate-400">License:</span>{' '}
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{ecdictMeta.license}</span>
                 </div>
-                <div>
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Entries:</span>{' '}
-                  <span className="text-slate-900 dark:text-slate-100">{ecdictMeta.entriesCount.toLocaleString()}</span>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 dark:text-slate-400">Entries:</span>{' '}
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{ecdictMeta.entriesCount.toLocaleString()}</span>
                 </div>
-                <div>
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Aliases:</span>{' '}
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 dark:text-slate-400">Aliases:</span>{' '}
                   {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                  <span className="text-slate-900 dark:text-slate-100">{(ecdictMeta as any).aliasesCount?.toLocaleString() || '0'}</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{(ecdictMeta as any).aliasesCount?.toLocaleString() || '0'}</span>
                 </div>
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                {(ecdictMeta as any).corruptedRows > 0 && (
-                  <div className="col-span-2 rounded-lg border border-red-200 bg-red-50 p-2 dark:border-red-900/40 dark:bg-red-950/20">
-                    <span className="font-medium text-red-700 dark:text-red-300">⚠️ Corrupted Rows:</span>{' '}
-                    <span className="text-red-900 dark:text-red-200">
+                {(ecdictMeta as any).skippedRows > 0 && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 dark:text-slate-400">Skipped:</span>{' '}
+                    <span className="font-medium text-slate-900 dark:text-slate-100">
                       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                      {(ecdictMeta as any).corruptedRows.toLocaleString()} 条 #NAME? 词条（Excel 污染）
+                      {((ecdictMeta as any).skippedRows || 0) + ((ecdictMeta as any).corruptedRows || 0)}
                     </span>
-                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                      请从 GitHub Raw 重新下载原始 ecdict.csv，不要用 Excel 打开或另存。
-                    </p>
                   </div>
                 )}
-                <div className="col-span-2">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Imported:</span>{' '}
-                  <span className="text-slate-900 dark:text-slate-100">{new Date(ecdictMeta.importedAt).toLocaleDateString()}</span>
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {(ecdictMeta as any).corruptedRows > 0 && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 dark:text-slate-400">Corrupted:</span>{' '}
+                    <span className="font-medium text-amber-700 dark:text-amber-300">
+                      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                      {(ecdictMeta as any).corruptedRows.toLocaleString()} 条 #NAME?
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 dark:text-slate-400">Imported:</span>{' '}
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{new Date(ecdictMeta.importedAt).toLocaleDateString()}</span>
                 </div>
               </div>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {(ecdictMeta as any).corruptedRows > 0 && (
+                <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 dark:border-amber-900/40 dark:bg-amber-950/20">
+                  <p className="text-xs text-amber-800 dark:text-amber-200">
+                    ⚠️ {(ecdictMeta as any).corruptedRows.toLocaleString()} 条 #NAME? 词条（Excel 污染），已跳过。建议从 GitHub Raw 重新下载原始 ecdict.csv，不要用 Excel 打开或另存。
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
