@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, FilePlus, GripHorizontal, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -101,6 +101,7 @@ type TermPopoverState = {
   term: string;
   explanation: string;
   source: 'local' | 'ai';
+  activeTab?: 'local' | 'ai';
   sentence: string;
   phonetic?: string;
   ipa?: string;
@@ -111,6 +112,11 @@ type TermPopoverState = {
   model?: string;
   generatedAt?: string;
   localLookup?: ReturnType<typeof lookupLocalTermDetailed>;
+  aiExplanation?: string;
+  aiAnnotation?: TermAnnotation;
+  aiProvider?: string;
+  aiModel?: string;
+  aiGeneratedAt?: string;
 };
 
 const READER_LEFT_SIDEBAR_COLLAPSED_KEY = 'deepread.readerLeftSidebarCollapsed';
@@ -655,20 +661,11 @@ function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: st
   );
 }
 
-function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabulary, onCopy, onSaveTerm, onRegenerate, onClose }: {
-  popover: TermPopoverState;
-  isExplainingTerm: boolean;
-  termAlreadyInVocabulary: boolean;
-  onCopy: () => void;
-  onSaveTerm: () => void;
-  onRegenerate: () => void;
-  onClose: () => void;
-}) {
+function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
   const lookup = popover.localLookup;
   const entry = lookup?.entry ?? null;
   const phonetic = termPopoverPhoneticDisplay(popover);
-  const sourceLabel = popover.provider ? sourceBadgeLabel(popover.provider) : null;
   const supportItems = entry ? [...entry.wordFamily, entry.level, ...entry.tags] : [];
 
   return (
@@ -688,12 +685,8 @@ function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabula
           <div className="dictionary-lookup-empty">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-50">本地词典未收录</p>
             <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {lookup?.query || popover.term} 暂无本地释义，可使用 AI 语境解释。
+              {lookup?.query || popover.term} 暂无本地释义，可切换到 AI 语境 tab 查看。
             </p>
-            <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent mt-4 px-4 py-2 text-sm">
-              <RefreshCw className="mr-1.5 h-4 w-4" />
-              {isExplainingTerm ? '生成中...' : 'AI 语境解释'}
-            </button>
           </div>
         ) : (
           <>
@@ -724,17 +717,65 @@ function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabula
           </>
         )}
       </div>
-      <div className="reader-term-popover-footer">
-        <div className="reader-term-popover-meta">
-          {sourceLabel ? <span className="status-chip">{sourceLabel}</span> : null}
-          {popover.attribution ? <span title={popover.attribution}>{popover.attribution}</span> : null}
+    </div>
+  );
+}
+
+function AiContextContent({
+  popover,
+  isExplainingTerm,
+  onGenerate,
+}: {
+  popover: TermPopoverState;
+  isExplainingTerm: boolean;
+  onGenerate: () => void;
+}) {
+  const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
+  const aiExplanation = popover.aiExplanation || (popover.source === 'ai' ? popover.explanation : '');
+  const hasAiExplanation = aiExplanation.trim().length > 0;
+  const aiProvider = popover.aiProvider || popover.provider;
+  const aiModel = popover.aiModel || popover.model;
+  const aiGeneratedAt = popover.aiGeneratedAt || popover.generatedAt;
+
+  if (!hasAiExplanation) {
+    return (
+      <div className="dictionary-lookup-card">
+        <div className="dictionary-lookup-empty">
+          <p className="text-base font-semibold text-slate-900 dark:text-slate-50">尚未生成 AI 语境解释</p>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            AI 将基于当前句子 "{popover.sentence.length > 64 ? `${popover.sentence.slice(0, 64)}...` : popover.sentence}" 解释 "{popover.term}" 的含义和用法。
+          </p>
+          <button type="button" onClick={onGenerate} disabled={isExplainingTerm} className="btn-accent mt-4 px-4 py-2 text-sm">
+            <Sparkles className="mr-1.5 h-4 w-4" />
+            {isExplainingTerm ? '生成中...' : '生成 AI 语境解释'}
+          </button>
         </div>
-        <div className="reader-term-popover-actions">
-          <button type="button" onClick={onCopy} className="btn-secondary px-2.5 py-1.5 text-xs"><Copy className="mr-1 h-3.5 w-3.5" />复制</button>
-          {termAlreadyInVocabulary ? <span className="reader-term-popover-vocab-status" role="status">已在生词本</span> : <button type="button" onClick={onSaveTerm} className="btn-success px-2.5 py-1.5 text-xs"><BookOpen className="mr-1 h-3.5 w-3.5" />加入生词本</button>}
-          <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs"><RefreshCw className="mr-1 h-3.5 w-3.5" />{isExplainingTerm ? '生成中...' : 'AI 语境解释'}</button>
-          <button type="button" onClick={onClose} className="btn-ghost px-2.5 py-1.5 text-xs">关闭</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dictionary-lookup-card">
+      <div className="dictionary-lookup-context">
+        <p className={isSentenceExpanded ? 'dictionary-lookup-context-text' : 'dictionary-lookup-context-text line-clamp-1'} title={popover.sentence}>
+          {popover.sentence}
+        </p>
+        {popover.sentence.length > 96 ? (
+          <button type="button" onClick={() => setIsSentenceExpanded((current) => !current)} className="dictionary-lookup-context-toggle">
+            {isSentenceExpanded ? '收起句子' : '展开句子'}
+          </button>
+        ) : null}
+      </div>
+      <div className="reader-term-popover-body calm-scrollbar">
+        <div className="vocab-md-body max-w-none text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+          <MarkdownContent content={aiExplanation} />
         </div>
+      </div>
+      <div className="reader-term-popover-meta">
+        {aiProvider ? <span>{aiProvider}</span> : null}
+        {aiModel ? <span>{aiModel}</span> : null}
+        {aiGeneratedAt ? <span>{new Date(aiGeneratedAt).toLocaleString('zh-CN')}</span> : null}
+        {popover.attribution ? <span>{popover.attribution}</span> : null}
       </div>
     </div>
   );
@@ -890,7 +931,7 @@ function TermExplanationPopover({
   termAlreadyInVocabulary,
   onCopy,
   onSaveTerm,
-  onRegenerate,
+  onGenerateAi,
   onClose,
   onResetPosition,
   onDragStart,
@@ -901,20 +942,33 @@ function TermExplanationPopover({
   isExplainingTerm: boolean;
   termAlreadyInVocabulary: boolean;
   onCopy: () => void;
-  onSaveTerm: () => void;
-  onRegenerate: () => void;
+  onSaveTerm: (sourceType: 'local' | 'ai') => void;
+  onGenerateAi: () => void;
   onClose: () => void;
   onResetPosition: () => void;
   onDragStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
+  // The component is keyed by term+sentence so userTab resets on popover identity change.
+  // When parent updates activeTab on the same popover, it takes effect because userTab is still null.
+  const [userTab, setUserTab] = useState<'local' | 'ai' | null>(null);
+  const activeTab: 'local' | 'ai' = userTab ?? popover.activeTab ?? 'local';
+
+  const handleTabChange = useCallback((tab: 'local' | 'ai') => {
+    setUserTab(tab);
+  }, []);
+
   const phonetic = termPopoverPhoneticDisplay(popover);
+  const hasAiExplanation = !!(popover.aiExplanation || (popover.source === 'ai' && popover.explanation?.trim()));
+
+  const localProviderLabel = popover.provider ? sourceBadgeLabel(popover.provider) : null;
+  const aiProviderLabel = popover.source === 'ai' && popover.provider ? sourceBadgeLabel(popover.provider) : null;
 
   return (
     <div
       data-term-popover="true"
       data-interactive="true"
-      className={`reader-term-popover reader-term-popover--framed relative ${popover.source === 'local' ? 'reader-term-popover--local' : 'reader-term-popover--ai'}`}
+      className="reader-term-popover reader-term-popover--framed relative reader-term-popover--local"
       style={{
         position: 'fixed',
         top: layout.top,
@@ -926,81 +980,93 @@ function TermExplanationPopover({
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="reader-term-popover-head" onPointerDown={onDragStart} title="拖拽移动">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-            <span className="reader-term-popover-title">
-              {popover.source === 'ai' ? 'AI 语境解释' : '本地查词'}
-            </span>
-            <div className="reader-term-popover-chip" title={popover.term}>
-              {truncateTermPreview(popover.term)}
-            </div>
-            <span className="reader-term-popover-phonetic">{phonetic}</span>
-            {popover.source === 'local' && popover.provider ? (
-              <span className="reader-term-popover-source-badge">{sourceBadgeLabel(popover.provider)}</span>
-            ) : null}
+      {/* Header with tabs */}
+      <div className="reader-term-popover-head flex-col gap-1.5" onPointerDown={onDragStart} title="拖拽移动">
+        {/* Top row: tabs + term info + actions */}
+        <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => handleTabChange('local')}
+              className={`reader-term-popover-tab ${activeTab === 'local' ? 'reader-term-popover-tab--active' : ''}`}
+            >
+              本地词典
+            </button>
+            <button
+              type="button"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={() => handleTabChange('ai')}
+              className={`reader-term-popover-tab ${activeTab === 'ai' ? 'reader-term-popover-tab--active' : ''}`}
+            >
+              AI 语境
+            </button>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
+            <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {popover.source === 'ai' ? <GripHorizontal className="pointer-events-none h-4 w-4 text-slate-400" aria-hidden /> : null}
-          <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
-            <RotateCcw className="h-3.5 w-3.5" />
-          </button>
-          <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onClose} className="reader-term-popover-icon-btn" aria-label="关闭">
-            <X className="h-4 w-4" />
-          </button>
+        {/* Bottom row: term chip + phonetic + source badge */}
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="reader-term-popover-chip" title={popover.term}>
+            {truncateTermPreview(popover.term)}
+          </div>
+          <span className="reader-term-popover-phonetic">{phonetic}</span>
+          {activeTab === 'local' && localProviderLabel ? (
+            <span className="reader-term-popover-source-badge">{localProviderLabel}</span>
+          ) : null}
+          {activeTab === 'ai' && aiProviderLabel ? (
+            <span className="reader-term-popover-source-badge">{aiProviderLabel}</span>
+          ) : null}
         </div>
       </div>
-      {popover.source === 'local' ? (
-        <DictionaryLookupCard
+
+      {/* Body */}
+      {activeTab === 'local' ? (
+        <LocalDictionaryContent popover={popover} />
+      ) : (
+        <AiContextContent
           popover={popover}
           isExplainingTerm={isExplainingTerm}
-          termAlreadyInVocabulary={termAlreadyInVocabulary}
-          onCopy={onCopy}
-          onSaveTerm={onSaveTerm}
-          onRegenerate={onRegenerate}
-          onClose={onClose}
+          onGenerate={onGenerateAi}
         />
-      ) : (
-        <>
-          <p className="reader-term-popover-sentence" title={popover.sentence}>
-            {popover.sentence}
-          </p>
-          <div className="reader-term-popover-body calm-scrollbar">
-            <MarkdownContent content={popover.explanation} />
-          </div>
-          <div className="reader-term-popover-footer">
-            {(popover.provider || popover.model || popover.generatedAt || popover.attribution) && (
-              <div className="reader-term-popover-meta">
-                {popover.provider ? <span>{popover.provider}</span> : null}
-                {popover.model ? <span>{popover.model}</span> : null}
-                {popover.generatedAt ? <span>{new Date(popover.generatedAt).toLocaleString('zh-CN')}</span> : null}
-                {popover.attribution ? <span>{popover.attribution}</span> : null}
-              </div>
-            )}
-            <div className="reader-term-popover-actions">
-              <button type="button" onClick={onCopy} className="btn-secondary px-3 py-1.5 text-xs">
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
-                复制解释
-              </button>
-              {termAlreadyInVocabulary ? (
-                <span className="reader-term-popover-vocab-status" role="status">
-                  已在生词本
-                </span>
-              ) : (
-                <button type="button" onClick={onSaveTerm} className="btn-success px-3 py-1.5 text-xs">
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-                  加入生词本
-                </button>
-              )}
-              <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent px-3 py-1.5 text-xs">
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                {isExplainingTerm ? '生成中...' : '重新生成'}
-              </button>
-            </div>
-          </div>
-        </>
       )}
+
+      {/* Footer */}
+      <div className="reader-term-popover-footer">
+        <div className="reader-term-popover-actions">
+          <button type="button" onClick={onCopy} className="btn-secondary px-2.5 py-1.5 text-xs">
+            <Copy className="mr-1 h-3.5 w-3.5" />
+            复制
+          </button>
+          {termAlreadyInVocabulary ? (
+            <span className="reader-term-popover-vocab-status" role="status">已在生词本</span>
+          ) : (
+            <button type="button" onClick={() => onSaveTerm(activeTab)} className="btn-success px-2.5 py-1.5 text-xs">
+              <BookOpen className="mr-1 h-3.5 w-3.5" />
+              加入生词本
+            </button>
+          )}
+          {activeTab === 'ai' && !hasAiExplanation ? (
+            <button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs">
+              <Sparkles className="mr-1 h-3.5 w-3.5" />
+              {isExplainingTerm ? '生成中...' : '生成 AI 语境解释'}
+            </button>
+          ) : null}
+          {activeTab === 'ai' && hasAiExplanation ? (
+            <button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs">
+              <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              {isExplainingTerm ? '生成中...' : '重新生成'}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
       <button
         type="button"
         className="reader-term-popover-resize"
@@ -2557,7 +2623,7 @@ export function Reader() {
     showNotice('已清空精读正文');
   }, [activeSentence, panelState, upsertSentenceNote]);
 
-  const handleAddTerm = useCallback(async (term?: string) => {
+  const handleAddTerm = useCallback(async (term?: string, sourceOverride?: 'local' | 'ai') => {
     if (!activeSentence || !selectedDoc) {
       return;
     }
@@ -2569,12 +2635,13 @@ export function Reader() {
       return;
     }
 
-    const isAiContext = termPopover?.source === 'ai';
+    const sourceTypeFromOverride = sourceOverride ?? (termPopover?.source === 'ai' ? 'ai' : 'local');
+    const isAiContext = sourceTypeFromOverride === 'ai';
+
+    const aiExplanation = termPopover?.aiExplanation || (termPopover?.source === 'ai' ? termPopover.explanation : '');
     const contextualMeaning = isAiContext
-      ? termPopover.explanation
-      : termExplanation && !termExplanation.includes('本地词典')
-        ? termExplanation
-        : undefined;
+      ? (aiExplanation || termExplanation)
+      : (termExplanation && !termExplanation.includes('本地词典') ? termExplanation : undefined);
 
     const sourceType: WordEntry['sourceType'] = isAiContext ? 'ai_context' : 'local_dictionary';
     const dictionaryProvider = isAiContext
@@ -2587,14 +2654,13 @@ export function Reader() {
       articleId: selectedDoc.id,
       sourceArticleTitle: selectedDoc.title,
       sourceText: activeSentence.text,
-      sourceSentenceId: activeSentence.id,
       contextualMeaning,
       sourceType,
       dictionaryProvider,
       aiContextMetadata: isAiContext ? {
-        provider: termPopover?.model ? `AI (${termPopover.model})` : 'AI',
-        model: termPopover?.model,
-        generatedAt: termPopover?.generatedAt || new Date().toISOString(),
+        provider: termPopover?.aiModel || termPopover?.model ? `AI (${termPopover.aiModel || termPopover.model})` : 'AI',
+        model: termPopover?.aiModel || termPopover?.model,
+        generatedAt: termPopover?.aiGeneratedAt || termPopover?.generatedAt || new Date().toISOString(),
       } : undefined,
     });
 
@@ -2852,6 +2918,9 @@ export function Reader() {
 
     const range = selectedTermRangeRef.current ?? selectedTermRange;
     const existingExplanation = findExistingTermExplanation(term, range);
+
+    // Populate AI data from cache if available
+    let aiData: Partial<TermPopoverState> = {};
     if (existingExplanation) {
       let existingAnnotation = findExistingTermAnnotation(term, range);
       if (selectedDoc && range && !findExistingTermAnnotation(term, range)) {
@@ -2880,74 +2949,85 @@ export function Reader() {
         existingAnnotation = storage.upsertTermAnnotation({ ...existingAnnotation, ...phoneticInfo });
         setTermAnnotations(storage.getTermAnnotations());
       }
-      openTermPopover({
-        term,
-        explanation: existingExplanation,
-        source: 'ai',
-        sentence: activeSentence.text,
-        annotation: existingAnnotation ?? undefined,
+      aiData = {
+        aiExplanation: existingExplanation,
+        aiAnnotation: existingAnnotation ?? undefined,
+        aiProvider: existingAnnotation?.provider ?? storage.getAiSettings().provider,
+        aiModel: existingAnnotation?.model ?? storage.getAiSettings().model,
+        aiGeneratedAt: existingAnnotation?.updatedAt ?? existingAnnotation?.createdAt,
         ...phoneticInfo,
-        provider: existingAnnotation?.provider ?? storage.getAiSettings().provider,
-        model: existingAnnotation?.model ?? storage.getAiSettings().model,
-        generatedAt: existingAnnotation?.updatedAt ?? existingAnnotation?.createdAt,
-      }, range);
-      showNotice('已复用之前保存的 AI 语境解释。');
-      return;
+      };
     }
 
-    setIsExplainingTerm(true);
-    showNotice('正在解释词义...');
-
-    try {
-      const explanation = await explainTermInSentence(term, activeSentence.text, selectedDoc?.content);
-      const aiSettings = storage.getAiSettings();
-      const phoneticInfo = resolveTermPhonetic({ term, aiExplanation: explanation });
-      const savedAnnotation = storage.upsertTermAnnotation({
-        id: `term_annotation_${Date.now()}`,
-        sourceArticleId: selectedDoc?.id ?? '',
-        sourceArticleTitle: selectedDoc?.title,
-        sentenceId: activeSentence.id,
-        sentence: activeSentence.text,
-        selectedText: term,
-        startOffset: range?.start,
-        endOffset: range?.end,
-        aiExplanation: explanation,
-        ...phoneticInfo,
-        provider: aiSettings.provider,
-        model: aiSettings.model,
-        createdAt: new Date().toISOString(),
-      });
-      setTermAnnotations(storage.getTermAnnotations());
-      if (range) {
-        setStableTermSelection(activeSentence, { start: savedAnnotation.startOffset ?? range.start, end: savedAnnotation.endOffset ?? range.end });
+    if (termPopover) {
+      // Popover already open — update in-place, keep position
+      if (existingExplanation) {
+        showNotice('已复用之前保存的 AI 语境解释。');
       }
+      setTermPopover((prev) => prev ? {
+        ...prev,
+        ...aiData,
+        activeTab: 'ai',
+      } : prev);
+    } else {
+      // No popover open — open one with local data, then switch to AI tab
+      const lookup = await lookupLocalTermDetailedAsync(term);
+      const explanation = formatLocalDictionaryEntry(lookup);
+      const phoneticInfo = lookup.entry
+        ? {
+            phonetic: lookup.entry.phonetic || lookup.entry.ipa || undefined,
+            ipa: lookup.entry.ipa || undefined,
+            pronunciation: lookup.entry.pronunciation || undefined,
+          }
+        : resolveTermPhonetic({ term });
       setTermExplanation(explanation);
       openTermPopover({
         term,
         explanation,
-        source: 'ai',
+        source: 'local',
+        activeTab: 'ai',
         sentence: activeSentence.text,
-        annotation: savedAnnotation,
-        ...resolveTermPhonetic({ term, annotation: savedAnnotation, aiExplanation: explanation }),
-        provider: savedAnnotation.provider,
-        model: savedAnnotation.model,
-        generatedAt: savedAnnotation.updatedAt ?? savedAnnotation.createdAt,
+        provider: lookup.provider,
+        attribution: lookup.attribution,
+        localLookup: lookup,
+        ...phoneticInfo,
+        ...aiData,
       }, range);
-    } catch (error) {
-      showNotice(error instanceof Error ? error.message : '词义解释失败，请稍后重试。');
-    } finally {
-      setIsExplainingTerm(false);
+      if (existingExplanation) {
+        showNotice('已复用之前保存的 AI 语境解释。');
+      }
     }
-  }, [activeSentence, findExistingTermAnnotation, findExistingTermExplanation, isExplainingTerm, openTermPopover, selectedDoc, selectedTermRange, selectedTermText, setStableTermSelection]);
+  }, [activeSentence, findExistingTermAnnotation, findExistingTermExplanation, isExplainingTerm, openTermPopover, selectedDoc, selectedTermRange, selectedTermText, termPopover]);
 
-  const handleRegenerateTermExplanation = useCallback(async () => {
-    if (!activeSentence || !selectedDoc || !termPopover || isExplainingTerm) {
+  const handleCopyTermExplanation = useCallback(() => {
+    if (!termPopover) {
+      return;
+    }
+    void navigator.clipboard?.writeText([termPopover.term, termPopover.explanation].join('\n\n'));
+    showNotice('已复制词义解释');
+  }, [termPopover]);
+
+  const handleSaveTermFromPopover = useCallback((sourceType: 'local' | 'ai') => {
+    if (!termPopover) {
+      return;
+    }
+    const isAiContext = sourceType === 'ai';
+    const explanation = isAiContext
+      ? (termPopover.aiExplanation || termPopover.explanation)
+      : termPopover.explanation;
+    setTermExplanation(explanation);
+    handleAddTerm(termPopover.term, isAiContext ? 'ai' : 'local');
+  }, [handleAddTerm, termPopover]);
+
+  // Generate AI explanation for popover in-place (does not replace the popover)
+  const handleGenerateAiForPopover = useCallback(async () => {
+    if (!termPopover || !activeSentence || !selectedDoc || isExplainingTerm) {
       return;
     }
 
     const range = selectedTermRangeRef.current ?? selectedTermRange;
     setIsExplainingTerm(true);
-    showNotice('正在重新生成词义解释...');
+    showNotice('正在生成 AI 语境解释...');
 
     try {
       const explanation = await explainTermInSentence(termPopover.term, activeSentence.text, selectedDoc.content);
@@ -2970,40 +3050,25 @@ export function Reader() {
       });
       setTermAnnotations(storage.getTermAnnotations());
       setTermExplanation(explanation);
-      openTermPopover({
-        term: savedAnnotation.selectedText,
-        explanation,
-        source: 'ai',
-        sentence: activeSentence.text,
-        annotation: savedAnnotation,
-        ...resolveTermPhonetic({ term: savedAnnotation.selectedText, annotation: savedAnnotation, aiExplanation: explanation }),
-        provider: savedAnnotation.provider,
-        model: savedAnnotation.model,
-        generatedAt: savedAnnotation.updatedAt ?? savedAnnotation.createdAt,
-      }, range);
-      showNotice('已重新生成 AI 语境解释');
+
+      // Update popover in-place: keep local data, add AI fields, switch to AI tab
+      setTermPopover((prev) => prev ? {
+        ...prev,
+        aiExplanation: explanation,
+        aiAnnotation: savedAnnotation,
+        aiProvider: savedAnnotation.provider,
+        aiModel: savedAnnotation.model,
+        aiGeneratedAt: savedAnnotation.updatedAt ?? savedAnnotation.createdAt,
+        activeTab: 'ai',
+      } : prev);
+      setVocabRev((n) => n + 1);
+      showNotice('已生成 AI 语境解释');
     } catch (error) {
-      showNotice(error instanceof Error ? error.message : '重新生成失败，请稍后重试。');
+      showNotice(error instanceof Error ? error.message : '生成失败，请稍后重试。');
     } finally {
       setIsExplainingTerm(false);
     }
-  }, [activeSentence, isExplainingTerm, openTermPopover, selectedDoc, selectedTermRange, termPopover]);
-
-  const handleCopyTermExplanation = useCallback(() => {
-    if (!termPopover) {
-      return;
-    }
-    void navigator.clipboard?.writeText([termPopover.term, termPopover.explanation].join('\n\n'));
-    showNotice('已复制词义解释');
-  }, [termPopover]);
-
-  const handleSaveTermFromPopover = useCallback(() => {
-    if (!termPopover) {
-      return;
-    }
-    setTermExplanation(termPopover.explanation);
-    handleAddTerm(termPopover.term);
-  }, [handleAddTerm, termPopover]);
+  }, [activeSentence, isExplainingTerm, selectedDoc, selectedTermRange, termPopover]);
 
   const handleOpenTermTools = useCallback(() => {
     if (!selectedTermText.trim()) {
@@ -4150,13 +4215,14 @@ export function Reader() {
       {termPopover && termPopoverLayout
         ? createPortal(
             <TermExplanationPopover
+              key={`${termPopover.term}\x01${termPopover.sentence}`}
               popover={termPopover}
               layout={termPopoverLayout}
               isExplainingTerm={isExplainingTerm}
               termAlreadyInVocabulary={termPopoverTermInVocabulary}
               onCopy={handleCopyTermExplanation}
               onSaveTerm={handleSaveTermFromPopover}
-              onRegenerate={handleRegenerateTermExplanation}
+              onGenerateAi={handleGenerateAiForPopover}
               onClose={closeTermPopover}
               onResetPosition={resetTermPopoverPosition}
               onDragStart={handleTermPopoverDragStart}

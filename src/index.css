@@ -404,6 +404,14 @@
     @apply mt-auto shrink-0 border-t border-slate-200/50 pt-1.5 dark:border-white/10;
   }
 
+  .reader-term-popover-tab {
+    @apply rounded-md border border-transparent px-2.5 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-slate-200;
+  }
+
+  .reader-term-popover-tab--active {
+    @apply border-slate-200/70 bg-white/70 text-slate-900 shadow-sm dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-50;
+  }
+
   .dictionary-lookup-card {
     @apply flex min-h-0 flex-1 flex-col gap-1.5;
   }
@@ -446,6 +454,20 @@
 
   .dictionary-lookup-example {
     @apply rounded-md bg-white/55 px-2 py-1 text-[11px] leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
+  }
+
+  .vocab-detail-sticky-header {
+    @apply sticky z-30 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/85 dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)];
+  }
+
+  .vocab-detail-sticky-header {
+    top: 64px;
+  }
+
+  @media (max-width: 767px) {
+    .vocab-detail-sticky-header {
+      @apply flex-col;
+    }
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {

@@ -1,6 +1,22 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
-## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（本轮交付）
+## v0.4.2-r7 Dictionary UX Stabilization（本轮交付）
+
+**日期：** 2026-05-14
+
+**范围：** Reader 查词 popover 支持 Local / AI tabs、Vocabulary Detail sticky header + 两栏布局、AI 不再覆盖 Local、没有 AI 时不显示空 AI 区域、source badge 统一。
+
+| 能力 | 说明 |
+|------|------|
+| Reader Popover Local / AI tabs | popover 内做 tab 切换，默认 Local tab，不自动调用 AI；AI tab 有缓存直接显示，无缓存显示生成按钮 |
+| AI 不覆盖 Local | `TermExplanationPopover` 重写为 tab 结构，`handleExplainTerm` 改 in-place 更新，不再替换 popover |
+| Vocabulary Detail sticky header | word / phonetic / badges / actions 横向排列，sticky 悬浮在顶部，滚动时一直可见 |
+| Vocabulary Detail 两栏布局 | 同时有本地词典和 AI 语境时左右两栏显示；只有本地时全宽只显示本地；只有 AI 时全宽只显示 AI |
+| 无空 AI 区域 | 没有 AI 语境的词条不显示 AI 空卡片（`hasAi` flag guard） |
+| Source badge 统一 | ECDICT / Built-in / Imported / AI 语境 / Manual；支持双 badge（ECDICT + AI 语境） |
+| 工程 | `APP_VERSION` = `0.4.2-r7`；`package.json` = `0.4.2-alpha.6` |
+
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（已验收通过）
 
 **日期：** 2026-05-14
 

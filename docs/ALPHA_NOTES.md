@@ -6,6 +6,17 @@
 
 ---
 
+## v0.4.2-r7 Dictionary UX Stabilization
+
+- **原因**：v0.4.2-r6 人工验收核心功能通过，但 Dictionary UX 有明显问题：AI 语境解释覆盖/替代本地查词卡；Vocabulary Detail 顶部信息滚动消失、右侧 Metadata/Actions 卡片笨重；没有 AI 语境解释的词条仍然显示空 AI 区域。
+- **处理**：
+  - Reader `TermExplanationPopover` 重写为 tab 结构（Local / AI tabs），`LocalDictionaryContent` + `AiContextContent` 组件分离。`handleExplainTerm` 改 in-place 更新，不再替换 popover。
+  - `handleAddTerm` 根据 activeTab 区分 sourceType（local_dictionary / ai_context）。
+  - VocabularyDetail 新增 `vocab-detail-sticky-header`：word / phonetic / badges / actions 横向排列，sticky 悬浮。去掉右侧 Metadata / Actions 大卡片 sidebar。
+  - VocabularyDetail 两栏布局：同时有本地和 AI 时 `lg:grid-cols-2`；只有本地/只有 AI/都没有时独立全宽显示，`hasAi` flag guard 确保无 AI 不显示空区域。
+  - VocabularyDetail + Vocabulary 列表 source badge 统一：ECDICT / Built-in / Imported / AI 语境 / Manual，支持双 badge。
+- **保留**：v0.4.2-r6 所有能力（async ECDICT lookup、auto-open local lookup、Vocabulary sourceType、normalizeTerm、空状态 debug 等）。
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
 
 - **原因**：v0.4.2-r5 人工验收通过，但测试发现 ECDICT 查词覆盖率严重不足：完整 ECDICT 已导入 77 万+ 词条，但 Reader 中查 `climate`、`evidence`、`significant`、`conservationists`、`butterflies` 等词均查不出来（只有 `studies`、`changing` 等碰巧命中 built-in 词典的词能查到）。根因是本地查词走 sync 路径（`lookupDictionarySync`），而 ECDICT IndexedDB 是 async provider，`lookupSync` 返回 null，导致 ECDICT 从未被查询。此外，用户选词流程太繁琐（需激活句子→选词→点按钮），Vocabulary 也没有区分本地词典生词和 AI 语境生词。

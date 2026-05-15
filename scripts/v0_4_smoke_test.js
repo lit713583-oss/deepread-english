@@ -77,7 +77,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r6');
+  mustInclude('src/lib/version.ts', '0.4.2-r7');
   mustInclude('src/pages/Settings.tsx', 'ECDICT Local Dictionary Engine');
   mustInclude('src/pages/Settings.tsx', 'Custom Small Dictionary Import');
   mustInclude('src/pages/Settings.tsx', '检测到这像是 ECDICT CSV');
@@ -102,7 +102,10 @@ try {
 
   mustInclude('src/pages/Reader.tsx', '本地查词');
   mustInclude('src/pages/Reader.tsx', 'reader-sticky-header');
-  mustInclude('src/pages/Reader.tsx', 'DictionaryLookupCard');
+  mustInclude('src/pages/Reader.tsx', 'LocalDictionaryContent');
+  mustInclude('src/pages/Reader.tsx', 'AiContextContent');
+  mustInclude('src/pages/Reader.tsx', 'reader-term-popover-tab');
+  mustInclude('src/pages/Reader.tsx', 'handleGenerateAiForPopover');
   // v0.4.2-r6: async ECDICT lookup path
   mustInclude('src/lib/localDictionary.ts', 'lookupLocalTermDetailedAsync');
   mustInclude('src/lib/localDictionary.ts', 'getVocabularyPatchFromLocalDictionaryAsync');

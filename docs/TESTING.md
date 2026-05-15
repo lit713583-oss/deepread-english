@@ -2,7 +2,50 @@
 
 Use this checklist before tagging a local MVP build.
 
-## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试 — 结果不填）
+## v0.4.2-r7 Dictionary UX Stabilization（手动测试 — 结果不填）
+
+### Reader Popover Local / AI Tabs
+- [ ] 选中单词或词组后自动打开 popover，默认显示"本地词典"tab。
+- [ ] 点击"AI 语境"tab 不会丢失本地词典内容。
+- [ ] AI 未生成时，AI tab 显示"生成 AI 语境解释"按钮，不自动请求。
+- [ ] 点击"生成 AI 语境解释"后，同一 popover 内显示 AI 结果。
+- [ ] 生成后可在 Local / AI 两个 tab 之间自由切换。
+- [ ] 已生成 AI 的 term 再次打开时可直接显示缓存结果。
+- [ ] Local tab 查不到词时显示 empty state，引导用户切到 AI tab。
+- [ ] "加入生词本"区分 tab：Local tab 加入为 local_dictionary，AI tab 加入为 ai_context。
+- [ ] Popover drag / resize / position lock 不因 tab 切换而破坏。
+
+### AI 不自动触发
+- [ ] 选词后只打开 Local tab，不自动调用 AI。
+- [ ] 切换文章、滚动、resize 等操作不触发 AI。
+- [ ] 只在用户主动点击"生成 AI 语境解释"时才调用 AI。
+
+### Vocabulary Detail Sticky Header
+- [ ] Vocabulary Detail 页滚动时 word / phonetic / badges / actions 一直在顶部可见。
+- [ ] Sticky header 不遮挡顶部导航栏。
+- [ ] 操作按钮横向排列（标为已掌握、标为学习中、标记需复习、删除词条）。
+- [ ] 桌面端横向排布；窄屏时可以换行。
+
+### Vocabulary Detail 本地词典和 AI 语境左右两栏
+- [ ] 同时有本地词典和 AI 语境的词条，详情页左右两栏显示。
+- [ ] 只有本地词典的词条，全宽显示本地词典，不显示 AI 空区域。
+- [ ] 只有 AI 语境的词条，全宽显示 AI 语境，并显示原文句子。
+- [ ] 都没有的词条，显示基础手动词条信息。
+- [ ] AI 语境区域显示原文句子、AI Markdown 解释、provider/model/generatedAt。
+
+### Source Badge 统一
+- [ ] 本地词典来源显示 ECDICT / Built-in / Imported。
+- [ ] AI 语境来源显示"AI 语境"。
+- [ ] 同时有本地词典和 AI 语境的词条显示两个 badge。
+- [ ] 旧数据没有 sourceType 时不崩溃。
+
+### 回归
+- [ ] ECDICT 查词仍可用。
+- [ ] 文章切换正常。
+- [ ] 阅读进度保存正常。
+- [ ] Popover drag / resize / position lock 正常。
+
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）
 - [ ] 导入完整 ECDICT CSV 后，Reader 中选中 `climate` → 松开后自动打开本地查词 → 命中 ECDICT。
@@ -37,6 +80,59 @@ Use this checklist before tagging a local MVP build.
 - [ ] Reader 文章切换稳定。
 - [ ] 本地查词 popover drag/resize/position lock 正常。
 - [ ] Backup 导出包含新字段（sourceType / dictionaryProvider / aiContextMetadata）。
+
+### v0.4.2-r6 人工验收结果
+
+- [x] ECDICT 完整词库仍可用
+  - 结果：通过
+  - 问题：Settings 显示完整 ECDICT 已导入，entries / aliases 正常。
+
+- [x] Reader 本地查词改为 async provider 后可命中 ECDICT
+  - 结果：通过
+  - 问题：climate / evidence / significant / studies / changing / populations 等可命中 ECDICT 或正确 fallback。
+
+- [x] ECDICT alias 查询正常
+  - 结果：通过
+  - 问题：studies / studied / studying 可命中 study，changing 可命中 change，populations 可命中 population。
+
+- [x] 点击句子只激活，不自动查词
+  - 结果：通过
+  - 问题：无
+
+- [x] active sentence 内单击 word 后自动打开本地查词
+  - 结果：通过
+  - 问题：无
+
+- [x] active sentence 内拖选 phrase 后自动打开本地查词
+  - 结果：通过
+  - 问题：无
+
+- [x] 本地查词不会自动调用 AI
+  - 结果：通过
+  - 问题：只有点击 AI 语境解释按钮后才调用 AI。
+
+- [x] 本地词典加入生词本后显示来源 badge
+  - 结果：通过
+  - 问题：Vocabulary 中能区分 ECDICT / Built-in / Imported 等来源。
+
+- [x] AI 语境解释加入生词本后显示 AI 语境来源
+  - 结果：通过
+  - 问题：AI 语境词条保留原文句子和 AI 解释内容。
+
+- [x] Popover drag / resize 回归正常
+  - 结果：通过
+  - 问题：无
+
+- [x] 文章切换和阅读进度回归正常
+  - 结果：通过
+  - 问题：无
+
+### v0.4.2-r6 验收结论
+
+- 结论：通过
+- 是否建议打 tag：暂不打 tag
+- 下一步：v0.4.2-r7 Dictionary UX Stabilization
+- 备注：r6 修复了 ECDICT async provider 未被 Reader 查询的核心问题，并打通了"选词自动本地查词 → AI 语境解释 → 生词来源区分"的学习链路。
 
 ## v0.4.2-r4 ECDICT BOM and IndexedDB KeyPath（手动测试 — 结果不填）
 

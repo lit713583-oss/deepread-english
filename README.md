@@ -1,6 +1,13 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.5` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r6`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.6` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r7`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.2-r7 Dictionary UX Stabilization
+
+- **Reader popover Local / AI tabs**: the term explanation popover now has tab-based navigation (Local Dictionary / AI Context). The Local tab always preserves local dictionary results. The AI tab shows cached explanations or a generate button — AI is never called automatically. Switching tabs never covers or replaces content.
+- **Vocabulary Detail sticky header**: word, phonetic, level/status/source badges, timestamps, and action buttons (master/learning/review/delete) are now in a frosted sticky header bar that stays visible while scrolling. The old right-side Metadata/Actions sidebar cards are removed.
+- **Vocabulary Detail two-column layout**: when a word has both local dictionary data and AI context, they display side-by-side. Local-only words show full-width local dictionary. AI-only words show full-width AI context with source sentence. Words with no AI context no longer show an empty AI placeholder.
+- **Unified source badges**: ECDICT / Built-in / Imported / AI 语境 / Manual. Words with both local dictionary and AI context show both badges.
 
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
 

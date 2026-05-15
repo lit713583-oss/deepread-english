@@ -1,6 +1,14 @@
 # Roadmap
 
-## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（当前）— 待人工验收
+## v0.4.2-r7 Dictionary UX Stabilization（当前）
+
+- **Reader 查词 Popover Local / AI tabs**：popover 内做 tab 切换（本地词典 / AI 语境），不再覆盖/替代本地查词卡。默认自动查词打开 Local tab，不自动调用 AI。AI tab 有缓存直接显示，无缓存显示生成按钮。生成后同一 popover 内可自由切换。
+- **Vocabulary Detail sticky header**：word / phonetic / badges / actions 横向排列，悬浮在页面顶部，滚动时一直可见。去掉右侧 Metadata / Actions 大卡片。
+- **Vocabulary Detail 本地词典 + AI 语境左右两栏**：同时有本地词典和 AI 语境时左右两栏显示；只有本地时全宽只显示本地；只有 AI 时全宽只显示 AI（含原文句子）；没有 AI 不显示空 AI 区域。
+- **Source badge 统一**：ECDICT / Built-in / Imported / AI 语境 / Manual。同时有本地词典和 AI 语境的词条显示两个 badge。旧数据无 sourceType 不崩溃。
+- **工程**：`APP_VERSION` = `0.4.2-r7`；`package.json` = `0.4.2-alpha.6`。
+
+## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（已验收通过）
 
 - **ECDICT 查词覆盖率修复**：本地查词改用 async `lookupDictionary`（含 IndexedDB ECDICT），之前 sync 路径只查 built-in + imported。
 - **选词松开自动打开本地查词**：active sentence 内选词/拖词 mouseup 后自动打开 local dictionary popover，无需再点"本地查词"。不自动调用 AI。

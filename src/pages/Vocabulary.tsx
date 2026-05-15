@@ -97,25 +97,44 @@ const providerBadgeLabels: Record<string, string> = {
 function renderSourceBadge(word: WordEntry) {
   const sourceType = word.sourceType || (word.aiExplanation || word.contextualMeaning ? 'ai_context' : 'local_dictionary');
   const provider = word.dictionaryProvider || '';
+  const badges: Array<{ label: string; styleClass: string }> = [];
 
-  let label: string;
-  let styleClass: string;
+  // Dictionary provider badge (for local_dictionary or when provider is known)
+  if (provider && providerBadgeLabels[provider] && provider !== 'ai') {
+    badges.push({
+      label: providerBadgeLabels[provider],
+      styleClass: sourceBadgeStyles.local_dictionary,
+    });
+  } else if (sourceType === 'local_dictionary' && !provider) {
+    badges.push({ label: '词典', styleClass: sourceBadgeStyles.local_dictionary });
+  }
 
-  if (sourceType === 'ai_context') {
-    label = 'AI 语境';
-    styleClass = sourceBadgeStyles.ai_context;
-  } else if (provider && providerBadgeLabels[provider]) {
-    label = providerBadgeLabels[provider];
-    styleClass = provider === 'ai' ? sourceBadgeStyles.ai_context : sourceBadgeStyles.local_dictionary;
-  } else {
-    label = sourceType === 'manual' ? 'Manual' : '词典';
-    styleClass = sourceBadgeStyles[sourceType] || sourceBadgeStyles.local_dictionary;
+  // AI context badge
+  if (sourceType === 'ai_context' || word.aiExplanation || word.contextualMeaning) {
+    badges.push({ label: 'AI 语境', styleClass: sourceBadgeStyles.ai_context });
+  }
+
+  // Manual / Imported badges
+  if (sourceType === 'manual') {
+    badges.push({ label: 'Manual', styleClass: sourceBadgeStyles.manual });
+  }
+  if (sourceType === 'imported') {
+    badges.push({ label: 'Imported', styleClass: sourceBadgeStyles.imported });
+  }
+
+  // Fallback for old data without sourceType
+  if (!badges.length) {
+    badges.push({ label: '词典', styleClass: sourceBadgeStyles.local_dictionary });
   }
 
   return (
-    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${styleClass}`}>
-      {label}
-    </span>
+    <>
+      {badges.map((badge, idx) => (
+        <span key={idx} className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${badge.styleClass}`}>
+          {badge.label}
+        </span>
+      ))}
+    </>
   );
 }
 

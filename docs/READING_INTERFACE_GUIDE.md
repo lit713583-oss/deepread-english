@@ -16,6 +16,14 @@ src/pages/
 
 ---
 
+## v0.4.2-r7 Dictionary UX Stabilization
+
+- **Reader 查词 Popover Local / AI tabs**：`TermExplanationPopover` 重写为 tab 结构，`LocalDictionaryContent` 和 `AiContextContent` 组件分离。默认 Local tab，AI tab 有缓存直接显示，无缓存显示生成按钮。AI 生成后同一 popover 内可自由切换，不再覆盖本地查词卡。
+- **Vocabulary Detail sticky header**：新增 `vocab-detail-sticky-header` CSS 类，word / phonetic / badges / actions 横向排列，sticky 悬浮在页面顶部（top: 64px），滚动时一直可见。去掉右侧 Metadata / Actions 大卡片 sidebar。
+- **Vocabulary Detail 两栏布局**：同时有本地词典和 AI 语境时 `lg:grid-cols-2` 左右两栏；只有本地时全宽只显示本地；只有 AI 时全宽只显示 AI（含原文句子 + provider/model/generatedAt）；`hasAi` flag guard 确保无 AI 不显示空区域。
+- **Source badge 统一**：ECDICT / Built-in / Imported / AI 语境 / Manual。同时有本地和 AI 时显示双 badge。
+- **handleAddTerm**：根据 activeTab 区分 sourceType（local_dictionary / ai_context），`handleGenerateAiForPopover` 替代 `handleRegenerateTermExplanation`。
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split
 
 - **ECDICT 查词覆盖率修复**：本地查词改用 async `lookupLocalTermDetailedAsync` → `lookupDictionary`（含 IndexedDB ECDICT provider），修复 sync 路径不查 ECDICT 的 bug。
