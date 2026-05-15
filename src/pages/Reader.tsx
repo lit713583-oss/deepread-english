@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, Copy, GripHorizontal, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
@@ -110,10 +110,22 @@ const TERM_POPOVER_SESSION_SIZE_KEY = 'deepread.termPopoverSessionSize';
 
 type TermPopoverLayout = { top: number; left: number; width: number; height: number };
 
-function getTermPopoverSizeLimits() {
+function getTermPopoverSizeLimits(source: TermPopoverState['source'] = 'ai') {
   if (typeof window === 'undefined') {
-    return { minW: 380, minH: 320, maxW: 640, maxH: 800 };
+    return source === 'local'
+      ? { minW: 400, minH: 300, maxW: 480, maxH: 560 }
+      : { minW: 380, minH: 320, maxW: 640, maxH: 800 };
   }
+
+  if (source === 'local') {
+    return {
+      minW: Math.min(400, window.innerWidth - 32),
+      minH: 300,
+      maxW: Math.min(480, window.innerWidth - 32),
+      maxH: Math.min(560, Math.floor(window.innerHeight * 0.7), window.innerHeight - 80),
+    };
+  }
+
   return {
     minW: 380,
     minH: 320,
@@ -135,7 +147,7 @@ function readTermPopoverSessionSize(): Pick<TermPopoverLayout, 'width' | 'height
     if (typeof parsed.width !== 'number' || typeof parsed.height !== 'number') {
       return null;
     }
-    const limits = getTermPopoverSizeLimits();
+    const limits = getTermPopoverSizeLimits('ai');
     if (
       parsed.width < limits.minW ||
       parsed.width > limits.maxW ||
@@ -158,10 +170,19 @@ function writeTermPopoverSessionSize(size: Pick<TermPopoverLayout, 'width' | 'he
   }
 }
 
-function getTermPopoverDefaultDimensions(): Pick<TermPopoverLayout, 'width' | 'height'> {
+function getTermPopoverDefaultDimensions(source: TermPopoverState['source'] = 'ai'): Pick<TermPopoverLayout, 'width' | 'height'> {
   if (typeof window === 'undefined') {
-    return { width: 460, height: 480 };
+    return source === 'local' ? { width: 440, height: 420 } : { width: 460, height: 480 };
   }
+
+  if (source === 'local') {
+    const limits = getTermPopoverSizeLimits('local');
+    return {
+      width: Math.max(limits.minW, Math.min(440, limits.maxW)),
+      height: Math.max(limits.minH, Math.min(420, limits.maxH)),
+    };
+  }
+
   const fromSession = readTermPopoverSessionSize();
   if (fromSession) {
     return fromSession;
@@ -171,12 +192,12 @@ function getTermPopoverDefaultDimensions(): Pick<TermPopoverLayout, 'width' | 'h
   const maxAllowedW = Math.min(560, vw - 32);
   const width = Math.max(420, Math.min(maxAllowedW, 460));
   const maxContentH = Math.min(480, vh * 0.72, vh - 80);
-  const height = Math.max(320, Math.min(maxContentH, getTermPopoverSizeLimits().maxH));
+  const height = Math.max(320, Math.min(maxContentH, getTermPopoverSizeLimits('ai').maxH));
   return { width, height };
 }
 
-function clampTermPopoverLayout(layout: TermPopoverLayout): TermPopoverLayout {
-  const { minW, minH, maxW, maxH } = getTermPopoverSizeLimits();
+function clampTermPopoverLayout(layout: TermPopoverLayout, source: TermPopoverState['source'] = 'ai'): TermPopoverLayout {
+  const { minW, minH, maxW, maxH } = getTermPopoverSizeLimits(source);
   const w = Math.min(maxW, Math.max(minW, layout.width));
   const h = Math.min(maxH, Math.max(minH, layout.height));
   const pad = 8;
@@ -264,15 +285,6 @@ function getParagraphs(article: Document): string[] {
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean);
-}
-
-function timeValue(iso?: string): number {
-  if (!iso) {
-    return 0;
-  }
-
-  const value = new Date(iso).getTime();
-  return Number.isNaN(value) ? 0 : value;
 }
 
 function createSentenceNote(params: {
@@ -522,6 +534,28 @@ function ChipList({ items }: { items?: string[] }) {
   );
 }
 
+function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: string; items?: string[]; variant?: 'chips' | 'lines' }) {
+  const clean = (items ?? []).map((item) => item.trim()).filter(Boolean);
+  if (!clean.length) return null;
+
+  return (
+    <section className="dictionary-lookup-section">
+      <p className="dictionary-lookup-section-title">{label}</p>
+      {variant === 'lines' ? (
+        <div className="space-y-1.5">
+          {clean.map((item) => (
+            <p key={item} className="dictionary-lookup-example">
+              {item}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <ChipList items={clean} />
+      )}
+    </section>
+  );
+}
+
 function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabulary, onCopy, onSaveTerm, onRegenerate, onClose }: {
   popover: TermPopoverState;
   isExplainingTerm: boolean;
@@ -531,61 +565,70 @@ function DictionaryLookupCard({ popover, isExplainingTerm, termAlreadyInVocabula
   onRegenerate: () => void;
   onClose: () => void;
 }) {
+  const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
   const lookup = popover.localLookup;
   const entry = lookup?.entry ?? null;
   const phonetic = termPopoverPhoneticDisplay(popover);
-  const sections = entry
-    ? [
-        ['常见搭配', entry.collocations],
-        ['例句', entry.examples],
-        ['同义词', entry.synonyms],
-        ['雅思替换', entry.ieltsReplacements],
-        ['反义词', entry.antonyms],
-        ['词族 / level / tags', [...entry.wordFamily, entry.level, ...entry.tags]],
-      ] as const
-    : [];
+  const sourceLabel = popover.provider ? sourceBadgeLabel(popover.provider) : null;
+  const supportItems = entry ? [...entry.wordFamily, entry.level, ...entry.tags] : [];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <p className="reader-term-popover-sentence" title={popover.sentence}>{popover.sentence}</p>
-      <div className="reader-term-popover-body calm-scrollbar space-y-3">
+    <div className="dictionary-lookup-card">
+      <div className="dictionary-lookup-context">
+        <p className={isSentenceExpanded ? 'dictionary-lookup-context-text' : 'dictionary-lookup-context-text line-clamp-2'} title={popover.sentence}>
+          {popover.sentence}
+        </p>
+        {popover.sentence.length > 120 ? (
+          <button type="button" onClick={() => setIsSentenceExpanded((current) => !current)} className="dictionary-lookup-context-toggle">
+            {isSentenceExpanded ? '收起句子' : '展开句子'}
+          </button>
+        ) : null}
+      </div>
+      <div className="reader-term-popover-body dictionary-lookup-body calm-scrollbar">
         {!entry ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/75 p-5 text-center dark:border-white/10 dark:bg-white/[0.035]">
+          <div className="dictionary-lookup-empty">
             <p className="text-base font-semibold text-slate-900 dark:text-slate-50">本地词典未收录</p>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">查询词 {lookup?.query || popover.term} 暂无本地释义，可手动触发 AI 语境解释。</p>
+            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+              {lookup?.query || popover.term} 暂无本地释义，可使用 AI 语境解释。
+            </p>
+            <button type="button" onClick={onRegenerate} disabled={isExplainingTerm} className="btn-accent mt-4 px-4 py-2 text-sm">
+              <RefreshCw className="mr-1.5 h-4 w-4" />
+              {isExplainingTerm ? '生成中...' : 'AI 语境解释'}
+            </button>
           </div>
         ) : (
           <>
-            <section className="rounded-2xl border border-slate-200/65 bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.045]">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="min-w-0 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">{entry.word}</h3>
-                {lookup?.query && lookup.query.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">查询：{lookup.query}</span> : null}
-                {entry.lemma && entry.lemma.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">原形：{entry.lemma}</span> : null}
-                <span className="status-chip">{matchTypeLabel(lookup?.matchType)}</span>
-                {entry.partOfSpeech ? <span className="status-chip">{entry.partOfSpeech}</span> : null}
+            <section className="dictionary-lookup-definition">
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">{entry.word}</h3>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    {lookup?.query && lookup.query.toLowerCase() !== entry.word.toLowerCase() ? <span className="status-chip">查询：{lookup.query}</span> : null}
+                    {entry.lemma ? <span className="status-chip">原形：{entry.lemma}</span> : null}
+                    <span className="status-chip">{matchTypeLabel(lookup?.matchType)}</span>
+                    {entry.partOfSpeech ? <span className="status-chip">{entry.partOfSpeech}</span> : null}
+                  </div>
+                </div>
+                {sourceLabel ? <span className="reader-term-popover-source-badge">{sourceLabel}</span> : null}
               </div>
               {phonetic !== '暂无音标' ? <p className="mt-2 text-sm font-medium text-slate-500 dark:text-slate-400">{phonetic}</p> : null}
-              {entry.meaningCn ? <p className="mt-3 text-base font-semibold leading-7 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p> : null}
+              {entry.meaningCn ? <p className="mt-3 text-[15px] font-semibold leading-7 text-slate-900 dark:text-slate-100">{entry.meaningCn}</p> : null}
               {entry.meaningEn ? <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{entry.meaningEn}</p> : null}
             </section>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {sections.map(([label, items]) => {
-                const clean = items.map((item) => item.trim()).filter(Boolean);
-                if (!clean.length) return null;
-                return (
-                  <section key={label} className="rounded-2xl border border-slate-200/55 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.035]">
-                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{label}</p>
-                    <ChipList items={clean} />
-                  </section>
-                );
-              })}
+            <div className="dictionary-lookup-sections">
+              <DictionaryUsageSection label="常见搭配" items={entry.collocations} />
+              <DictionaryUsageSection label="例句" items={entry.examples} variant="lines" />
+              <DictionaryUsageSection label="同义词" items={entry.synonyms} />
+              <DictionaryUsageSection label="雅思替换" items={entry.ieltsReplacements} />
+              <DictionaryUsageSection label="反义词" items={entry.antonyms} />
+              <DictionaryUsageSection label="词族 / level / tags" items={supportItems} />
             </div>
           </>
         )}
       </div>
       <div className="reader-term-popover-footer">
         <div className="reader-term-popover-meta">
-          {popover.provider ? <span className="status-chip">{sourceBadgeLabel(popover.provider)}</span> : null}
+          {sourceLabel ? <span className="status-chip">{sourceLabel}</span> : null}
           {popover.attribution ? <span>{popover.attribution}</span> : null}
         </div>
         <div className="reader-term-popover-actions">
@@ -773,7 +816,7 @@ function TermExplanationPopover({
     <div
       data-term-popover="true"
       data-interactive="true"
-      className="reader-term-popover reader-term-popover--framed relative"
+      className={`reader-term-popover reader-term-popover--framed relative ${popover.source === 'local' ? 'reader-term-popover--local' : 'reader-term-popover--ai'}`}
       style={{
         position: 'fixed',
         top: layout.top,
@@ -801,7 +844,7 @@ function TermExplanationPopover({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <GripHorizontal className="pointer-events-none h-4 w-4 text-slate-400" aria-hidden />
+          {popover.source === 'ai' ? <GripHorizontal className="pointer-events-none h-4 w-4 text-slate-400" aria-hidden /> : null}
           <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={onResetPosition} className="reader-term-popover-icon-btn" aria-label="重置位置">
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -860,22 +903,23 @@ function TermExplanationPopover({
           </div>
         </>
       )}
-      <button
-        type="button"
-        className="reader-term-popover-resize"
-        aria-label="拖拽调整卡片大小"
-        onPointerDown={onResizeStart}
-      />
+      {popover.source === 'ai' ? (
+        <button
+          type="button"
+          className="reader-term-popover-resize"
+          aria-label="拖拽调整卡片大小"
+          onPointerDown={onResizeStart}
+        />
+      ) : null}
     </div>
   );
 }
 
 export function Reader() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [articles, setArticles] = useState<Document[]>(() => storage.initializeArticles(mockDocuments));
-  const sortedArticles = useMemo(() => {
-    return [...articles].sort((a, b) => timeValue(b.lastOpenedAt) - timeValue(a.lastOpenedAt));
-  }, [articles]);
+  const sortedArticles = articles;
   const [selectedDocId, setSelectedDocId] = useState(() => {
     return searchParams.get('doc') ?? storage.getCurrentArticleId() ?? articles[0]?.id ?? '';
   });
@@ -924,6 +968,12 @@ export function Reader() {
   const termPopoverLayoutRef = useRef<TermPopoverLayout | null>(null);
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
+  const currentArticleIdRef = useRef(selectedDocId);
+  const pendingUrlArticleIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    currentArticleIdRef.current = selectedDocId;
+  }, [selectedDocId]);
 
   useEffect(() => {
     termPopoverLayoutRef.current = termPopoverLayout;
@@ -988,13 +1038,28 @@ export function Reader() {
         return;
       }
 
+      const articleIdAtSchedule = currentArticleIdRef.current;
+      if (!articleIdAtSchedule || selectedDoc.id !== articleIdAtSchedule) {
+        return;
+      }
+
       window.clearTimeout(progressSaveTimerRef.current ?? 0);
       progressSaveTimerRef.current = window.setTimeout(() => {
+        if (currentArticleIdRef.current !== articleIdAtSchedule || !sentenceId.startsWith(`${articleIdAtSchedule}-`)) {
+          progressSaveTimerRef.current = null;
+          return;
+        }
+
         const flat = paragraphSentencesRef.current.flat();
         const index = flat.findIndex((sentence) => sentence.id === sentenceId);
+        if (index < 0) {
+          progressSaveTimerRef.current = null;
+          return;
+        }
+
         const total = flat.length;
         const readingProgress = total > 0 ? Math.min(100, Math.max(0, Math.round(((index + 1) / total) * 100))) : 0;
-        storage.updateArticleById(selectedDoc.id, {
+        storage.updateArticleById(articleIdAtSchedule, {
           lastReadSentenceId: sentenceId,
           lastReadParagraphIndex: paragraphIndex,
           readingProgress,
@@ -1231,6 +1296,7 @@ export function Reader() {
     const sentenceId = selectedDoc.lastReadSentenceId;
 
     if (!sentenceId) {
+      readerPaperRef.current?.scrollTo({ top: 0, behavior: 'auto' });
       scrollRestoredForArticleRef.current = articleId;
       return;
     }
@@ -1245,6 +1311,9 @@ export function Reader() {
         : sentenceId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
     const run = () => {
+      if (currentArticleIdRef.current !== articleId) {
+        return;
+      }
       const element = readerPaperRef.current?.querySelector(`[data-sentence-id="${escaped}"]`);
       element?.scrollIntoView({ block: 'center', behavior: 'auto' });
       scrollRestoredForArticleRef.current = articleId;
@@ -1461,11 +1530,26 @@ export function Reader() {
     [persistReadingProgress, restoreSentencePanel],
   );
 
-  const handleArticleChange = (articleId: string) => {
+  const handleArticleChange = useCallback((articleId: string, options?: { syncUrl?: boolean }) => {
+    const targetArticleId = articleId.trim();
+    if (!targetArticleId) {
+      return;
+    }
+
+    if (progressSaveTimerRef.current) {
+      window.clearTimeout(progressSaveTimerRef.current);
+      progressSaveTimerRef.current = null;
+    }
+
+    currentArticleIdRef.current = targetArticleId;
+    pendingUrlArticleIdRef.current = options?.syncUrl === false ? null : targetArticleId;
     scrollRestoredForArticleRef.current = null;
     activeAnalyzeControllerRef.current?.abort();
-    setSelectedDocId(articleId);
-    storage.saveCurrentArticleId(articleId);
+    setSelectedDocId(targetArticleId);
+    storage.saveCurrentArticleId(targetArticleId);
+    if (options?.syncUrl !== false) {
+      navigate(`/reader?doc=${encodeURIComponent(targetArticleId)}`, { replace: true });
+    }
     setActiveSentenceId(null);
     setPanelState({ type: 'idle' });
     clearSelectedTerm('article-change');
@@ -1474,7 +1558,7 @@ export function Reader() {
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
-  };
+  }, [clearSelectedTerm, closeTermPopover, navigate]);
 
   const handleDeleteCurrentArticle = () => {
     if (!selectedDoc || !window.confirm(`确定删除文章「${selectedDoc.title}」吗？`)) {
@@ -1484,7 +1568,15 @@ export function Reader() {
     const remainingArticles = storage.removeArticle(selectedDoc.id);
     const nextArticleId = remainingArticles[0]?.id ?? '';
 
+    if (progressSaveTimerRef.current) {
+      window.clearTimeout(progressSaveTimerRef.current);
+      progressSaveTimerRef.current = null;
+    }
+
     activeAnalyzeControllerRef.current?.abort();
+    currentArticleIdRef.current = nextArticleId;
+    pendingUrlArticleIdRef.current = nextArticleId || null;
+    scrollRestoredForArticleRef.current = null;
     setArticles(remainingArticles);
     setSelectedDocId(nextArticleId);
     setActiveSentenceId(null);
@@ -1495,8 +1587,10 @@ export function Reader() {
 
     if (nextArticleId) {
       storage.saveCurrentArticleId(nextArticleId);
+      navigate(`/reader?doc=${encodeURIComponent(nextArticleId)}`, { replace: true });
     } else {
       storage.clearCurrentArticleId();
+      navigate('/reader', { replace: true });
     }
   };
 
@@ -1511,15 +1605,20 @@ export function Reader() {
       return;
     }
 
-    if (routeDocId === selectedDocId) {
+    if (pendingUrlArticleIdRef.current) {
+      if (routeDocId === pendingUrlArticleIdRef.current) {
+        pendingUrlArticleIdRef.current = null;
+      } else {
+        return;
+      }
+    }
+
+    if (routeDocId === currentArticleIdRef.current || routeDocId === selectedDocId) {
       return;
     }
 
-    queueMicrotask(() => {
-      handleArticleChange(routeDocId);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync ?doc= to Reader selection only
-  }, [routeDocId, articles, selectedDocId]);
+    handleArticleChange(routeDocId, { syncUrl: false });
+  }, [routeDocId, articles, selectedDocId, handleArticleChange]);
 
   const handleSentenceClick = (sentence: SentenceItem, event: MouseEvent<HTMLSpanElement>) => {
     const noteTarget = event.target as HTMLElement | null;
@@ -1544,19 +1643,20 @@ export function Reader() {
     setSelectedReaderNoteId(null);
   };
 
-  const updateTermPopoverPosition = useCallback((range?: TextRange | null, options?: { preserveSize?: boolean }) => {
+  const updateTermPopoverPosition = useCallback((range?: TextRange | null, options?: { preserveSize?: boolean; source?: TermPopoverState['source'] }) => {
     if (typeof window === 'undefined') {
       return;
     }
 
     const pad = 12;
+    const source = options?.source ?? termPopover?.source ?? 'ai';
     const { width, height } =
       options?.preserveSize && termPopoverLayoutRef.current
         ? {
             width: termPopoverLayoutRef.current.width,
             height: termPopoverLayoutRef.current.height,
           }
-        : getTermPopoverDefaultDimensions();
+        : getTermPopoverDefaultDimensions(source);
     const anchor = readerPaperRef.current?.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
     const anchorRect = anchor?.getBoundingClientRect();
     const dockRect = document.querySelector<HTMLElement>('.reader-action-dock-inner')?.getBoundingClientRect();
@@ -1627,10 +1727,10 @@ export function Reader() {
     ].map((pos) => ({ left: clampLeft(pos.left), top: clampTop(pos.top) }));
 
     const picked = candidates.find(valid) ?? candidates[0]!;
-    const next = clampTermPopoverLayout({ top: picked.top, left: picked.left, width, height });
+    const next = clampTermPopoverLayout({ top: picked.top, left: picked.left, width, height }, source);
     setTermPopoverLayout(next);
     termPopoverLayoutRef.current = next;
-  }, []);
+  }, [termPopover?.source]);
 
   const openTermPopover = useCallback(
     (popover: TermPopoverState, range?: TextRange | null) => {
@@ -1642,8 +1742,8 @@ export function Reader() {
       lastTermPopoverKeyRef.current = key;
       setTermPopover(popover);
       if (!isTermPopoverManualRef.current) {
-        updateTermPopoverPosition(range ?? selectedTermRangeRef.current);
-        window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current));
+        updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source });
+        window.requestAnimationFrame(() => updateTermPopoverPosition(range ?? selectedTermRangeRef.current, { source: popover.source }));
       }
     },
     [updateTermPopoverPosition],
@@ -1742,7 +1842,7 @@ export function Reader() {
     }
 
     const handleMove = (moveEvent: PointerEvent) => {
-      const limits = getTermPopoverSizeLimits();
+      const limits = getTermPopoverSizeLimits(termPopover?.source ?? 'ai');
       const dw = moveEvent.clientX - startX;
       const dh = moveEvent.clientY - startY;
       const nextW = Math.min(limits.maxW, Math.max(limits.minW, startW + dw));
@@ -1785,13 +1885,13 @@ export function Reader() {
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-  }, []);
+  }, [termPopover?.source]);
 
   const resetTermPopoverPosition = useCallback(() => {
     isTermPopoverManualRef.current = false;
     setIsTermPopoverManual(false);
-    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange, { preserveSize: true });
-  }, [selectedTermRange, updateTermPopoverPosition]);
+    updateTermPopoverPosition(selectedTermRangeRef.current ?? selectedTermRange, { preserveSize: true, source: termPopover?.source ?? 'ai' });
+  }, [selectedTermRange, termPopover?.source, updateTermPopoverPosition]);
 
   const openTermAnnotation = useCallback((sentence: SentenceItem, annotation: TermAnnotation) => {
     activateSentence(sentence);

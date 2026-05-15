@@ -16,6 +16,14 @@ src/pages/
 
 ---
 
+## v0.4.1-r3：Reader Article Switching + Compact Local Lookup
+
+- Reader article selection 的 source of truth 收敛为 `selectedDocId/currentArticleIdRef`，`/reader?doc=<id>` 只在进入或外部 URL 改变时驱动选择；用户点击左侧文章卡片时立即选择目标文章，并用 `navigate(..., { replace: true })` 同步 URL。
+- 切换文章会清空 active sentence、selected term、term popover、action dock、note draft 与 pending progress debounce；`scrollRestoredForArticleRef` 重置后只对新文章执行一次恢复。
+- 进度写入会捕获调度时的 article id，并在 debounce 落地前校验 `currentArticleIdRef` 与 sentence id 前缀，避免旧文章的滚动保存影响当前文章。
+- Reader 左侧 Articles 在当前 session 内保持稳定顺序，`touchArticleLastOpened` 仍写入 storage 供 Dashboard / Library 使用，但不会让点击中的列表即时跳动。
+- 本地查词 popover 改为 compact learning card：默认轻量尺寸、短 context sentence、核心释义卡、按需展示 usage sections、底部弱化 source/attribution。AI 语境解释仍保留大卡片、拖拽与 resize。
+
 ## v0.4.1-r2：Reader Sticky Header + Local Dictionary Polish
 
 - Reader 中间阅读区顶部新增 sticky / floating reading header，属于 `readerPaperRef` 滚动容器内部，不是全局导航；左侧栏收起/展开时随中间栏自然对齐。

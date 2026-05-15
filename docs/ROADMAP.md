@@ -1,6 +1,15 @@
 # Roadmap
 
-## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Popover Polish（当前）— 待人工验收
+## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX（当前）— 待人工验收
+
+- **Reader Article Switching**：左侧 Articles 连续点击应稳定切换，URL `?doc=` 同步变化，标题、正文、sticky header、右侧 current sentence 不再错篇。
+- **Loop / debounce 防护**：切换时清理选词、popover、dock、note draft、pending restore 和 progress timer；旧 scroll debounce 不允许写回旧 article 并触发回跳。
+- **Reader 列表稳定**：保留 `touchArticleLastOpened` 写入，但 Reader session 内不因 lastOpenedAt 立即重排导致点击错位。
+- **Dictionary Popover UX**：本地查词改为紧凑学习卡，与 AI 语境解释大卡片/resize 分离；context 仅短展示，source/attribution 弱化到底部。
+- **Lemma Fix 保留**：继续覆盖 `studies/studied/studying`、`changing`、`developed`、`species` 例外与常见短语命中。
+- **工程**：`APP_VERSION` = `0.4.1-r3`；`package.json` = `0.4.1-alpha.2`；不做后端、TTS、IELTS Lab、PDF/EPUB、登录、支付、tag。
+
+## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Popover Polish — 待人工验收
 
 - **Reader Sticky Header**：中间阅读区 sticky header 展示标题、source/category、进度百分比、细进度条与 word/sentence 统计；随滚动容器保持可见。
 - **Lemma Fix**：保守词形还原覆盖 studies/studied/studying、changes/changed/changing、developed/developing、populations、processes、causes/caused/causing；species 不误还原。

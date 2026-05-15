@@ -1,5 +1,22 @@
 # 🎨 高质感精读界面 - 完整交付文档
 
+## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX（紧急修复）
+
+**日期：** 2026-05-14  
+**范围：** 仅修 Reader 左侧文章切换失败 / 跳动与本地查词 popover UI 退步；不新增大功能、不扩展词库、不做 Review SRS / TTS / PDF / EPUB / IELTS Lab / 登录 / 支付 / tag。
+
+| 能力 | 说明 |
+|------|------|
+| Deterministic Article Switching | 左侧文章卡片点击后立即切到目标 article，清空句子/选词/popover/dock/编辑浮层，并用 `replace` 同步 `/reader?doc=<id>` |
+| URL Loop Guard | URL doc param 仍支持刷新直达，但用户点击期间旧 URL effect 不再回切旧文章 |
+| Progress Safety | 切换文章时清理 pending debounce；滚动保存落地前校验当前 article id，旧 closure 不能写回并造成跳动 |
+| Stable Reader List | Reader session 内左侧列表顺序保持稳定，`lastOpenedAt` 仍写入 storage，但不在点击过程中让卡片错位 |
+| Compact Local Lookup | 本地查词卡片采用 420–480px 轻量学习卡；短 context、核心释义、按需 usage sections、底部来源，不再复用 AI 大面板 resize 视觉 |
+| Lemma Retained | r2 lemma lookup 继续保留：`studies → study`、`changing → change`、`developed → develop`、`species` 不误还原、常见短语命中 |
+| 工程 | `APP_VERSION` = `0.4.1-r3`；`package.json` = `0.4.1-alpha.2` |
+
+---
+
 ## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Dictionary Popover Polish（追加交付）
 
 **日期：** 2026-05-14  

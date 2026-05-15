@@ -33,6 +33,21 @@ Use this checklist before tagging a local MVP build.
 - Markdown file type can be selected; Reader still sentence-splits raw content (Alpha limitation, documented in Import UI).
 - Cancel returns to Dashboard.
 
+## v0.4.1-r3 Manual Tests (do not pre-fill pass/fail)
+
+- Reader article switching: open `/reader`, continuously click 5 different left-side article cards; each click should immediately switch title, body, sticky header, progress, and right-side current sentence context to the same target article.
+- URL sync: after each article click, browser URL should become `/reader?doc=<clicked-id>` without a full reload; refreshing that URL should reopen the same article.
+- No jump-back: after switching articles, the Reader must not return to the previous article, repeatedly scroll, or oscillate between old/new documents.
+- Stable left list: clicking an article should not fail because `lastOpenedAt` resorted the list under the pointer; progress bars may update, but the selected document remains deterministic.
+- Scroll restore: switching to a document with saved progress restores once; manual scroll or sentence click after restore should not auto-jump back.
+- Progress debounce: scroll one article, immediately switch to another, then wait one second; the old debounce should not change the selected article or overwrite the new article UI.
+- Delete current article: deleting the current Reader article should switch to another article or empty state, sync the URL, and not crash.
+- Sticky header check: long titles truncate, header does not cover body text, and left sidebar collapse/expand keeps the center header aligned.
+- Local lookup card: select `studies`, run local lookup, and confirm the card shows 查询 `studies`, 原形 `study`, 原形命中, phonetic/partOfSpeech/meaningCn/meaningEn prominently.
+- Local lookup compactness: context sentence is clamped to 1–2 lines unless expanded; usage sections show only non-empty data; source/attribution are weak at the bottom; no raw field-name list appears.
+- Empty local lookup: an unlisted term should show “本地词典未收录” with an **AI 语境解释** button, and should not call AI until that button is clicked.
+- Lemma retained: `studies`, `studied`, `studying`, `changing`, `developed`, `species`, `lead to`, `in terms of`, and `under stress` should keep the r2 lookup behavior.
+
 ## v0.4.1-r2 Manual Tests (do not pre-fill pass/fail)
 
 - Reader sticky header remains visible while scrolling the middle reading area and does not cover the first line of body text.

@@ -12,6 +12,14 @@
 - **风险**：`readingTimeMinutes` 为分钟级粗略累计；滚动推断「当前句」为启发式，极端版式下可能与主观阅读位置略有偏差。
 - **待观察**：Markdown 正文在 Reader 中仍按纯文本分句；大文章下滚动监听与防抖写入的性能；`touchArticleLastOpened` 与列表 `setArticles` 是否带来多余重渲染感。
 
+## v0.4.1-r3 Reader Article Switching + Dictionary Popover UX
+
+- **原因**：r2 人工验收发现两个阻断问题：左侧 Articles 点击后会被旧 URL / lastOpenedAt / progress restore 组合拉回旧文章或出现跳动；本地查词 popover 变得过大、过重、像字段调试面板。
+- **处理**：Reader 点击文章时同步 `selectedDocId` 与 `/reader?doc=<id>`，用 pending URL guard 防止旧 `doc` effect 回切；切换时清理选词、term popover、dock、note draft 与 progress debounce；progress 保存落地前校验当前 article id。
+- **UX**：本地查词与 AI 语境解释拆分视觉策略。Local lookup 默认紧凑学习卡，不显示 resize handle；AI popover 继续保留大尺寸、拖拽与 resize。
+- **保留**：v0.4.0 Library / Import / Reading Progress / Dashboard、v0.4.1 Dictionary Provider Layer、importedDictionary 优先、本地查词不调用 AI、AI 手动触发、r2 lemma lookup、Vocabulary / Review / Backup / Settings 兼容。
+- **待观察**：极窄窗口下 local lookup 卡片的可读性；超长导入测试句的 context 展开体验；Reader session 内左侧列表不即时按 lastOpenedAt 重排是否符合用户预期。
+
 ## v0.4.1-r2 Reader Sticky Header + Lemma Fix + Dictionary Popover Polish
 
 - **价值**：解决人工验收中影响日常阅读的 3 个小痛点：滚动时看不到当前标题/进度、常见词形如 `studies` 无法命中、查词 popover 层级不清。

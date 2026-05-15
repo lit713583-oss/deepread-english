@@ -312,6 +312,14 @@
     @apply flex flex-col overflow-hidden p-3;
   }
 
+  .reader-term-popover--local {
+    @apply rounded-xl p-2.5 shadow-[0_14px_36px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.38)];
+  }
+
+  .reader-term-popover--ai {
+    @apply rounded-2xl;
+  }
+
   .reader-term-popover--framed .reader-term-popover-body {
     @apply max-h-none min-h-0 flex-1;
   }
@@ -324,6 +332,10 @@
     @apply flex shrink-0 cursor-grab select-none items-start justify-between gap-3 border-b border-slate-200/70 pb-2 active:cursor-grabbing dark:border-white/10;
   }
 
+  .reader-term-popover--local .reader-term-popover-head {
+    @apply cursor-move pb-2;
+  }
+
   .reader-term-popover-kicker {
     @apply text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
   }
@@ -333,7 +345,7 @@
   }
 
   .reader-term-popover-chip {
-    @apply mt-0 inline-flex max-w-[min(280px,100%)] min-w-0 shrink truncate rounded-full border border-violet-200/80 bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-900 dark:border-violet-800/45 dark:bg-violet-950/35 dark:text-violet-100;
+    @apply mt-0 inline-flex max-w-[min(280px,100%)] min-w-0 shrink truncate rounded-full border border-sky-200/80 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900 dark:border-sky-800/45 dark:bg-sky-950/35 dark:text-sky-100;
   }
 
   .reader-term-popover-phonetic {
@@ -364,12 +376,60 @@
     @apply mt-2 flex flex-wrap gap-2;
   }
 
+  .reader-term-popover--local .reader-term-popover-actions {
+    @apply gap-2.5;
+  }
+
   .reader-term-popover-vocab-status {
     @apply inline-flex min-h-[36px] items-center rounded-xl border border-emerald-200/70 bg-emerald-50/75 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-900/45 dark:bg-emerald-950/25 dark:text-emerald-200;
   }
 
   .reader-term-popover-footer {
     @apply mt-auto shrink-0 border-t border-slate-200/60 pt-2 dark:border-white/10;
+  }
+
+  .dictionary-lookup-card {
+    @apply flex min-h-0 flex-1 flex-col gap-2;
+  }
+
+  .dictionary-lookup-context {
+    @apply mt-2 shrink-0 rounded-lg bg-slate-50/80 px-3 py-2 dark:bg-white/[0.045];
+  }
+
+  .dictionary-lookup-context-text {
+    @apply text-xs leading-5 text-slate-600 dark:text-slate-300;
+  }
+
+  .dictionary-lookup-context-toggle {
+    @apply mt-1 text-[11px] font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100;
+  }
+
+  .dictionary-lookup-body {
+    @apply mt-0 space-y-2.5 pr-1.5;
+  }
+
+  .dictionary-lookup-empty {
+    @apply rounded-xl border border-dashed border-slate-200 bg-slate-50/75 p-5 text-center dark:border-white/10 dark:bg-white/[0.035];
+  }
+
+  .dictionary-lookup-definition {
+    @apply rounded-xl border border-slate-200/65 bg-white/75 p-3.5 dark:border-white/10 dark:bg-white/[0.045];
+  }
+
+  .dictionary-lookup-sections {
+    @apply grid gap-2 min-[440px]:grid-cols-2;
+  }
+
+  .dictionary-lookup-section {
+    @apply rounded-xl border border-slate-200/55 bg-slate-50/70 p-2.5 dark:border-white/10 dark:bg-white/[0.035];
+  }
+
+  .dictionary-lookup-section-title {
+    @apply mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500;
+  }
+
+  .dictionary-lookup-example {
+    @apply rounded-lg bg-white/65 px-2 py-1.5 text-xs leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {
