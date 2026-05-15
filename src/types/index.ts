@@ -30,6 +30,8 @@ export type Document = {
   /** 0–100，按当前句在全文句序中的位置估算 */
   readingProgress?: number;
   readingTimeMinutes?: number;
+  /** 内容哈希，用于同标题同内容去重 */
+  contentHash?: string;
 };
 
 export type WordEntry = {

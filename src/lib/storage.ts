@@ -14,6 +14,17 @@ import type {
   WritingPracticeReview,
 } from '../types';
 import { computeDocumentStats } from './articleStats';
+
+/** 简单的 djb2 哈希算法，用于内容去重 */
+function computeContentHash(content: string): string {
+  let hash = 5381;
+  const normalized = content.replace(/\s+/g, ' ').trim().toLowerCase();
+  for (let i = 0; i < normalized.length; i++) {
+    hash = (hash * 33) ^ normalized.charCodeAt(i);
+  }
+  return (hash >>> 0).toString(36);
+}
+
 import { sanitizeAnalysisContent } from './analysisSanitizer';
 import { clearImportedDictionary, readImportedDictionary, saveImportedDictionary } from './dictionary/importedDictionary';
 import type { DictionaryEntry } from './dictionary/types';
@@ -200,6 +211,7 @@ function normalizeDocument(article: Partial<Document>): Document {
         : undefined,
     readingProgress,
     readingTimeMinutes,
+    contentHash: article.contentHash ?? computeContentHash(content),
   };
 }
 

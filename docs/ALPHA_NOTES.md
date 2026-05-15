@@ -6,6 +6,14 @@
 
 ---
 
+## v0.4.1-r7 Floating Layer Stability + Duplicate Article Fix
+
+- **原因**：r6 人工验收发现句子 action dock 在锚点移出屏幕后会跳到右下角，本地查词 popover 滚动时左右乱跳；同时同标题同内容文章重复出现并共享进度。
+- **处理**：优化 `resolveFloatingPosition` 引入 `lastStablePosition`，确保锚点不可见时 Dock 停在安全边界而非右下角。Popover 增加手动拖拽保护，拖拽后只做 clamp 不再追随选词。
+- **去重逻辑**：为 `Document` 增加 `contentHash` 字段，导入时校验同标题同内容哈希，若存在则直接打开旧文章。所有进度与笔记严格基于 `article.id` 隔离。
+- **保留**：r6 的 safe area 计算、r5 的 resize 记忆、r4 Reader chrome flatten、r2 lemma lookup、Dictionary Provider Layer。
+- **待观察**：极长文章在不同缩放比例下 lastStablePosition 的跟随平滑度；contentHash 算法在处理超大文本时的性能表现。
+
 ## v0.4.1-r6 Floating Layer Safe Positioning + Article Identity by ID
 
 - **原因**：r5 人工验收发现句子 action dock 和本地查词 popover 在滚动或选区靠近顶部时会跳到页面最顶端，遮挡顶栏和文章标题；同时同标题文章被错误识别为同一篇。

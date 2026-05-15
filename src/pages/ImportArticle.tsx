@@ -10,6 +10,16 @@ import {
 import { storage } from '../lib/storage';
 import type { Document, DocumentCategory, DocumentFileType } from '../types';
 
+/** 简单的 djb2 哈希算法，用于内容去重 */
+function computeContentHash(content: string): string {
+  let hash = 5381;
+  const normalized = content.replace(/\s+/g, ' ').trim().toLowerCase();
+  for (let i = 0; i < normalized.length; i++) {
+    hash = (hash * 33) ^ normalized.charCodeAt(i);
+  }
+  return (hash >>> 0).toString(36);
+}
+
 const categories: DocumentCategory[] = ['ielts', 'article', 'novel', 'academic', 'custom'];
 
 function createArticleId(): string {
@@ -95,6 +105,21 @@ export function ImportArticle() {
     try {
       const existing = storage.getArticles();
       const baseTitle = title.trim() || deriveTitleFromFirstLine(trimmedContent);
+      const normalizedTitle = baseTitle.trim().toLowerCase();
+      const contentHash = computeContentHash(trimmedContent);
+
+      // 检查是否存在同标题同内容的文章
+      const duplicate = existing.find(
+        (article) => article.title.trim().toLowerCase() === normalizedTitle && article.contentHash === contentHash,
+      );
+
+      if (duplicate) {
+        storage.saveCurrentArticleId(duplicate.id);
+        navigate(`/reader?doc=${encodeURIComponent(duplicate.id)}`);
+        setIsSaving(false);
+        return;
+      }
+
       const finalTitle = uniquifyArticleTitle(baseTitle, existing.map((article) => article.title));
       const now = new Date().toISOString();
       const trimmedSource = source.trim();
@@ -119,6 +144,7 @@ export function ImportArticle() {
         updatedAt: now,
         lastOpenedAt: now,
         readingProgress: 0,
+        contentHash,
       };
 
       storage.addArticle(article);

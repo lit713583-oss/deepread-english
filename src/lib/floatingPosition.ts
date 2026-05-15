@@ -156,6 +156,7 @@ export function resolveFloatingPosition({
   protectedRects,
   avoidRects = [],
   gap = 14,
+  lastStablePosition,
 }: {
   anchorRect?: FloatingRect | null;
   floatingSize: Pick<FloatingRect, 'width' | 'height'>;
@@ -163,6 +164,7 @@ export function resolveFloatingPosition({
   protectedRects?: FloatingRect[];
   avoidRects?: FloatingRect[];
   gap?: number;
+  lastStablePosition?: FloatingRect | null;
 }): FloatingRect {
   const chromeRects = protectedRects ?? readProtectedChromeRects();
   const safeBounds = bounds ?? getSafeArea(8);
@@ -170,26 +172,32 @@ export function resolveFloatingPosition({
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
   
-  // 如果锚点不可见或不在安全区内，使用 fallback 位置
-  const anchorInSafeArea = anchorVisible && anchorRect && anchorRect.top >= safeBounds.top;
-  const anchorMidX = anchorRect ? anchorRect.left + anchorRect.width / 2 : (safeBounds.left + safeBounds.right) / 2;
-  const anchorMidY = anchorRect ? anchorRect.top + anchorRect.height / 2 : (safeBounds.top + safeBounds.bottom) / 2;
+  // 如果锚点不可见，优先使用 lastStablePosition
+  if (!anchorVisible && lastStablePosition) {
+    return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
+  }
+
+  // 如果锚点不可见且没有稳定位置，根据方向 fallback 到顶部或底部安全区
+  if (!anchorVisible) {
+    const isAboveViewport = anchorRect && rectBottom(anchorRect) < safeBounds.top;
+    const fallbackTop = isAboveViewport ? safeBounds.top : safeBounds.bottom - height;
+    const fallbackLeft = Math.min(safeBounds.right - width, Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2));
+    return clampFloatingLayout({ left: fallbackLeft, top: fallbackTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  }
+
+  const anchorMidX = anchorRect!.left + anchorRect!.width / 2;
+  const anchorMidY = anchorRect!.top + anchorRect!.height / 2;
   const fallbackLeft = Math.min(safeBounds.right - width, Math.max(safeBounds.left, safeBounds.right - width - gap));
   const fallbackBottomTop = safeBounds.bottom - height;
 
-  const rawCandidates: Array<{ left: number; top: number }> = anchorInSafeArea
-    ? [
-        { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
-        { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
-        { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
-        { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
-        { left: fallbackLeft, top: fallbackBottomTop },
-        { left: fallbackLeft, top: safeBounds.top + (safeBounds.bottom - safeBounds.top - height) / 2 },
-      ]
-    : [
-        { left: fallbackLeft, top: fallbackBottomTop },
-        { left: fallbackLeft, top: safeBounds.top + (safeBounds.bottom - safeBounds.top - height) / 2 },
-      ];
+  const rawCandidates: Array<{ left: number; top: number }> = [
+    { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+    { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+    { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
+    { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
+    { left: fallbackLeft, top: fallbackBottomTop },
+    { left: fallbackLeft, top: safeBounds.top + (safeBounds.bottom - safeBounds.top - height) / 2 },
+  ];
 
   const unsafeRects = [...chromeRects, ...avoidRects];
   const candidates = rawCandidates.map((candidate) =>

@@ -1,6 +1,12 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.5` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r6`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.1-alpha.6` (`APP_VERSION` in `src/lib/version.ts` is `0.4.1-r7`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first, use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+## v0.4.1-r7 floating layer stability + article duplicate prevention
+
+- Sentence action dock now uses a `lastStablePosition` strategy; it stays at the top/bottom safe boundary when the anchor sentence scrolls out of view instead of jumping to the bottom-right corner.
+- Local dictionary popover no longer jumps left/right during scrolling; manual dragging is strictly protected by clamping without re-anchoring to the selected word.
+- Importing an article with the exact same title and content will open the existing one instead of creating a duplicate; all progress and notes are isolated by `article.id`.
 
 ## v0.4.1-r6 floating layer safe positioning + article identity
 

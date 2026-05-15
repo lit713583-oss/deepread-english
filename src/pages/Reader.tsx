@@ -1063,6 +1063,7 @@ export function Reader() {
   const termPopoverLayoutRef = useRef<TermPopoverLayout | null>(null);
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
+  const dockLastStableRef = useRef<FloatingRect | null>(null);
   const currentArticleIdRef = useRef(selectedDocId);
   const pendingUrlArticleIdRef = useRef<string | null>(null);
 
@@ -1743,6 +1744,12 @@ export function Reader() {
       return;
     }
 
+    // 如果是手动拖拽，只做 clamp
+    if (isTermPopoverManualRef.current && termPopoverLayoutRef.current) {
+      setTermPopoverLayout(clampFloatingLayout(termPopoverLayoutRef.current));
+      return;
+    }
+
     const source = options?.source ?? termPopover?.source ?? 'ai';
     const { width, height } =
       options?.preserveSize && termPopoverLayoutRef.current
@@ -1784,8 +1791,12 @@ export function Reader() {
       }
     }
 
+    // 根据 placement 决定锚点位置
+    const finalAnchor = selectedRect || anchorRect;
+    if (!finalAnchor) return;
+
     const layout = resolveFloatingPosition({
-      anchorRect: selectedRect || anchorRect,
+      anchorRect: finalAnchor,
       floatingSize: { width, height },
       avoidRects: dockRect ? [{ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height }] : [],
       gap: 14,
@@ -3225,6 +3236,7 @@ export function Reader() {
       anchorRect: sr,
       floatingSize: { width: dockMaxW, height: dockH },
       gap: 14,
+      lastStablePosition: dockLastStableRef.current,
     });
 
     // 额外检查：确保 dock 不会盖住 article heading
@@ -3234,6 +3246,11 @@ export function Reader() {
       if (layout.top < hr.bottom + 8) {
         layout.top = hr.bottom + 8;
       }
+    }
+
+    // 如果锚点可见，更新稳定位置
+    if (sr.width > 0 && sr.height > 0 && sr.bottom > 0 && sr.top < window.innerHeight) {
+      dockLastStableRef.current = layout;
     }
 
     setReaderDockPos({ top: layout.top, left: layout.left, width: layout.width });

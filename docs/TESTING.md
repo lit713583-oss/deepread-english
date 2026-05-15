@@ -20,6 +20,14 @@ Use this checklist before tagging a local MVP build.
 - Paragraph splitting does not create empty paragraphs.
 - Cancel returns to Dashboard.
 
+## v0.4.1-r7 Manual Tests (do not pre-fill pass/fail)
+
+- Floating layer stability: select a sentence, scroll down until the sentence disappears, and confirm the action dock stays at the top/bottom safe boundary instead of jumping to the bottom-right corner.
+- Popover placement: open local dictionary lookup, scroll the Reader body, and confirm the popover does not jump left/right or re-anchor repeatedly.
+- Manual drag: drag the popover to a custom position, then scroll; it should only clamp inside the safe area and must not jump back to the selected word.
+- Article duplicate prevention: import an article with the exact same title and content twice; confirm it opens the existing one without creating a duplicate.
+- Article identity isolation: import two articles with the same title but different content; confirm they have different IDs, independent progress, and deleting one does not affect the other.
+
 ## v0.4.1-r6 Manual Tests (do not pre-fill pass/fail)
 
 - Floating layer safe positioning: open sentence action dock and local dictionary popover, scroll the Reader body, and confirm they never jump to the page top or cover the DeepRead English topbar.
@@ -455,3 +463,18 @@ Use this checklist before tagging a local MVP build.
 - [ ] 本地查词 popover UI 可读性
   - 结果：未通过
   - 问题：卡片内容仍然太重、太大、太费劲；上下文句子过长、主释义区过高、分区边框过多，阅读时干扰正文。
+
+
+  ### v0.4.1-r6 人工验收补充
+
+- [ ] 句子 action dock 滚动稳定性
+  - 结果：未通过
+  - 问题：选中的句子移出屏幕后，句子操作条会突然跳到右下角。期望：句子移出可视区后，操作条停在中间阅读区的安全边界，不要跳跃。
+
+- [ ] 本地查词 popover 滚动稳定性
+  - 结果：未通过
+  - 问题：滚动时 popover 有时跳左、有时跳右，跟着鼠标滚轮乱跳。期望：打开后位置稳定；手动拖拽后只做边界夹紧，不重新追随选词。
+
+- [ ] 同标题同内容文章处理
+  - 结果：未通过
+  - 问题：同标题同内容文章在 Articles 里出现两个，并且共享进度条，互相影响。期望：完全重复导入应避免重复创建；若历史中已有重复项，也不能共享进度。
