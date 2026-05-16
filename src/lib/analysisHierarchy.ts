@@ -44,7 +44,7 @@ function stripNumberedPrefix(title: string): string {
  */
 function classifyCanonicalToGroup(canonical: string): AnalysisModuleGroupId {
   if (canonical === '原句') {
-    return 'original';
+    return 'other';
   }
   if (canonical === '句子主干' || canonical === '句子核心意思' || canonical === '精准语境翻译') {
     return 'core_understanding';

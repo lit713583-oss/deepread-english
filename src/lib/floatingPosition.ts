@@ -374,12 +374,18 @@ export function resolveFloatingPosition({
   }
 
   if (zone === 'left') {
-    // Zone A (<45%): close-to-word placement. Never go far right.
+    // Zone A (<45%): close-to-word placement. Prefer right-offset so word stays visible.
     const candidates: Array<{ left: number; top: number }> = [
-      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
-      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+      // Below, offset right by word-width so word is visible to the left
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap },
+      // Above, offset right
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top - height - gap },
+      // Right of anchor, vertically centered
       { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
-      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
+      // Below, centered (fallback)
+      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+      // Above, centered (fallback)
+      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
       { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
       { left: anchorRect!.left, top: anchorRect!.top - height - gap },
       { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.top + gap },
@@ -389,20 +395,26 @@ export function resolveFloatingPosition({
       const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
       if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
     }
-    // Last resort: below with large gap
+    // Last resort: below with offset and extra gap
     return clampFloatingLayout(
-      { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
   }
 
   if (zone === 'center') {
-    // Zone B (45%-72%): try close first. If blocked, move to near-right (reader right edge, not viewport right).
+    // Zone B (45%-72%): try close first. If blocked, move to near-right.
     const closeCandidates: Array<{ left: number; top: number }> = [
-      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
-      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+      // Below, offset right
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap },
+      // Above, offset right
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top - height - gap },
+      // Right of anchor
       { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
-      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
+      // Below, centered
+      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+      // Above, centered
+      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
       { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
       { left: anchorRect!.left, top: anchorRect!.top - height - gap },
     ];

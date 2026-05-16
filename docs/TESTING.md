@@ -1505,4 +1505,46 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：需继续修复 popover 避让 padding、Reader heading 实际渲染路径、AI 结构化准确性、原文高亮联动、Reader Tools 可读性。
 - 备注：本轮 r18 修复了 popover 三段定位（zone A/B/C）、unified displayTitle、inline cost confirm、AI strict prompt、template dedup。popover 定位方向改善但不遮挡距离不足；标题污染和 AI 结构化仍未实质解决。
-- 备注：本轮 r17 修复了 dock 单行、IELTS 不输出原句、writing UI 外观简化、AI prompt 字段拆分，但 popover 过度右偏、标题污染、结构化+高亮联动、模板内容重复、confirm 弹窗仍未解决。
+
+## v0.4.2-r19 Reader Hotfix 人工验收结果
+
+### 已通过
+
+- [x] 切换句子关闭旧 popover：通过
+- [x] AI 后台生成：通过
+- [x] 本地查词功能：通过
+- [x] 句子操作条单行按钮：通过
+
+### 未通过
+
+- [ ] Popover selected word 遮挡
+  - 结果：未通过
+  - 问题：popover 贴得太近直接压住 selected word，padding 12→20 未解决。可能 anchor 或 avoid rect 未生效。
+
+- [ ] Reader 顶部标题污染
+  - 结果：未通过
+  - 问题：左侧显示 Stepwells，Reader 顶部仍显示正文句子。displayTitle helper 未打到渲染路径。
+
+- [ ] Reader Tools 精读结果回归显示原句
+  - 结果：未通过（回归）
+  - 问题：AI 精读卡片又出现原句/原文。之前雅思模式不输出原句曾通过。
+
+- [ ] AI 句子主干结构化准确性
+  - 结果：未解决
+  - 问题：字段已出现但分析不可靠。
+
+- [ ] 原文结构高亮联动
+  - 结果：未解决
+  - 问题：中间原文完全无结构高亮。
+
+- [ ] Reader Tools 字号偏小
+  - 结果：待优化
+  - 问题：字体仍偏小，调整范围不足。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：优先修 popover 遮挡和 Reader 顶部标题污染。
+- 备注：本轮 r19 增大了 popover padding (12→20)、加强了 isTitleBodyText、增大了 Reader Tools 字体 (text-[15px])。

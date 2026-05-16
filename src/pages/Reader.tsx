@@ -2136,7 +2136,7 @@ export function Reader() {
       anchorRect: finalAnchor,
       floatingSize: { width, height },
       avoidRects,
-      gap: 20,
+      gap: 24,
       readerBodyBounds,
     });
 
