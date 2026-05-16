@@ -17,7 +17,7 @@
 
   body {
     @apply bg-[#eef3f8] text-slate-900 antialiased dark:bg-[#111827] dark:text-slate-100;
-    font-family: "PingFang SC", "PingFang TC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    font-family: Arial, "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   }
 
   ::selection {

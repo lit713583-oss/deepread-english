@@ -432,11 +432,25 @@ export function outputFormattedMarkdown(sections: FormatterSection[]): string {
 }
 
 /** Promote standalone **标题：** lines to ### headings without removing originals' meaning */
+/** Wrap Chinese grammar term labels in ** markers so they render as bold. */
+function boldGrammarTerms(text: string): string {
+  const terms = [
+    '从句\\d*', '主句', '非谓语结构', '介词短语', '修饰成分', '指代关系',
+    '逻辑关系', '重要语法点', '段落功能', '核心意思', '主旨信息', '细节信息',
+    '主题句', '核心观点', '支撑信息', '结论', '定位词', '同义替换',
+  ];
+  const re = new RegExp(`(?:^|(?<=[；;，,。．\\n]))(${terms.join('|')})\\s*[:：]`, 'gm');
+  return text.replace(re, (_full, term) => {
+    if (_full.startsWith('**')) return _full;
+    return _full.replace(term, `**${term}**`);
+  });
+}
+
 export function beautifySubheadingsInContent(content: string): string {
   if (!content.trim()) {
     return content;
   }
-  return content
+  const result = content
     .split('\n')
     .map((line) => {
       const t = line.trim();
@@ -454,6 +468,7 @@ export function beautifySubheadingsInContent(content: string): string {
       return line;
     })
     .join('\n');
+  return boldGrammarTerms(result);
 }
 
 /** Full pipeline: normalize → blocks → sections → markdown */
