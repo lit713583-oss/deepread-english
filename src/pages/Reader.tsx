@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
-import { SentencePreviewCard } from '../components/AnalysisCards';
+
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
 import { MarkdownContent } from '../components/MarkdownContent';
@@ -1285,6 +1285,7 @@ export function Reader() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [costConfirmDepth, setCostConfirmDepth] = useState<OutputDepth | null>(null);
+  const [currentSentenceCollapsed, setCurrentSentenceCollapsed] = useState(false);
   const [isExplainingTerm, setIsExplainingTerm] = useState(false);
   const [readerSettings, setReaderSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
@@ -4103,24 +4104,36 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="sticky top-0 z-10 -mx-5 -mt-5 space-y-2 bg-[#eef3f8]/90 px-5 pt-5 pb-3 backdrop-blur-sm dark:bg-[#111827]/90">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
-                Current Sentence
-              </p>
-              <SentencePreviewCard
-                badges={
-                  <>
-                    {activeSentence.savedNote?.translation && (
-                      <span className="status-chip">已翻译</span>
-                    )}
-                    {activeSentence.savedNote?.analysis && (
-                      <span className="status-chip">已保存到句子库</span>
-                    )}
-                  </>
-                }
-              >
-                {activeSentence.text}
-              </SentencePreviewCard>
+            <div className="sticky top-0 z-10 -mx-5 -mt-5 bg-[#eef3f8]/90 px-5 pt-4 pb-3 backdrop-blur-sm dark:bg-[#111827]/90">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+                  Current Sentence
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setCurrentSentenceCollapsed((v) => !v)}
+                  className="shrink-0 rounded-md border border-slate-200/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
+                >
+                  {currentSentenceCollapsed ? '展开' : '收起'}
+                </button>
+              </div>
+              {!currentSentenceCollapsed && (
+                <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.05]">
+                  <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                    {activeSentence.text}
+                  </p>
+                  {(activeSentence.savedNote?.translation || activeSentence.savedNote?.analysis) && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {activeSentence.savedNote?.translation && (
+                        <span className="status-chip text-[10px]">已翻译</span>
+                      )}
+                      {activeSentence.savedNote?.analysis && (
+                        <span className="status-chip text-[10px]">已保存到句子库</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-center py-8">
@@ -4130,7 +4143,7 @@ export function Reader() {
             </div>
           )}
 
-          {activeSentence && (
+          {activeSentence && currentSentenceCollapsed && (
             <div className="space-y-2">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                 Actions
@@ -4271,7 +4284,7 @@ export function Reader() {
             </div>
           )}
 
-          {activeSentence && (
+          {activeSentence && currentSentenceCollapsed && (
             <div className="tool-section-muted">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">
