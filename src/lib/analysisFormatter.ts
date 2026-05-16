@@ -439,8 +439,6 @@ function boldGrammarTerms(text: string): string {
     '逻辑关系', '重要语法点', '段落功能', '核心意思', '主旨信息', '细节信息',
     '主题句', '核心观点', '支撑信息', '结论', '定位词', '同义替换',
     '表达功能', '适合\\s*Task\\s*\\d*', '适合话题', '表达',
-    '主语', '谓语', '宾语', '表语', '补语', '定语', '状语', '同位语',
-    '完整主干', '句子主干',
   ];
   const re = new RegExp(`(^|[\\n；;，,。．])(${terms.join('|')})(\\s*[:：])`, 'gm');
   return text.replace(re, (_full, prefix, term, colon) => {

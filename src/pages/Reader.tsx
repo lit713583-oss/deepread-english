@@ -4103,7 +4103,7 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="space-y-2">
+            <div className="sticky top-0 z-10 -mx-5 -mt-5 space-y-2 bg-[#eef3f8]/90 px-5 pt-5 pb-3 backdrop-blur-sm dark:bg-[#111827]/90">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                 Current Sentence
               </p>
