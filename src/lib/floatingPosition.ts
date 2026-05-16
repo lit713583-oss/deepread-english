@@ -395,11 +395,23 @@ export function resolveFloatingPosition({
       const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
       if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
     }
-    // Last resort: below with offset and extra gap
-    return clampFloatingLayout(
+    // Last resort: try below / above / left of anchor with overlap checks
+    let lr = clampFloatingLayout(
       { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
+    if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+    lr = clampFloatingLayout(
+      { left: anchorRect!.left, top: anchorRect!.top - height - gap * 3, width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+    if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+    lr = clampFloatingLayout(
+      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2, width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+    if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+    return lr;
   }
 
   if (zone === 'center') {
@@ -438,10 +450,17 @@ export function resolveFloatingPosition({
       const n = clampFloatingLayout({ left: nearRightLeft, top: safeBounds.top + off, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
       if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
     }
-    return clampFloatingLayout(
+    let lr = clampFloatingLayout(
       { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
+    if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+    lr = clampFloatingLayout(
+      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2, width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+    if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+    return lr;
   }
 
   // Zone C (>72%): place at near-right (Reader Tools left edge), not viewport far right.
@@ -460,8 +479,15 @@ export function resolveFloatingPosition({
     const n = clampFloatingLayout({ left: nearRightLeft, top: safeBounds.top + off, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
     if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
   }
-  return clampFloatingLayout(
+  let lr = clampFloatingLayout(
     { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
     { bounds: safeBounds, protectedRects: chromeRects },
   );
+  if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+  lr = clampFloatingLayout(
+    { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2, width, height },
+    { bounds: safeBounds, protectedRects: chromeRects },
+  );
+  if (!rectsIntersect(lr, anchorPadded) && !intersectsAny(lr, avoidRects)) return lr;
+  return lr;
 }
