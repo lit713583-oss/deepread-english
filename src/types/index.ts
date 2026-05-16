@@ -9,6 +9,8 @@ export type DocumentCategory = 'ielts' | 'article' | 'novel' | 'academic' | 'cus
 export type Document = {
   id: string;
   title: string;
+  /** 导入时的原始标题，用于 heading fallback */
+  originalTitle?: string;
   author?: string;
   source?: string;
   preview: string;

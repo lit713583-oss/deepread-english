@@ -210,6 +210,24 @@
   .reader-ai-structure--object {
     @apply bg-emerald-100/80 text-emerald-900 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.4)] dark:bg-emerald-950/30 dark:text-emerald-100;
   }
+  .reader-ai-structure--complement {
+    @apply bg-cyan-100/80 text-cyan-900 shadow-[inset_0_0_0_1px_rgba(6,182,212,0.4)] dark:bg-cyan-950/30 dark:text-cyan-100;
+  }
+  .reader-ai-structure--clause {
+    @apply bg-amber-100/80 text-amber-900 shadow-[inset_0_0_0_1px_rgba(245,158,11,0.4)] dark:bg-amber-950/30 dark:text-amber-100;
+  }
+  .reader-ai-structure--modifier {
+    @apply bg-rose-100/80 text-rose-900 shadow-[inset_0_0_0_1px_rgba(244,63,94,0.3)] dark:bg-rose-950/20 dark:text-rose-100;
+  }
+  .reader-ai-structure--adverbial {
+    @apply bg-yellow-100/80 text-yellow-900 shadow-[inset_0_0_0_1px_rgba(234,179,8,0.4)] dark:bg-yellow-950/30 dark:text-yellow-100;
+  }
+  .reader-ai-structure--attributive {
+    @apply bg-slate-200/80 text-slate-900 shadow-[inset_0_0_0_1px_rgba(100,116,139,0.3)] dark:bg-slate-800/30 dark:text-slate-100;
+  }
+  .reader-ai-structure--other {
+    @apply bg-slate-200/60 text-slate-800 shadow-[inset_0_0_0_1px_rgba(148,163,184,0.25)] dark:bg-slate-800/20 dark:text-slate-200;
+  }
 
   .reader-inline-term-annotation {
     @apply rounded-md bg-violet-100/85 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(167,139,250,0.42)] decoration-violet-400/80 underline-offset-4 hover:bg-violet-200/90 dark:bg-violet-400/20 dark:shadow-[inset_0_0_0_1px_rgba(196,181,253,0.38)] dark:hover:bg-violet-400/30;
@@ -306,12 +324,12 @@
 
   .reader-action-dock .reader-inline-toolbar,
   .reader-action-dock .reader-term-toolbar {
-    @apply mx-0 my-0 inline-flex max-w-full flex-wrap items-center gap-2 border-0 bg-transparent p-0 shadow-none dark:bg-transparent;
+    @apply mx-0 my-0 inline-flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto border-0 bg-transparent p-0 shadow-none dark:bg-transparent;
   }
 
   .reader-action-dock .reader-inline-toolbar-button,
   .reader-action-dock .reader-term-toolbar .reader-inline-toolbar-button {
-    @apply min-h-[36px] rounded-lg border border-slate-200/85 bg-white/[0.9] px-3 py-2 text-[12px] font-semibold leading-none text-slate-700 shadow-none transition-colors hover:border-sky-300/80 hover:bg-white active:border-slate-400 active:shadow-inner dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-200 dark:hover:border-sky-800/50 dark:hover:bg-white/[0.12] dark:active:border-white/25;
+    @apply min-h-[34px] shrink-0 rounded-lg border border-slate-200/85 bg-white/[0.9] px-2.5 py-1.5 text-[12px] font-semibold leading-none text-slate-700 shadow-none transition-colors hover:border-sky-300/80 hover:bg-white active:border-slate-400 active:shadow-inner dark:border-white/10 dark:bg-white/[0.08] dark:text-slate-200 dark:hover:border-sky-800/50 dark:hover:bg-white/[0.12] dark:active:border-white/25;
   }
 
   .reader-sidebar-toggle {
@@ -327,7 +345,7 @@
   }
 
   .reader-action-dock .reader-inline-toolbar-close {
-    @apply min-h-[36px] rounded-lg border border-slate-200/75 bg-slate-50/90 px-3 py-2 text-[12px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 active:bg-slate-200/80 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300 dark:hover:bg-white/[0.1];
+    @apply min-h-[34px] shrink-0 rounded-lg border border-slate-200/75 bg-slate-50/90 px-2.5 py-1.5 text-[12px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 active:bg-slate-200/80 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-300 dark:hover:bg-white/[0.1];
   }
 
   .reader-action-dock .reader-inline-toolbar-button--status {

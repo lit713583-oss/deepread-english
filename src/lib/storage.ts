@@ -168,11 +168,11 @@ function repairDocumentTitle(title: string | undefined, content: string): string
   if (/[.!?…]$/.test(title) && title.length > 40) return 'Untitled Article';
   // Title appears verbatim at start of content → clear contamination
   if (title.length > 30 && content.trimStart().startsWith(title)) return 'Untitled Article';
-  // Title has multiple clauses and is very long
+  // Title has multiple clauses and is very long → body text
   const clauseCount = (title.match(/[,;:—]/g) ?? []).length;
   const wordCount = title.split(/\s+/).length;
-  if (clauseCount >= 2 && wordCount > 10) return title.slice(0, 80) + '…';
-  if (wordCount > 15) return title.slice(0, 80) + '…';
+  if (clauseCount >= 2 && wordCount > 10) return 'Untitled Article';
+  if (wordCount > 15) return 'Untitled Article';
   return title;
 }
 
@@ -212,6 +212,7 @@ function normalizeDocument(article: Partial<Document>): Document {
   return {
     id: article.id ?? `article_${Date.now()}`,
     title: repairDocumentTitle(article.title?.trim(), content),
+    originalTitle: article.originalTitle ?? article.title?.trim() ?? undefined,
     author: article.author,
     source: article.source,
     preview,

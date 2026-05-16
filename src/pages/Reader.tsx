@@ -42,22 +42,23 @@ import {
 } from '../lib/floatingPosition';
 
 /** Guard against body text stored as article title. */
-function sanitizeTitle(title: string): string {
+function sanitizeTitle(title: string, fallbackTitle?: string): string {
   const cleaned = (title ?? '').trim();
-  if (!cleaned) return 'Untitled Article';
-  if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || 'Untitled Article';
+  const fallback = (fallbackTitle ?? '').trim() || 'Untitled Article';
+  if (!cleaned) return fallback;
+  if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || fallback;
   const wordCount = cleaned.split(/\s+/).length;
   const hasSentenceEnder = /[.!?…]$/.test(cleaned);
   const clauseCount = (cleaned.match(/[,;:—]/g) ?? []).length;
   // Sentence-ending punctuation + reasonably long -> body text, not a title
-  if (hasSentenceEnder && cleaned.length > 40) return 'Untitled Article';
+  if (hasSentenceEnder && cleaned.length > 40) return fallback;
   // Multiple clauses and long -> body text
-  if (clauseCount >= 2 && wordCount > 10) return 'Untitled Article';
+  if (clauseCount >= 2 && wordCount > 10) return fallback;
   // Many words and long -> body text
-  if (wordCount > 12 && cleaned.length > 80) return 'Untitled Article';
-  if (wordCount > 15) return 'Untitled Article';
+  if (wordCount > 12 && cleaned.length > 80) return fallback;
+  if (wordCount > 15) return fallback;
   // Suspiciously long
-  if (cleaned.length > 200) return 'Untitled Article';
+  if (cleaned.length > 200) return fallback;
   return cleaned;
 }
 
@@ -2142,11 +2143,20 @@ export function Reader() {
       });
     }
 
+    const readerBodyEl = readerPaperRef.current;
+    const readerBodyBounds = readerBodyEl
+      ? (() => {
+          const r = readerBodyEl.getBoundingClientRect();
+          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        })()
+      : null;
+
     const layout = resolveFloatingPosition({
       anchorRect: finalAnchor,
       floatingSize: { width, height },
       avoidRects,
       gap: 20,
+      readerBodyBounds,
     });
 
     setTermPopoverLayout(layout);
@@ -3849,8 +3859,8 @@ export function Reader() {
             <div data-reader-article-heading="true" className="reader-sticky-header">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={sanitizeTitle(selectedDoc.title ?? '')}>
-                    {sanitizeTitle(selectedDoc.title ?? '')}
+                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={sanitizeTitle(selectedDoc.title ?? '', selectedDoc.originalTitle)}>
+                    {sanitizeTitle(selectedDoc.title ?? '', selectedDoc.originalTitle)}
                   </h1>
                   {(selectedDoc.source || selectedDoc.category) && (
                     <span className="hidden shrink-0 truncate text-xs text-slate-500 dark:text-slate-400 sm:inline">

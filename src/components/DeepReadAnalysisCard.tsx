@@ -236,10 +236,29 @@ type StructurePart = {
     | 'other';
 };
 
+/** Extract highlights from analysisHighlights: JSON lines in content. */
+function extractAnalysisHighlights(content: string): Array<{ text: string; kind: string }> {
+  const highlights: Array<{ text: string; kind: string }> = [];
+  const lineRe = /^\s*[-*]\s*\{["']type["']\s*:\s*["'](\w+)["']\s*,\s*["']text["']\s*:\s*["'](.+?)["']\s*\}\s*$/;
+  for (const line of content.split(/\r?\n/)) {
+    const m = line.match(lineRe);
+    if (m) {
+      highlights.push({ kind: m[1]!, text: m[2]! });
+    }
+  }
+  return highlights;
+}
+
 function parseStructureParts(content: string): StructurePart[] {
   const labelPattern =
     /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
   const explainPattern = /^解释[:：]\s*(.+)$/i;
+
+  // Extract highlight texts for more exact matching
+  const highlightMap = new Map<string, string>();
+  for (const h of extractAnalysisHighlights(content)) {
+    highlightMap.set(h.kind, h.text);
+  }
 
   // Pre-process: split semicolon-separated inline format like "主语：It; 谓语：seems; 表语：quite incredible"
   const labelNames = '主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
@@ -302,7 +321,9 @@ function parseStructureParts(content: string): StructurePart[] {
                         ? 'clause'
                         : 'other';
 
-    parts.push({ label, content: body, note, kind });
+    // Prefer highlight text for exact matching with original sentence
+    const displayContent = highlightMap.get(kind) ?? body;
+    parts.push({ label, content: displayContent, note, kind });
   }
 
   return parts;
@@ -1135,87 +1156,82 @@ function WritingPracticeBlock({
   };
 
   return (
-    <div className="learn-practice-block">
-      <MarkdownContent content={content} />
-      <div className="writing-practice-workspace">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-200">Writing Practice</p>
-        <div className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-50">
-          <MarkdownContent content={prompt} />
-        </div>
-        {template ? (
-          <div className="writing-practice-template">
-            <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-700 dark:text-violet-200">Template</span>
-            <div className="mt-1 font-medium">
-              <MarkdownContent content={template} />
-            </div>
+    <div className="rounded-xl border border-amber-200/70 bg-amber-50/30 px-3 py-3 dark:border-amber-800/30 dark:bg-amber-950/15">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">Writing Practice</p>
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+        <MarkdownContent content={prompt} />
+      </p>
+      {template ? (
+        <div className="mt-2 rounded-lg border border-violet-200/50 bg-violet-50/40 px-2.5 py-2 text-xs text-slate-700 dark:border-violet-800/30 dark:bg-violet-950/15 dark:text-slate-300">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-violet-600 dark:text-violet-300">Template</span>
+          <div className="mt-1 font-medium">
+            <MarkdownContent content={template} />
           </div>
-        ) : null}
-        <textarea
-          value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
-          rows={4}
-          className="form-control mt-3 resize-y bg-white/80 text-sm leading-6"
-          placeholder="在这里写你的仿写句子……"
-        />
-        {error ? <p className="mt-2 text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void runReview()} disabled={isReviewing} className="btn-primary px-3 py-1.5 text-xs">
-            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-            {isReviewing ? '批改中...' : activeReview ? '再次批改' : '批改仿写'}
+        </div>
+      ) : null}
+      <textarea
+        value={answer}
+        onChange={(event) => setAnswer(event.target.value)}
+        rows={3}
+        className="form-control mt-2.5 resize-y bg-white/80 text-sm leading-6"
+        placeholder="在这里写你的仿写句子……"
+      />
+      {error ? <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => void runReview()} disabled={isReviewing} className="btn-primary px-3 py-1.5 text-xs">
+          <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+          {isReviewing ? '批改中...' : activeReview ? '再次批改' : '批改仿写'}
+        </button>
+        {activeReview ? (
+          <button type="button" onClick={() => setIsReviewOpen(true)} className="btn-secondary px-2.5 py-1.5 text-xs">
+            最近批改
           </button>
-          {activeReview ? (
-            <button type="button" onClick={() => setIsReviewOpen(true)} className="btn-secondary px-3 py-1.5 text-xs">
-              查看最近批改
-            </button>
-          ) : null}
-          {reviews.length > 0 ? (
-            <button type="button" onClick={() => setIsHistoryOpen((open) => !open)} className="btn-secondary px-3 py-1.5 text-xs">
-              历史记录（{reviews.length}）
-            </button>
-          ) : null}
-        </div>
-        {isHistoryOpen && reviews.length > 0 ? (
-          <div className="writing-practice-history">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">当前题历史批改</p>
-              <button type="button" onClick={clearCurrentHistory} className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300">
-                清空
-              </button>
-            </div>
-            <div className="mt-2 space-y-2">
-              {reviews.map((item) => (
-                <article key={item.id} className="writing-practice-history-item">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveReview(item);
-                      setIsReviewOpen(true);
-                    }}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <p className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-50">{item.userAnswer}</p>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{summarizeReview(item.review)}</p>
-                    <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                      {new Date(item.createdAt).toLocaleString('zh-CN')}
-                      {item.updatedAt ? ` / 更新 ${new Date(item.updatedAt).toLocaleString('zh-CN')}` : ''}
-                      {item.provider ? ` / ${item.provider}` : ''}
-                      {item.model ? ` / ${item.model}` : ''}
-                    </p>
-                  </button>
-                  <div className="flex shrink-0 gap-1">
-                    <button type="button" onClick={() => copyHistoryReview(item)} className="reader-term-popover-icon-btn" aria-label="复制历史批改">
-                      <Copy className="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" onClick={() => deleteHistoryReview(item.id)} className="reader-term-popover-icon-btn text-rose-500" aria-label="删除历史批改">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
+        ) : null}
+        {reviews.length > 0 ? (
+          <button type="button" onClick={() => setIsHistoryOpen((open) => !open)} className="btn-secondary px-2.5 py-1.5 text-xs">
+            历史（{reviews.length}）
+          </button>
         ) : null}
       </div>
+      {isHistoryOpen && reviews.length > 0 ? (
+        <div className="writing-practice-history">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">历史批改</p>
+            <button type="button" onClick={clearCurrentHistory} className="text-xs font-semibold text-rose-600 hover:underline dark:text-rose-300">
+              清空
+            </button>
+          </div>
+          <div className="mt-2 space-y-2">
+            {reviews.map((item) => (
+              <article key={item.id} className="writing-practice-history-item">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveReview(item);
+                    setIsReviewOpen(true);
+                  }}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p className="line-clamp-1 text-xs font-semibold text-slate-900 dark:text-slate-50">{item.userAnswer}</p>
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{summarizeReview(item.review)}</p>
+                  <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
+                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {item.provider ? ` / ${item.provider}` : ''}
+                  </p>
+                </button>
+                <div className="flex shrink-0 gap-1">
+                  <button type="button" onClick={() => copyHistoryReview(item)} className="reader-term-popover-icon-btn" aria-label="复制历史批改">
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" onClick={() => deleteHistoryReview(item.id)} className="reader-term-popover-icon-btn text-rose-500" aria-label="删除历史批改">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {activeReview && isReviewOpen ? <WritingPracticeReviewPopover review={activeReview} onCopy={copyReview} onClose={() => setIsReviewOpen(false)} /> : null}
     </div>
   );

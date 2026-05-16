@@ -1319,3 +1319,65 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：需继续修复 popover selected word 硬避让、Reader 顶部标题污染、Reader Tools 原文显示逻辑、AI 精读结构化。
 - 备注：本轮 P0 修复有进展（popover 自动关闭、generation lock 移除、Reader Tools 去重、title 阈值收紧、scroll nudge），但不能标记为通过。Reader 仍需继续修复核心交互与数据边界。
+
+## v0.4.2-r16 Reader Hotfix 人工验收结果
+
+### 已通过
+
+- [x] 切换句子时旧 popover 自动关闭
+  - 结果：通过
+  - 问题：无
+
+- [x] AI 精读可以后台生成，不锁死 UI
+  - 结果：通过
+  - 问题：无
+
+- [x] 句子操作条基本稳定，不再明显跳动
+  - 结果：通过
+  - 问题：无
+
+- [x] 本地查词功能正常
+  - 结果：通过
+  - 问题：无
+
+### 未通过
+
+- [ ] Popover 不遮挡 selected word
+  - 结果：未通过
+  - 问题：右半区放置逻辑未稳定生效，中间和偏右词的 popover 仍盖住选中词。需改为确定性规则：偏左贴近词、中间/偏右放到 Reader Tools 安全区。
+
+- [ ] Reader 顶部标题污染修复
+  - 结果：未通过
+  - 问题：sanitizeTitle 阈值收紧未覆盖 Reader heading 实际取值路径，顶部仍显示正文首句。需追踪渲染来源并修复。
+
+- [ ] Reader Tools 原文显示逻辑
+  - 结果：部分通过
+  - 问题：Current Sentence 区域已改为始终显示，AI 卡片内 sentence 已缩小为 Source 摘要。但 AI 精读模块内仍有重复/空白问题，雅思模式仍输出"原文"模块。
+
+- [ ] AI 精读结构化：句子主干拆分
+  - 结果：未通过
+  - 问题：主语、谓语、宾语、表语仍塞进同一框，未拆成独立字段。需解析分号文本或改 prompt 要求结构化输出。
+
+- [ ] AI 精读结果与原文联动高亮
+  - 结果：未通过
+  - 问题：中间 Reader 原文无任何对应高亮。需 prompt 返回 exactText，前端 text matching + color span。
+
+- [ ] 雅思读写迁移 prompt 输出控制
+  - 结果：未通过
+  - 问题：雅思模式仍输出"原文"模块。需 prompt 约束禁止输出原句。
+
+- [ ] 句子操作条按钮换行
+  - 结果：未通过
+  - 问题：按钮换行，"取消"出现在第二行。需 flex-nowrap + overflow-x auto 保持单行。
+
+- [ ] 仿写 / 写作迁移 UI 笨重
+  - 结果：未通过
+  - 问题：模板、练习框重复显示，套娃结构。需简化层级。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：需继续修复 popover 确定性避让、Reader 标题污染、句子操作条单行、AI 结构化+高亮联动、雅思 prompt 约束、写作 UI 简化。
+- 备注：本轮 r16 修复了 floatingPosition 右半区逻辑、sanitizeTitle 阈值、Current Sentence 常显、AI card compact source，但 popover 遮挡和标题污染仍未实质改善。

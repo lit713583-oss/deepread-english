@@ -162,7 +162,7 @@ function createPrompt(input: AnalyzeSentenceInput): string {
   if (purpose === 'ielts_reading_writing_coach') {
     return `${IELTS_READING_WRITING_COACH_PROMPT}
 
-请基于以下当前材料输出。若输入是单句，优先按【原句】【1. 句子主干】到【9. 轮到你仿写】结构回答；若材料明显是段落，可按段落结构回答，但仍需包含可解析的【...】标题。
+请基于以下当前材料输出。若输入是单句，优先按【1. 句子主干】到【9. 轮到你仿写】结构回答；若材料明显是段落，可按段落结构回答，但仍需包含可解析的【...】标题。禁止输出【原句】或【原段落】板块（原句已在界面单独显示）。
 
 当前句子 / 片段：
 ${input.text}
@@ -188,7 +188,7 @@ ${formatPreprocessForPrompt(input)}
 - 禁止寒暄、致谢、对话式回应。
 - 禁止输出「好的，我们开始分析」「下面开始分析」「以下是对这个句子的分析」及同类开场。
 - 禁止英文开场如 Sure / Certainly / Of course / Here is the analysis / Let's analyze this sentence。
-- 第一个非空行必须从【原句】或第一个正式【...】板块标题开始；禁止在【原句】前写任何导入段。`;
+- 第一个非空行必须从第一个正式【...】板块标题开始；禁止在任何板块标题前写导入段。`;
   }
 
   const structurePreamble =
@@ -233,18 +233,35 @@ ${structurePreamble}
 
 如果分析目的是 writing_transfer，优先使用这些 section：写作可迁移表达、句式模板、雅思写作仿写示范、轮到你仿写。
 如果分析目的是 ielts_reading，优先使用这些 section：雅思阅读重点、同义替换、容易误读点、句子核心意思。
-如果分析目的是 grammar，优先使用这些 section：原句、句子主干、细节拆解与语法分析、长难句分层。
+如果分析目的是 grammar，优先使用这些 section：句子主干、细节拆解与语法分析、长难句分层。
 
 ## 1. 精准语境翻译
 - 直译：
 - 意译：
 - 语境补充：
 
-## 2. 句子主干
-- 主语：
-- 谓语：
-- 宾语 / 表语 / 补足语：
-- 修饰成分：
+## 2. 句子主干（每个字段独占一行，不要合并到一行）
+
+- 主语：[exact text from original sentence]
+- 谓语：[exact text from original sentence]
+- 宾语：[exact text，如无则写"无"]
+- 表语/补语：[exact text，如无则写"无"]
+- 从句：[如有从句写 exact text，如无则写"无"]
+- 完整主干：[主语 + 谓语 + 宾语/表语 组装]
+
+要求：
+- 每个字段独占一行，禁止写成"主语：xxx；谓语：xxx；宾语：xxx"的单行合并格式。
+- 字段值必须是原句中连续出现的英文文本，方便前端在原句中高亮。
+- 完整主干是把各字段拼成的连续英文句。
+
+analysisHighlights:
+- {"type":"subject","text":"exact text from original"}
+- {"type":"predicate","text":"exact text from original"}
+- {"type":"object","text":"exact text from original"}
+- {"type":"complement","text":"exact text from original"}
+- {"type":"clause","text":"exact text from original"}
+
+analysisHighlights 中每行的 text 必须是原句中可以找到的连续片段，不要改写。\`;
 
 ## 3. 长难句分层
 把原句按意群拆开：

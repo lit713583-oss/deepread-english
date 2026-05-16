@@ -777,7 +777,6 @@ export function splitMarkdownSectionsInDocumentOrder(markdown?: string): Analysi
 const purposePriority: Record<AnalysisPurpose, string[]> = {
   comprehension: [
     '精准语境翻译',
-    '原句',
     '句子主干',
     '句子核心意思',
     '细节拆解与语法分析',
@@ -786,7 +785,6 @@ const purposePriority: Record<AnalysisPurpose, string[]> = {
     '阅读方法提示',
   ],
   grammar: [
-    '原句',
     '句子主干',
     '细节拆解与语法分析',
     '长难句分层',
@@ -812,7 +810,6 @@ const purposePriority: Record<AnalysisPurpose, string[]> = {
     '关键词与短语精讲',
   ],
   ielts_reading_writing_coach: [
-    '原句',
     '句子主干',
     '句子核心意思',
     '细节拆解与语法分析',
