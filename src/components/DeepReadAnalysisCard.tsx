@@ -1543,6 +1543,21 @@ function SectionContent({
   }
 
   if (isDetailBreakdownSection(section.title)) {
+    const detailItems = parseStructureParts(beautified);
+    if (detailItems.length > 0) {
+      return (
+        <div className="space-y-2">
+          {detailItems.map((part, idx) => (
+            <div key={`${part.label}-${idx}`} className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${structurePartClasses[part.kind]}`}>
+              <span className="shrink-0 text-xs font-bold uppercase tracking-[0.1em] opacity-70 mt-0.5">{part.label}</span>
+              <div className="min-w-0 flex-1 text-sm leading-relaxed">
+                <MarkdownContent content={part.content} />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
     return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
   }
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -4104,7 +4104,7 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="sticky top-0 z-10 -mx-5 -mt-5 bg-[#eef3f8]/90 px-5 pt-4 pb-3 backdrop-blur-sm dark:bg-[#111827]/90">
+            <div className="sticky top-0 z-10 -mx-5 bg-[#eef3f8]/95 px-5 pt-4 pb-3 backdrop-blur-sm dark:bg-[#111827]/95">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                   Current Sentence
@@ -4112,9 +4112,13 @@ export function Reader() {
                 <button
                   type="button"
                   onClick={() => setCurrentSentenceCollapsed((v) => !v)}
-                  className="shrink-0 rounded-md border border-slate-200/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
+                  className="shrink-0 inline-flex items-center gap-1 rounded-md border border-slate-200/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
                 >
-                  {currentSentenceCollapsed ? '展开' : '收起'}
+                  {currentSentenceCollapsed ? (
+                    <><ChevronDown className="h-3 w-3" />展开</>
+                  ) : (
+                    <><ChevronUp className="h-3 w-3" />收起</>
+                  )}
                 </button>
               </div>
               {!currentSentenceCollapsed && (
