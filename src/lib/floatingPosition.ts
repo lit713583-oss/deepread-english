@@ -179,7 +179,7 @@ export function resolveDockPosition(opts: {
   const width = floatingSize.width;
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
-  const PAD = 6; // harder padding around sentence text
+  const PAD = 12; // harder padding around sentence text
 
   if (!anchorVisible) {
     if (lastStablePosition) {
@@ -260,6 +260,21 @@ export function resolveDockPosition(opts: {
     { left: safeLeft, top: safeBounds.top + gap, width, height },
     { bounds: safeBounds, protectedRects: chromeRects },
   );
+  if (!intersectsAny(topSafe, avoidRects) && !rectsIntersect(topSafe, anchorPadded)) {
+    return topSafe;
+  }
+  // Nudge downward step by step until a safe position is found
+  const maxOffset = safeBounds.bottom - safeBounds.top - height;
+  const step = 8;
+  for (let offset = gap + step; offset < maxOffset; offset += step) {
+    const nudged = clampFloatingLayout(
+      { left: safeLeft, top: safeBounds.top + offset, width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+    if (!intersectsAny(nudged, avoidRects) && !rectsIntersect(nudged, anchorPadded)) {
+      return nudged;
+    }
+  }
   return topSafe;
 }
 

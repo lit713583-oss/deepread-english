@@ -537,7 +537,8 @@
   /* Desktop: left-right grid when both local + AI exist */
   .vocab-detail-grid {
     @apply grid gap-6;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1.2fr 0.8fr;
+    align-items: start;
   }
 
   .vocab-detail-grid-left,
@@ -579,11 +580,11 @@
   /* ── Dictionary lookup popover sections ── */
 
   .dictionary-lookup-hero {
-    @apply rounded-lg border border-slate-200/50 bg-white/55 p-2.5 dark:border-white/10 dark:bg-white/[0.04];
+    @apply rounded-lg border border-slate-200/60 bg-white/80 p-2.5 dark:border-white/10 dark:bg-white/[0.07];
   }
 
   .dictionary-lookup-definition {
-    @apply rounded-lg bg-white/55 p-2.5 dark:bg-white/[0.04];
+    @apply rounded-lg bg-white/70 p-2.5 dark:bg-white/[0.06];
   }
 
   .dictionary-lookup-sections {
@@ -591,15 +592,16 @@
   }
 
   .dictionary-lookup-section {
-    @apply rounded-lg bg-slate-50/60 px-2.5 py-2 dark:bg-white/[0.035];
+    @apply rounded-lg bg-slate-50/75 px-2.5 py-2 dark:bg-white/[0.05];
   }
 
   .dictionary-lookup-section-title {
-    @apply mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500;
+    @apply mb-1 text-[11px] font-semibold tracking-[0.1em] text-slate-500 dark:text-slate-400;
+    text-transform: none;
   }
 
   .dictionary-lookup-example {
-    @apply rounded-md bg-white/55 px-2 py-1 text-[11px] leading-5 text-slate-600 dark:bg-white/[0.055] dark:text-slate-300;
+    @apply rounded-md bg-white/70 px-2 py-1 text-[12px] leading-5 text-slate-700 dark:bg-white/[0.07] dark:text-slate-300;
   }
 
   .reader-floating-toolbar-host--sentence .reader-inline-toolbar {

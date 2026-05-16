@@ -689,6 +689,8 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   // Primary meanings (concise)
   const primaryCn = getPrimaryMeaningCn(entry);
   const primaryEn = getPrimaryMeaningEn(entry);
+  const allMeaningCnLines = entry ? splitDictionaryLines(entry.meaningCn) : [];
+  const primaryCnLineCount = Math.min(2, allMeaningCnLines.length);
 
   return (
     <div className="dictionary-lookup-card">
@@ -752,16 +754,16 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
                 <p className="mt-1.5 text-[13px] font-semibold leading-5 text-slate-900 dark:text-slate-100">{primaryCn}</p>
               ) : null}
               {primaryEn ? (
-                <p className="mt-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">{primaryEn}</p>
+                <p className="mt-0.5 text-[12px] font-medium leading-5 text-slate-700 dark:text-slate-300">{primaryEn}</p>
               ) : null}
             </section>
 
-            {/* 中文释义 — separated from hero */}
-            {entry.meaningCn ? (
+            {/* 中文释义 — only show extra lines beyond hero 1-2 line summary */}
+            {entry.meaningCn && allMeaningCnLines.length > primaryCnLineCount ? (
               <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">中文释义</p>
+                <p className="dictionary-lookup-section-title">释义</p>
                 <ul className="space-y-0.5">
-                  {splitDictionaryLines(entry.meaningCn).map((line, i) => (
+                  {allMeaningCnLines.slice(primaryCnLineCount).map((line, i) => (
                     <li key={i} className="dictionary-lookup-example">{line}</li>
                   ))}
                 </ul>
@@ -1306,6 +1308,7 @@ export function Reader() {
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
   const dockLastStableRef = useRef<FloatingRect | null>(null);
+  const isFirstActivationTokenClickRef = useRef(false);
   const switchingArticleRef = useRef(false);
   const restoreScrollTimerRef = useRef<number | null>(null);
   const currentArticleIdRef = useRef(selectedDocId);
@@ -2339,6 +2342,9 @@ export function Reader() {
 
     window.getSelection()?.removeAllRanges();
     activateSentence(sentence);
+    if (activeSentenceId !== sentence.id) {
+      isFirstActivationTokenClickRef.current = true;
+    }
     const sentenceElement = event.currentTarget.closest('[data-reader-sentence="true"]') as HTMLElement | null;
     sentenceElement?.setPointerCapture?.(event.pointerId);
     setNoteDraft(null);
@@ -3138,6 +3144,12 @@ export function Reader() {
     if (!term || !activeSentence || isSelectingTerm) return;
     if (selectedTermSentenceId !== activeSentence.id) return;
 
+    // On first-activation click, suppress auto-lookup — only activate sentence
+    if (isFirstActivationTokenClickRef.current) {
+      isFirstActivationTokenClickRef.current = false;
+      return;
+    }
+
     const popoverKey = `${term}\x01${activeSentence.text}`;
     if (lastAutoLookupKeyRef.current === popoverKey) return;
     if (lastTermPopoverKeyRef.current === popoverKey) return;
@@ -3441,7 +3453,7 @@ export function Reader() {
         return;
       }
       const target = event.target as HTMLElement | null;
-      if (!target || target.closest('[data-term-popover="true"]')) {
+      if (!target || target.closest('[data-term-popover="true"]') || target.closest('.reader-action-dock')) {
         return;
       }
       closeTermPopover();

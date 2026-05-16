@@ -422,6 +422,30 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] ECDICT 查词正常
 - [ ] 文章切换正常
 
+## v0.4.2-r12-reader Reader Interaction + Dictionary Display Fix（手动测试 — 结果不填）
+
+### 首次点击只激活句子
+- [ ] 首次点击单词 → 仅激活句子，不打开 popover
+- [ ] 已激活句内第二次点击单词 → popover 正常打开
+- [ ] 拖选词组首次激活 → 仅激活句子，不打开 popover
+- [ ] 双击单词 → popover 正常打开
+
+### 句子操作条不遮挡
+- [ ] Popover 打开时 dock 不覆盖 active sentence 文字
+- [ ] 视口高度变化后 dock 适应不遮挡
+
+### Popover 点击 dock 不闪烁
+- [ ] Popover 打开时点击 dock 按钮 → 无闪烁
+
+### 本地词典可读性
+- [ ] 英文释义 12px medium slate-700，清晰可读
+- [ ] 中文释义 1-2 行时无重复章节
+- [ ] 章节标签大小合适易扫描
+
+### Vocabulary Detail 布局
+- [ ] 本地 + AI 数据 → 两栏网格（1.2fr | 0.8fr）
+- [ ] 仅本地或仅 AI → 单列布局
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

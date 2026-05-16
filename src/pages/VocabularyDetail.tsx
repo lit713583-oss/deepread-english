@@ -191,7 +191,7 @@ export function VocabularyDetail() {
   // Tight classification: hasLocal = real dictionary entry exists (not just fallback from definition)
   const hasLocalEntry = !!(localData?.lookup.entry);
   const hasLocalFields = !!(localData?.meaningCn || localData?.meaningEn || (localData?.definitions?.length ?? 0) > 0);
-  const hasLocal = hasLocalEntry || (hasLocalFields && word?.sourceType !== 'ai_context');
+  const hasLocal = hasLocalEntry || hasLocalFields;
 
   // hasContexts = multiple sentence contexts with AI explanations
   const contexts = word?.contexts ?? [];
