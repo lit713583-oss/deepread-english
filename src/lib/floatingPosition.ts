@@ -377,9 +377,9 @@ export function resolveFloatingPosition({
     // Zone A (<45%): close-to-word placement. Prefer right-offset so word stays visible.
     const candidates: Array<{ left: number; top: number }> = [
       // Below, offset right by word-width so word is visible to the left
-      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top + anchorRect!.height + gap },
       // Above, offset right
-      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top - height - gap },
+      { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top - height - gap },
       // Right of anchor, vertically centered
       { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
       // Below, centered (fallback)
@@ -399,7 +399,7 @@ export function resolveFloatingPosition({
     }
     // Last resort: below with offset and extra gap
     return clampFloatingLayout(
-      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
+      { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
   }
@@ -408,9 +408,9 @@ export function resolveFloatingPosition({
     // Zone B (45%-72%): try close first. If blocked, move to near-right.
     const closeCandidates: Array<{ left: number; top: number }> = [
       // Below, offset right
-      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top + anchorRect!.height + gap },
       // Above, offset right
-      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top - height - gap },
+      { left: anchorRect!.left + anchorRect!.width * 2, top: anchorRect!.top - height - gap },
       // Right of anchor
       { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
       // Below, centered
