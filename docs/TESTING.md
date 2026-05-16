@@ -1548,3 +1548,51 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：优先修 popover 遮挡和 Reader 顶部标题污染。
 - 备注：本轮 r19 增大了 popover padding (12→20)、加强了 isTitleBodyText、增大了 Reader Tools 字体 (text-[15px])。
+
+## v0.4.2-r20 Reader Hotfix 人工验收结果
+
+### 已通过
+
+- [x] 精读结果不再出现"原句/原文/原段落"模块
+  - 结果：通过
+  - 问题：AI 精读卡片内不再出现独立原句模块，prompt ban + hierarchy demote 生效。
+
+### 部分通过
+
+- [~] Popover selected word 遮挡（第一、二象限）
+  - 结果：通过
+  - 问题：阅读区域左上、右上区域 popover 能成功避让 selected word。
+
+- [~] Popover selected word 遮挡（第三象限）
+  - 结果：部分通过
+  - 问题：左下区域仍有一定概率贴得过近或遮挡。
+
+- [~] Popover 滚动后避让
+  - 结果：通过
+  - 问题：滚动触发 nudge 后 popover 能重新避让。
+
+### 未通过
+
+- [ ] Popover selected word 遮挡（第四象限）
+  - 结果：未通过
+  - 问题：右下区域初次打开时仍会盖住 selected word。底部空间不足时 clamping 将 popover 推回 anchor 区域。
+
+- [ ] AI 句子主干结构化完整性
+  - 结果：未解决
+  - 问题：主语/谓语字段已显示，但宾语/表语/补语区域不是完整一致的结构卡片。
+
+- [ ] 原文结构高亮联动
+  - 结果：未解决
+  - 问题：中间原文仍无结构高亮。
+
+- [ ] Reader Tools 字号/可调节性
+  - 结果：未解决
+  - 问题：保留为后续优化。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：优先修 popover 第三、第四象限初次打开时的避让；AI 句子主干结构化完整性；原文高亮联动。
+- 备注：本轮 r20 增加了 popover 水平偏移候选、gap 20→24、禁止原句 prompt、demote 原句 group。popover 上半区域已通过，下半区域仍需修复。
