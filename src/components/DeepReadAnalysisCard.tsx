@@ -427,8 +427,9 @@ function splitWritingDemonstrationChunks(content: string): string[] | null {
   const lines = content.split(/\r?\n/);
   const chunks: string[] = [];
   let buf: string[] = [];
+  // Only split at clear section headings, not inline labels like 表达/功能/适合话题
   const heading =
-    /^(#{1,4}\s*)?(\*{1,2}\s*)?(示范\s*\d+|表达卡|模板卡|示例卡|应用场景\s*\d|写作迁移|读写衔接|迁移表达|表达|功能|适合话题|适合\s*Task|Coach)(\s*\*{1,2})?\s*[:：]?.*$/i;
+    /^(#{1,4}\s*)?(\*{1,2}\s*)?(示范\s*\d+|表达卡|模板卡|示例卡|应用场景\s*\d|写作迁移|读写衔接|迁移表达|Coach)(\s*\*{1,2})?\s*[:：]?.*$/i;
 
   const flush = () => {
     const joined = buf.join('\n').trim();
@@ -447,6 +448,40 @@ function splitWritingDemonstrationChunks(content: string): string[] | null {
   flush();
 
   return chunks.length >= 2 ? chunks : null;
+}
+
+/** Parse writing expression blocks. Each block is: 表达功能 / 适合 Task / 适合话题 / 表达 */
+function parseWritingExpressionBlocks(content: string): Array<{
+  func: string;
+  task: string;
+  topic: string;
+  expression: string;
+}> | null {
+  const blocks: Array<{ func: string; task: string; topic: string; expression: string }> = [];
+  let cur: { func: string; task: string; topic: string; expression: string } = { func: '', task: '', topic: '', expression: '' };
+  const re =
+    /^(?:[-*]\s*)?(表达功能|适合\s*Task|适合话题|表达)\s*[:：]\s*(.+)$/i;
+
+  for (const line of content.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) {
+      if (cur.func || cur.expression) {
+        blocks.push({ ...cur });
+        cur = { func: '', task: '', topic: '', expression: '' };
+      }
+      continue;
+    }
+    const m = t.match(re);
+    if (!m) continue;
+    const label = m[1]!.trim();
+    const body = m[2]!.trim();
+    if (/表达功能/i.test(label)) cur.func = body;
+    else if (/适合\s*Task/i.test(label)) cur.task = body;
+    else if (/适合话题/i.test(label)) cur.topic = body;
+    else if (/表达/i.test(label)) cur.expression = body;
+  }
+  if (cur.func || cur.expression) blocks.push(cur);
+  return blocks.length > 0 ? blocks : null;
 }
 
 type SynonymRow = { original?: string; replacement?: string; meaningCn?: string };
@@ -1372,6 +1407,32 @@ function SectionContent({
   }
 
   if (isWritingStyleSection(section.title)) {
+    const exprBlocks = parseWritingExpressionBlocks(beautified);
+    if (exprBlocks?.length) {
+      return (
+        <div className="space-y-3">
+          {exprBlocks.map((block, idx) => (
+            <div key={`expr-${idx}`} className="rounded-xl border border-violet-200/60 bg-violet-50/30 px-3 py-3 dark:border-violet-800/30 dark:bg-violet-950/15">
+              {block.func ? (
+                <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+                  功能：{block.func}
+                </p>
+              ) : null}
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {block.task ? <span>{block.task}</span> : null}
+                {block.topic ? <span>话题：{block.topic}</span> : null}
+              </div>
+              {block.expression ? (
+                <div className="mt-2 rounded-lg border border-violet-200/50 bg-white/70 px-2.5 py-2 text-sm font-medium leading-relaxed text-slate-800 dark:border-violet-800/40 dark:bg-white/[0.05] dark:text-slate-100">
+                  <MarkdownContent content={block.expression} />
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     const demos = splitWritingDemonstrationChunks(beautified);
     if (demos?.length) {
       return (
