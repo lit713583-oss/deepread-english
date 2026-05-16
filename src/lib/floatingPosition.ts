@@ -337,7 +337,7 @@ export function resolveFloatingPosition({
   const width = floatingSize.width;
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
-  const PAD = 12;
+  const PAD = 20;
 
   if (!anchorVisible) {
     if (lastStablePosition) {

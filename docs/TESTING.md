@@ -1447,3 +1447,62 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：需继续修复 popover 三段定位策略、Reader heading 统一 displayTitle、移除 confirm、AI strict schema + highlights 联动、template 去重。
 - 备注：本轮 r17 修复了 dock 单行、IELTS 不输出原句、writing UI 外观简化、AI prompt 字段拆分，但 popover 过度右偏、标题污染、结构化+高亮联动、模板内容重复、confirm 弹窗仍未解决。
+
+## v0.4.2-r18 Reader Hotfix 人工验收结果
+
+### 已通过
+
+- [x] 完整模式不再弹浏览器原生 confirm
+  - 结果：通过
+  - 问题：inline confirm bar 替代了 window.confirm。
+
+- [x] Writing Practice 模板去重
+  - 结果：通过
+  - 问题：模板提取逻辑改进，不再把中文指令当模板。
+
+- [x] 本地查词功能正常
+  - 结果：通过
+  - 问题：无
+
+- [x] AI 后台生成可用
+  - 结果：通过
+  - 问题：无
+
+- [x] 切换句子关闭旧 popover
+  - 结果：通过
+  - 问题：无
+
+- [x] 句子操作条单行按钮
+  - 结果：通过
+  - 问题：无
+
+### 未通过
+
+- [ ] Popover 不遮挡 selected word
+  - 结果：未通过
+  - 问题：定位方向变近了，但贴得太近，刚好压住选中的词。避让 padding 不足，所有候选位置都刚好卡在 selected word 边缘。
+
+- [ ] Reader 顶部标题恢复真实标题
+  - 结果：未通过
+  - 问题：左侧 Articles 显示 Stepwells，Reader 顶部仍显示正文句子。displayTitle helper 未打到实际渲染路径。
+
+- [ ] AI 句子主干结构化准确
+  - 结果：未通过
+  - 问题：主语/谓语/宾语块已出现但分析不准确，复杂结构未完整拆开（如 "has no obligation to provide..."）。
+
+- [ ] 原文结构高亮联动
+  - 结果：未通过
+  - 问题：中间 Reader 原文完全无结构高亮，右侧分析与原文无联动。
+
+- [ ] Reader Tools 字体可读性
+  - 结果：未通过
+  - 问题：右侧 Reader Tools 字体偏小，信息密度偏高，AI 精读结果不易阅读。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：需继续修复 popover 避让 padding、Reader heading 实际渲染路径、AI 结构化准确性、原文高亮联动、Reader Tools 可读性。
+- 备注：本轮 r18 修复了 popover 三段定位（zone A/B/C）、unified displayTitle、inline cost confirm、AI strict prompt、template dedup。popover 定位方向改善但不遮挡距离不足；标题污染和 AI 结构化仍未实质解决。
+- 备注：本轮 r17 修复了 dock 单行、IELTS 不输出原句、writing UI 外观简化、AI prompt 字段拆分，但 popover 过度右偏、标题污染、结构化+高亮联动、模板内容重复、confirm 弹窗仍未解决。

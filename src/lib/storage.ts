@@ -157,36 +157,45 @@ function normalizeFileType(value: unknown): DocumentFileType {
 }
 
 /** Shared title sanitization used by both sidebar and Reader heading. */
-function isTitleBodyText(title: string): boolean {
+function isTitleBodyText(title: string, content?: string): boolean {
   const cleaned = title.trim();
   if (!cleaned) return false;
   if (cleaned.includes('\n')) return true;
   const wordCount = cleaned.split(/\s+/).length;
   const hasSentenceEnder = /[.!?…]$/.test(cleaned);
   const clauseCount = (cleaned.match(/[,;:—]/g) ?? []).length;
+  // Sentence-ending punctuation + reasonably long
   if (hasSentenceEnder && cleaned.length > 40) return true;
+  // Multiple clauses and long
   if (clauseCount >= 2 && wordCount > 10) return true;
-  if (wordCount > 12 && cleaned.length > 80) return true;
-  if (wordCount > 15) return true;
+  // Many function words + long — likely a sentence, not a title
+  if (wordCount > 8 && cleaned.length > 60) return true;
+  if (wordCount > 12) return true;
   if (cleaned.length > 200) return true;
+  // Cross-check: title appears verbatim at start of content
+  if (content && content.trimStart().toLowerCase().startsWith(cleaned.toLowerCase())) return true;
   return false;
 }
 
 /** Unified display title: used by sidebar and Reader heading.
- *  Falls back through originalTitle -> 'Untitled Article'. */
-export function getDocumentDisplayTitle(doc: { title?: string; originalTitle?: string }): string {
+ *  Falls back through originalTitle -> first line of content -> 'Untitled Article'. */
+export function getDocumentDisplayTitle(doc: { title?: string; originalTitle?: string; content?: string }): string {
   const title = (doc.title ?? '').trim();
   const originalTitle = (doc.originalTitle ?? '').trim();
+  const content = doc.content ?? '';
 
   // Clean title: use it directly
-  if (title && !isTitleBodyText(title)) return title;
+  if (title && !isTitleBodyText(title, content)) return title;
 
   // Title is contaminated — try originalTitle
-  if (originalTitle && !isTitleBodyText(originalTitle)) return originalTitle;
+  if (originalTitle && !isTitleBodyText(originalTitle, content)) return originalTitle;
 
-  // Both contaminated or missing — use the short original if available, else fallback
+  // Both contaminated — try to extract a short title from originalTitle
   if (originalTitle && originalTitle.length <= 80) return originalTitle;
-  if (title && title.length <= 80) return title;
+
+  // Last resort: try first line of content (if short enough)
+  const firstLine = content.trimStart().split(/\n/)[0]?.trim() ?? '';
+  if (firstLine && !isTitleBodyText(firstLine) && firstLine.length <= 80) return firstLine;
 
   return 'Untitled Article';
 }

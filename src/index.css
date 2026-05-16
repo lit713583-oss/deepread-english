@@ -674,11 +674,11 @@
   }
 
   .close-read-subsection-title {
-    @apply border-b border-slate-200/50 px-3 py-2 text-xs font-semibold uppercase tracking-[0.1em] text-slate-600 dark:border-white/10 dark:text-slate-300;
+    @apply border-b border-slate-200/50 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600 dark:border-white/10 dark:text-slate-300;
   }
 
   .close-read-subsection-body {
-    @apply px-3 py-3 text-sm leading-7 text-slate-800 dark:text-slate-100;
+    @apply px-3 py-3 text-[15px] leading-8 text-slate-800 dark:text-slate-100;
   }
 
   .close-read-summary-card {

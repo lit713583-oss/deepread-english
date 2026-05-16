@@ -2106,7 +2106,7 @@ export function Reader() {
     // Also avoid active sentence text rects (with 6px pad) so popover doesn't cover the sentence
     if (anchor) {
       const sentenceRects = anchor.getClientRects();
-      const SENTENCE_PAD = 12;
+      const SENTENCE_PAD = 20;
       for (let i = 0; i < sentenceRects.length; i++) {
         const r = sentenceRects[i]!;
         if (r.width < 0.5 || r.height < 0.5) continue;
@@ -2117,10 +2117,10 @@ export function Reader() {
     // Explicitly avoid the selected term rect (double protection)
     if (finalAnchor && finalAnchor.width > 0 && finalAnchor.height > 0) {
       avoidRects.push({
-        top: finalAnchor.top - 12,
-        left: finalAnchor.left - 12,
-        width: finalAnchor.width + 24,
-        height: finalAnchor.height + 24,
+        top: finalAnchor.top - 20,
+        left: finalAnchor.left - 20,
+        width: finalAnchor.width + 40,
+        height: finalAnchor.height + 40,
       });
     }
 
