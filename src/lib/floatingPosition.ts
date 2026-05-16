@@ -397,9 +397,9 @@ export function resolveFloatingPosition({
       const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
       if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
     }
-    // Last resort: bottom-right corner (guaranteed clear)
+    // Last resort: below with offset and extra gap
     return clampFloatingLayout(
-      { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap, width, height },
+      { left: anchorRect!.left + anchorRect!.width + 8, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
   }
@@ -442,7 +442,7 @@ export function resolveFloatingPosition({
       if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
     }
     return clampFloatingLayout(
-      { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap, width, height },
+      { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
   }
@@ -465,7 +465,7 @@ export function resolveFloatingPosition({
     if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
   }
   return clampFloatingLayout(
-    { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap, width, height },
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
     { bounds: safeBounds, protectedRects: chromeRects },
   );
 }
