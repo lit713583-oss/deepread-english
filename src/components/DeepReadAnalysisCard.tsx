@@ -262,7 +262,7 @@ function parseStructureParts(content: string): StructurePart[] {
 
   // Pre-process: split semicolon-separated inline format
   const labelNames = '主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
-  const inlineSplitRe = new RegExp(`;(?=\\s*(?:${labelNames})\\s*[:：])`, 'g');
+  const inlineSplitRe = new RegExp(`[;；](?=\\s*(?:${labelNames})\\s*[:：])`, 'g');
 
   const expandedLines: string[] = [];
   for (const line of content.split(/\r?\n/)) {
