@@ -464,6 +464,25 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] topbar 克制（更扁、更透明）
 - [ ] 卡片更轻（无阴影、更小圆角）
 
+## v0.4.2-r13-reader-vocab-stability Reader Interaction + Vocabulary Final Fix（手动测试 — 结果不填）
+
+### Reader 交互
+- [ ] 首次点击新句子 → 只激活句子，不选中单词，不清除旧选词残留
+- [ ] 第二次在 active 句内点击单词 → 正常选中并打开查词
+- [ ] Popover 不盖住选中词和句子（含边缘情况）
+- [ ] 标题不显示正文文字（title guard 三层校验）
+
+### 本地词典 UI
+- [ ] 词典 popover 字号统一为 3 档，英文清晰可读
+- [ ] Source badge 只在底部来源区，不在头部
+- [ ] 半透明层叠减少，文字对比度提升
+
+### Vocabulary Detail
+- [ ] 本地+AI → 两栏网格稳定显示
+- [ ] topbar 克制（透明、无阴影、只留 hairline）
+- [ ] meta 行移出 sticky，减轻 sticky 高度
+- [ ] 按钮轻量化（去边框去背景）
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

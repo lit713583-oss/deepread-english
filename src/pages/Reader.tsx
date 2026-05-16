@@ -41,11 +41,16 @@ import {
 } from '../lib/floatingPosition';
 
 /** Guard against malformed article titles that contain body text. */
+/** Guard against body text stored as article title. */
 function sanitizeTitle(title: string): string {
   const cleaned = (title ?? '').trim();
   if (!cleaned) return 'Untitled Article';
-  if (cleaned.length > 200) return cleaned.slice(0, 120).replace(/\s+\S*$/, '') + '…';
+  // Body text: multiple newlines or very long
   if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || 'Untitled Article';
+  // Body text: many spaces (multiple clauses) and long
+  const wordCount = cleaned.split(/\s+/).length;
+  if (wordCount > 15 && cleaned.length > 100) return cleaned.slice(0, 80) + '…';
+  if (cleaned.length > 200) return cleaned.slice(0, 80) + '…';
   return cleaned;
 }
 
@@ -870,9 +875,14 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
             ) : null}
 
             <hr className="dictionary-lookup-section-divider" />
-            {/* 来源 — source URL only here, never in phonetic or hero */}
-            {entry.source || entry.license || entry.attribution ? (
+            {/* 来源 — source URL, badge, license, attribution only here */}
+            {(entry.source || entry.license || entry.attribution || popover.provider) ? (
               <section className="dictionary-lookup-section text-[10px] text-slate-400 dark:text-slate-500">
+                {popover.provider ? (
+                  <p className="mb-0.5">
+                    <span className="reader-term-popover-source-badge">{sourceBadgeLabel(popover.provider)}</span>
+                  </p>
+                ) : null}
                 {entry.source ? <p>来源：{entry.source}</p> : null}
                 {entry.license ? <p>License：{entry.license}</p> : null}
                 {entry.attribution ? <p>{entry.attribution}</p> : null}
@@ -1145,8 +1155,7 @@ function TermExplanationPopover({
     speakWord(popover.term);
   }, [popover.term]);
 
-  const localProviderLabel = popover.provider ? sourceBadgeLabel(popover.provider) : null;
-  const aiProviderLabel = popover.source === 'ai' && popover.provider ? sourceBadgeLabel(popover.provider) : null;
+
 
   return (
     <div
@@ -1206,12 +1215,6 @@ function TermExplanationPopover({
             </button>
           ) : null}
           <span className="reader-term-popover-phonetic">{phonetic}</span>
-          {activeTab === 'local' && localProviderLabel ? (
-            <span className="reader-term-popover-source-badge">{localProviderLabel}</span>
-          ) : null}
-          {activeTab === 'ai' && aiProviderLabel ? (
-            <span className="reader-term-popover-source-badge">{aiProviderLabel}</span>
-          ) : null}
         </div>
       </div>
 
@@ -2110,7 +2113,7 @@ export function Reader() {
     // Also avoid active sentence text rects (with 6px pad) so popover doesn't cover the sentence
     if (anchor) {
       const sentenceRects = anchor.getClientRects();
-      const SENTENCE_PAD = 6;
+      const SENTENCE_PAD = 8;
       for (let i = 0; i < sentenceRects.length; i++) {
         const r = sentenceRects[i]!;
         if (r.width < 0.5 || r.height < 0.5) continue;
@@ -2357,6 +2360,15 @@ export function Reader() {
     activateSentence(sentence);
     if (activeSentenceId !== sentence.id) {
       isFirstActivationTokenClickRef.current = true;
+      // Clear all stale term selection state from previous sentence
+      selectedTermRangeRef.current = null;
+      selectedTermSentenceIdRef.current = null;
+      termSelectionAnchorIndexRef.current = null;
+      termSelectionAnchorEndIndexRef.current = null;
+      setSelectedTermText('');
+      setSelectedTermRange(null);
+      setSelectedTermSentenceId(null);
+      closeTermPopover();
       return;
     }
     const sentenceElement = event.currentTarget.closest('[data-reader-sentence="true"]') as HTMLElement | null;
@@ -3645,7 +3657,7 @@ export function Reader() {
 
     // Build avoid rects: ALL sentence line rects + term popover + selected term rects
     // Use 6px hard padding to ensure zero overlap with text
-    const SENTENCE_PAD = 6;
+    const SENTENCE_PAD = 8;
     const avoidRects: FloatingRect[] = [];
 
     // 1. Avoid all client rects of the active sentence element (multi-line) — NON-NEGOTIABLE

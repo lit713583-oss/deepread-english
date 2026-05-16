@@ -188,15 +188,9 @@ export function VocabularyDetail() {
 
   const localData = word ? buildWordLocalBundle(word) : null;
 
-  // Tight classification: hasLocal = real dictionary entry exists (not just fallback from definition)
+  // hasLocal: real local dictionary data (entry from ecdict/builtin/imported, or substantive fields)
   const hasLocalEntry = !!(localData?.lookup.entry);
   const hasLocalFields = !!(localData?.meaningCn || localData?.meaningEn || (localData?.definitions?.length ?? 0) > 0);
-  const substantiveFieldCount = [
-    localData?.meaningCn,
-    localData?.meaningEn,
-    (localData?.definitions?.length ?? 0) > 0 ? 'defs' : null,
-  ].filter(Boolean).length;
-  const hasSubstantialLocal = hasLocalEntry || (hasLocalFields && substantiveFieldCount >= 2);
   const hasLocal = hasLocalEntry || hasLocalFields;
 
   // hasContexts = multiple sentence contexts with AI explanations
@@ -258,7 +252,7 @@ export function VocabularyDetail() {
   const statusKey = word.status ?? 'new';
   const statusLabel = wordStatusLabels[statusKey] ?? statusKey;
   const phonetic = sanitizePhoneticDisplay(localData?.phonetic) || '暂无音标';
-  const showBoth = hasSubstantialLocal && hasAi;
+  const showBoth = hasLocal && hasAi;
 
   return (
     <PageShell>
@@ -305,6 +299,11 @@ export function VocabularyDetail() {
           </div>
         </div>
 
+      </div>
+
+      {/* Main content — deterministic layout */}
+      <div className="vocab-detail-content">
+
         {/* Subtle metadata line */}
         <div className="vocab-detail-meta">
           {sourceTitle !== '未记录' ? (
@@ -316,10 +315,6 @@ export function VocabularyDetail() {
           <span>{statusLabel}</span>
           {message ? <span className="text-emerald-600 dark:text-emerald-300">{message}</span> : null}
         </div>
-      </div>
-
-      {/* Main content — deterministic layout */}
-      <div className="vocab-detail-content">
         {showBoth ? (
           /* Desktop: left-right grid. Left = local dict, Right = AI contexts */
           <div className="vocab-detail-grid">

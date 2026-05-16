@@ -44,7 +44,7 @@ export function computeDocumentStats(content: string): DocumentStats {
   };
 }
 
-/** 从正文首行取标题（去掉 # 等 Markdown 标题符号） */
+/** 从正文首行取标题（去掉 # 等 Markdown 标题符号）。拒绝看起来像正文句子的首行。 */
 export function deriveTitleFromFirstLine(content: string): string {
   const first = content
     .trim()
@@ -55,11 +55,18 @@ export function deriveTitleFromFirstLine(content: string): string {
     return 'Untitled article';
   }
 
-  return first
+  const cleaned = first
     .replace(/^#+\s*/, '')
     .replace(/[*_`]+/g, '')
-    .trim()
-    .slice(0, 120);
+    .trim();
+
+  // If the first line looks like a sentence rather than a title, reject it
+  const sentenceEnders = /[.!?…]$/;
+  const looksLikeSentence = /[,;:—]/.test(cleaned) || cleaned.split(/\s+/).length > 8;
+  if (sentenceEnders.test(cleaned) && cleaned.length > 60) return 'Untitled article';
+  if (looksLikeSentence && cleaned.length > 80) return 'Untitled article';
+
+  return cleaned.slice(0, 80);
 }
 
 export const DOCUMENT_CATEGORY_LABEL: Record<DocumentCategory, string> = {

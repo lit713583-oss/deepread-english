@@ -156,6 +156,19 @@ function normalizeFileType(value: unknown): DocumentFileType {
   return 'text';
 }
 
+/** Detect and fix titles that are actually body text (first sentence contamination). */
+function repairDocumentTitle(title: string | undefined, content: string): string {
+  if (!title) return 'Untitled article';
+  // Title too long and matches content start → body text contamination
+  if (title.length > 80 && content.trimStart().startsWith(title.slice(0, 40))) return 'Untitled article';
+  // Title has multiple clauses (commas, semicolons, colons) and is very long
+  const clauseCount = (title.match(/[,;:—]/g) ?? []).length;
+  const wordCount = title.split(/\s+/).length;
+  if (clauseCount >= 2 && wordCount > 12) return title.slice(0, 80) + '…';
+  if (wordCount > 20) return title.slice(0, 80) + '…';
+  return title;
+}
+
 function normalizeDocument(article: Partial<Document>): Document {
   const content = article.content ?? '';
   const stats = computeDocumentStats(content);
@@ -191,7 +204,7 @@ function normalizeDocument(article: Partial<Document>): Document {
 
   return {
     id: article.id ?? `article_${Date.now()}`,
-    title: article.title?.trim() || 'Untitled article',
+    title: repairDocumentTitle(article.title?.trim(), content),
     author: article.author,
     source: article.source,
     preview,

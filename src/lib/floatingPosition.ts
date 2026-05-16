@@ -368,6 +368,40 @@ export function resolveFloatingPosition({
       return nudged;
     }
   }
-  // Absolute last resort: center with safe clamping
-  return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  // Absolute last resort: try below → above → right → left with overlap checks
+  const lastResortCandidates: Array<{ left: number; top: number }> = [
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+    { left: anchorRect!.left + anchorRect!.width + gap, top: anchorRect!.top },
+    { left: anchorRect!.left - width - gap, top: anchorRect!.top },
+  ];
+  for (const candidate of lastResortCandidates) {
+    const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) {
+      return clamped;
+    }
+  }
+  // If still failing, retry nudge loop with reduced height
+  const reducedHeight = Math.min(height, safeBounds.bottom - safeBounds.top - 16);
+  if (reducedHeight < height) {
+    const shrunkSize = { width, height: reducedHeight };
+    for (let offset = gap; offset < maxOffset; offset += step) {
+      const nudged = clampFloatingLayout(
+        { left: midLeft, top: safeBounds.top + offset, ...shrunkSize },
+        { bounds: safeBounds, protectedRects: chromeRects },
+      );
+      if (!rectsIntersect(nudged, anchorPadded) && !intersectsAny(nudged, avoidRects)) {
+        return nudged;
+      }
+    }
+  }
+  // Ultimate fallback: center with safe clamping (must still check)
+  const final = clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+  if (rectsIntersect(final, anchorPadded)) {
+    return clampFloatingLayout(
+      { left: anchorRect!.left, top: Math.max(safeBounds.top, anchorRect!.top + anchorRect!.height + gap), width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+  }
+  return final;
 }
