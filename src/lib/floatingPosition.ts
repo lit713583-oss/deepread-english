@@ -390,8 +390,6 @@ export function resolveFloatingPosition({
       { left: anchorRect!.left, top: anchorRect!.top - height - gap },
       { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.top + gap },
       { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.bottom - height - gap },
-      // Guaranteed-safe corner: bottom-right
-      { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap },
     ];
     for (const c of candidates) {
       const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
@@ -429,7 +427,6 @@ export function resolveFloatingPosition({
       { left: nearRightLeft, top: anchorRect!.top },
       { left: nearRightLeft, top: anchorMidY - height / 2 },
       { left: nearRightLeft, top: Math.max(safeBounds.top + gap, safeBounds.bottom - height - gap) },
-      { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap },
     ];
     for (const c of nearRightCandidates) {
       const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
@@ -452,7 +449,6 @@ export function resolveFloatingPosition({
     { left: nearRightLeft, top: anchorRect!.top },
     { left: nearRightLeft, top: anchorMidY - height / 2 },
     { left: nearRightLeft, top: Math.max(safeBounds.top + gap, safeBounds.bottom - height - gap) },
-    { left: safeBounds.right - width - gap, top: safeBounds.bottom - height - gap },
   ];
   for (const c of rightCandidates) {
     const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
