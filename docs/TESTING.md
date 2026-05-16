@@ -1245,3 +1245,77 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] Vocabulary 来源区分
   - 结果：待优化
   - 问题：生词本需要区分本地词典来源和 AI 语境解释来源。AI 查词结果加入生词时应保存原文句子和上下文。
+
+## v0.4.2-r13 P0 Fixes 人工验收结果
+
+### 已通过
+
+- [x] 切换新句子时旧 popover 自动关闭
+  - 结果：通过
+  - 问题：打开某句的查词 popover 后，点击另一句，旧 popover 会关闭，旧词解释不再残留。
+
+- [x] 快速切换句子后，旧 async lookup 不会重新打开旧 popover
+  - 结果：通过
+  - 问题：async race condition 修复生效，切换句子后 in-flight 查词不会重新打开。
+
+- [x] AI 精读生成中可以切换查看其他句子
+  - 结果：通过
+  - 问题：移除了 generation lock，生成中可以自由切换句子、滚动、继续浏览页面。
+
+- [x] AI 精读生成中可以继续滚动和查词
+  - 结果：通过
+  - 问题：生成不会被普通点击打断，查词和滚动正常。
+
+- [x] AI 精读完成后写回原 sentenceId，不写错句子
+  - 结果：待复测
+  - 问题：逻辑上 generation task 绑定原 sentenceId，但需更多用例确认。
+
+- [x] 句子操作条不因查词 popover 打开而跳动
+  - 结果：通过
+  - 问题：点击句子后再点击词，句子操作条不再明显跳动，也没有变成大块选词面板。
+
+- [x] 本地查词功能回归正常
+  - 结果：通过
+  - 问题：Local / AI tab 基本可用。
+
+### 未通过
+
+- [ ] Popover 不遮挡 selected word
+  - 结果：未通过
+  - 问题：在正文中间区域、偏右区域的单词上查词时，popover 仍有概率盖住选中单词。接近行尾的词表现可接受。selected word 硬避让仍未完全覆盖中间/偏右场景。
+
+- [ ] Popover 打开后滚动正文，不会重新盖住 selected word
+  - 结果：待复测
+  - 问题：scroll handler 已加入 nudge 逻辑，但需要更多实际滚动测试确认。
+
+- [ ] Reader Tools 不再重复显示同一句三次
+  - 结果：部分通过
+  - 问题：普通 Current Sentence 重复问题改善。但 AI 精读卡片内部"原文"显示逻辑仍有问题，原文展示位置不清楚。
+
+- [ ] Stepwells 等旧文章标题不再显示成正文首句
+  - 结果：未通过
+  - 问题：左侧 Articles 标题正常，但 Reader 顶部 heading 仍然可能显示成正文句子。标题污染修复只覆盖了 storage.ts 的 repairDocumentTitle，Reader heading 的实际渲染来源仍需排查。
+
+- [ ] 新导入长首句文章不会把正文首句当标题
+  - 结果：待复测
+  - 问题：repairDocumentTitle 阈值已收紧，但需要新导入测试确认。
+
+- [ ] Reader Tools 中 AI 精读原文显示逻辑
+  - 结果：未通过
+  - 问题：右侧顶部 Current Sentence 区域在 DeepReadAnalysisCard 可见时被隐藏，但 AI 精读卡片内部仍出现"原文"模块，原文位置逻辑混乱。
+
+- [ ] AI 精读结构化：句子主干拆分
+  - 结果：未通过
+  - 问题：主语、谓语、宾语、表语等仍没有稳定拆分成独立结构。容易把"主语：xxx；谓语：xxx；宾语：xxx"整段塞进一个主语框。
+
+- [ ] AI 精读 Markdown / 模块层级统一
+  - 结果：未通过
+  - 问题：同义替换、写作迁移、原文等模块层级不够统一，有的像表格、有的像段落、有的像卡片，内容有重复或层级不清。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：需继续修复 popover selected word 硬避让、Reader 顶部标题污染、Reader Tools 原文显示逻辑、AI 精读结构化。
+- 备注：本轮 P0 修复有进展（popover 自动关闭、generation lock 移除、Reader Tools 去重、title 阈值收紧、scroll nudge），但不能标记为通过。Reader 仍需继续修复核心交互与数据边界。
