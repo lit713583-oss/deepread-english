@@ -191,6 +191,12 @@ export function VocabularyDetail() {
   // Tight classification: hasLocal = real dictionary entry exists (not just fallback from definition)
   const hasLocalEntry = !!(localData?.lookup.entry);
   const hasLocalFields = !!(localData?.meaningCn || localData?.meaningEn || (localData?.definitions?.length ?? 0) > 0);
+  const substantiveFieldCount = [
+    localData?.meaningCn,
+    localData?.meaningEn,
+    (localData?.definitions?.length ?? 0) > 0 ? 'defs' : null,
+  ].filter(Boolean).length;
+  const hasSubstantialLocal = hasLocalEntry || (hasLocalFields && substantiveFieldCount >= 2);
   const hasLocal = hasLocalEntry || hasLocalFields;
 
   // hasContexts = multiple sentence contexts with AI explanations
@@ -252,7 +258,7 @@ export function VocabularyDetail() {
   const statusKey = word.status ?? 'new';
   const statusLabel = wordStatusLabels[statusKey] ?? statusKey;
   const phonetic = sanitizePhoneticDisplay(localData?.phonetic) || '暂无音标';
-  const showBoth = hasLocal && hasAi;
+  const showBoth = hasSubstantialLocal && hasAi;
 
   return (
     <PageShell>

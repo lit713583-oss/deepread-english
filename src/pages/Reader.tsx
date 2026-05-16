@@ -40,6 +40,15 @@ import {
   type FloatingRect,
 } from '../lib/floatingPosition';
 
+/** Guard against malformed article titles that contain body text. */
+function sanitizeTitle(title: string): string {
+  const cleaned = (title ?? '').trim();
+  if (!cleaned) return 'Untitled Article';
+  if (cleaned.length > 200) return cleaned.slice(0, 120).replace(/\s+\S*$/, '') + '…';
+  if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || 'Untitled Article';
+  return cleaned;
+}
+
 type SentenceItem = {
   id: string;
   text: string;
@@ -758,6 +767,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               ) : null}
             </section>
 
+            <hr className="dictionary-lookup-section-divider" />
             {/* 中文释义 — only show extra lines beyond hero 1-2 line summary */}
             {entry.meaningCn && allMeaningCnLines.length > primaryCnLineCount ? (
               <section className="dictionary-lookup-section">
@@ -803,6 +813,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               </section>
             ) : null}
 
+            <hr className="dictionary-lookup-section-divider" />
             {/* 用法 / 搭配 */}
             {(entry.collocations ?? []).length > 0 || (entry.ieltsReplacements ?? []).length > 0 ? (
               <section className="dictionary-lookup-section">
@@ -858,6 +869,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
               </section>
             ) : null}
 
+            <hr className="dictionary-lookup-section-divider" />
             {/* 来源 — source URL only here, never in phonetic or hero */}
             {entry.source || entry.license || entry.attribution ? (
               <section className="dictionary-lookup-section text-[10px] text-slate-400 dark:text-slate-500">
@@ -1313,6 +1325,7 @@ export function Reader() {
   const restoreScrollTimerRef = useRef<number | null>(null);
   const currentArticleIdRef = useRef(selectedDocId);
   const pendingUrlArticleIdRef = useRef<string | null>(null);
+  const hasTermPopover = Boolean(termPopover);
 
   useEffect(() => {
     currentArticleIdRef.current = selectedDocId;
@@ -2344,6 +2357,7 @@ export function Reader() {
     activateSentence(sentence);
     if (activeSentenceId !== sentence.id) {
       isFirstActivationTokenClickRef.current = true;
+      return;
     }
     const sentenceElement = event.currentTarget.closest('[data-reader-sentence="true"]') as HTMLElement | null;
     sentenceElement?.setPointerCapture?.(event.pointerId);
@@ -3461,7 +3475,8 @@ export function Reader() {
 
     document.addEventListener('pointerup', handleDocPointerUp);
     return () => document.removeEventListener('pointerup', handleDocPointerUp);
-  }, [closeTermPopover, termPopover]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- closeTermPopover is stable (empty deps)
+  }, [hasTermPopover]);
 
   const readerFontSizePx = readerSettings.fontSize === 'small'
     ? 16
@@ -3686,7 +3701,7 @@ export function Reader() {
     }
 
     setReaderDockPos({ top: layout.top, left: layout.left, width: layout.width });
-  }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText]);
+  }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText, hasTermPopover]);
 
   useLayoutEffect(() => {
     updateFloatingToolbarPositions();
@@ -3870,8 +3885,8 @@ export function Reader() {
             <div data-reader-article-heading="true" className="reader-sticky-header">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={selectedDoc.title || 'Untitled Article'}>
-                    {selectedDoc.title || 'Untitled Article'}
+                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={sanitizeTitle(selectedDoc.title ?? '')}>
+                    {sanitizeTitle(selectedDoc.title ?? '')}
                   </h1>
                   {(selectedDoc.source || selectedDoc.category) && (
                     <span className="hidden shrink-0 truncate text-xs text-slate-500 dark:text-slate-400 sm:inline">

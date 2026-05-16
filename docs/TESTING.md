@@ -446,6 +446,24 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] 本地 + AI 数据 → 两栏网格（1.2fr | 0.8fr）
 - [ ] 仅本地或仅 AI → 单列布局
 
+## v0.4.2-r12-reader-hotfix Reader Interaction + Vocabulary Detail Refinement（手动测试 — 结果不填）
+
+### Reader 阻断修复
+- [ ] 文章标题不会显示正文文字（sanitizeTitle guard）
+- [ ] 首次点击未激活句子的单词 → 只激活句子，单词不高亮，popover 不打开
+- [ ] 页面中间选词 → popover 不盖住选中词和句子
+- [ ] popover 打开/关闭时 dock 不跳、不遮挡句子
+- [ ] dock 按钮点击 → popover 无闪烁
+
+### 本地词典 popover
+- [ ] 内容分区有分割线，层级清晰（主释义 / 分项 / 来源）
+
+### Vocabulary Detail
+- [ ] 内容充实的本地+AI 词条 → 两栏
+- [ ] 内容单薄的本地+AI 词条 → 单列（不硬撑两栏）
+- [ ] topbar 克制（更扁、更透明）
+- [ ] 卡片更轻（无阴影、更小圆角）
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

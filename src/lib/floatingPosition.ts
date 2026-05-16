@@ -302,7 +302,7 @@ export function resolveFloatingPosition({
   const width = floatingSize.width;
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
-  const PAD = 6; // harder padding
+  const PAD = 8; // harder padding
 
   if (!anchorVisible) {
     if (lastStablePosition) {
@@ -355,6 +355,19 @@ export function resolveFloatingPosition({
     return clamped;
   }
 
-  // Last resort: center with safe clamping
+  // Last resort: nudge vertically from top of safe area until clear
+  const maxOffset = safeBounds.bottom - safeBounds.top - height;
+  const step = 8;
+  const midLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
+  for (let offset = gap; offset < maxOffset; offset += step) {
+    const nudged = clampFloatingLayout(
+      { left: midLeft, top: safeBounds.top + offset, width, height },
+      { bounds: safeBounds, protectedRects: chromeRects },
+    );
+    if (!rectsIntersect(nudged, anchorPadded) && !intersectsAny(nudged, avoidRects)) {
+      return nudged;
+    }
+  }
+  // Absolute last resort: center with safe clamping
   return clampFloatingLayout({ left: centerLeft, top: centerTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
 }

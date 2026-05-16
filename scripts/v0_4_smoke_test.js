@@ -78,7 +78,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r12-reader');
+  mustInclude('src/lib/version.ts', '0.4.2-r12-reader-hotfix');
   mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
   mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
   mustInclude('src/types/index.ts', 'WordContext');
