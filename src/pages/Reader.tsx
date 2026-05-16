@@ -13,6 +13,7 @@ import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTerm
 import { storage } from '../lib/storage';
 import { isSpeechSupported, speakSentence, speakWord, stopSpeech } from '../lib/speech';
 import { splitIntoSentences } from '../lib/text';
+import { getPrimaryMeaningCn, getPrimaryMeaningEn, normalizeDefinitionLines, splitDictionaryLines } from '../lib/dictionary/formatDictionaryDisplay';
 import { mockDocuments } from '../mocks/data';
 import type {
   AnalysisPurpose,
@@ -666,41 +667,6 @@ function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: st
 // ── Dictionary text cleaning utilities ──
 
 /** Convert literal "\\n" strings to real newlines, then normalize whitespace. */
-function stripLiteralSlashN(text: string): string {
-  return text.replace(/\\n/g, '\n').replace(/\r/g, '').trim();
-}
-
-/** Split a text block by newlines, Chinese/English semicolons, and part-of-speech prefixes. */
-function splitDictionaryLines(text: string): string[] {
-  const cleaned = stripLiteralSlashN(text);
-  const parts: string[] = [];
-  const posSplit = cleaned.split(/(?<=\s|^)(?:n\.|v\.|a\.|adj\.|adv\.|prep\.|conj\.|phr\.|vi\.|vt\.)\s*/g);
-  for (const chunk of posSplit) {
-    const subLines = chunk.split(/[\n;；]/).map((s) => s.trim()).filter(Boolean);
-    parts.push(...subLines);
-  }
-  return parts;
-}
-
-/** Normalize English definition lines: split, trim, remove empty. */
-function normalizeDefinitionLines(lines: string[]): string[] {
-  return lines.flatMap((line) => splitDictionaryLines(line)).filter((s) => s.length > 0);
-}
-
-/** Get the first 1-2 short Chinese meanings as a concise summary. */
-function getPrimaryMeaningCn(entry: import('../lib/dictionary/types').DictionaryEntry | null): string {
-  if (!entry?.meaningCn) return '';
-  const lines = splitDictionaryLines(entry.meaningCn);
-  return lines.slice(0, 2).join('；');
-}
-
-/** Get the first 1-2 short English meanings as a concise summary. */
-function getPrimaryMeaningEn(entry: import('../lib/dictionary/types').DictionaryEntry | null): string {
-  if (!entry?.meaningEn) return '';
-  const lines = splitDictionaryLines(entry.meaningEn);
-  return lines.slice(0, 2).join('; ');
-}
-
 function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
   const [showAllDefinitions, setShowAllDefinitions] = useState(false);

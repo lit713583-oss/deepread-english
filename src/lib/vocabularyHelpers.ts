@@ -1,4 +1,5 @@
 import { lookupLocalTermDetailed, sanitizePhoneticDisplay } from './localDictionary';
+import { cleanLiteralNewlines, normalizeDefinitionLines } from './dictionary/formatDictionaryDisplay';
 import type { WordEntry } from '../types';
 
 export type WordLocalBundle = {
@@ -38,9 +39,9 @@ export function buildWordLocalBundle(word: WordEntry): WordLocalBundle {
     lemma: word.lemma ?? entry?.lemma,
     phonetic: phonetic || undefined,
     partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
-    meaningCn: word.meaningCn ?? entry?.meaningCn ?? word.definition,
-    meaningEn: word.meaningEn ?? entry?.meaningEn,
-    definitions: word.definitions ?? entry?.definitions ?? [],
+    meaningCn: cleanLiteralNewlines(word.meaningCn ?? entry?.meaningCn ?? word.definition ?? ''),
+    meaningEn: cleanLiteralNewlines(word.meaningEn ?? entry?.meaningEn ?? ''),
+    definitions: normalizeDefinitionLines(word.definitions ?? entry?.definitions ?? []),
     contextualHints: word.contextualHints ?? entry?.contextualHints ?? [],
     collocations: word.collocations ?? entry?.collocations ?? [],
     examples: word.examples.length ? word.examples : entry?.examples ?? [],

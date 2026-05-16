@@ -392,6 +392,36 @@ Use this checklist before tagging a local MVP build.
 - [ ] Popover drag / resize / position lock 正常
 - [ ] 句子朗读正常
 
+## v0.4.2-r12 Overlay Architecture Reset（已回滚）
+
+v0.4.2-r12 因破坏 Reader 三栏布局（Reader Tools 跑到主阅读区、右侧大片空白、文章正文不可读）已回滚到 r11。
+r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
+
+## v0.4.2-r12-safe Dictionary Display Formatting Fix（手动测试 — 结果不填）
+
+### ECDICT literal \n 清洗
+- [ ] commercial / studying 无 literal \n
+- [ ] ECDICT definition 行正确拆分
+- [ ] 中文释义、英文释义、英文定义、例句、来源分区清晰
+
+### 本地词典展示可读性
+- [ ] 主释义只显示核心中文和核心英文
+- [ ] 英文定义默认最多显示前 3 条，可展开更多
+- [ ] source URL / GitHub / MIT / ECDICT attribution 只在来源区
+- [ ] 不混入音标或释义区域
+- [ ] 没有大段粗体文本
+
+### 回归 — Reader
+- [ ] Reader 三栏布局未被破坏
+- [ ] Reader 查词 popover 定位行为没有变化
+- [ ] Reader Tools 仍留在右侧面板
+- [ ] 句子操作条定位无变化
+
+### 回归 — Vocabulary
+- [ ] Vocabulary Detail 本地词典展示更清晰
+- [ ] ECDICT 查词正常
+- [ ] 文章切换正常
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

@@ -1,5 +1,6 @@
 import type { DictionaryEntry, DictionaryLevel } from './types';
 import { normalizeTerm } from './lookup';
+import { cleanLiteralNewlines } from './formatDictionaryDisplay';
 
 type EcdictRow = Record<string, string>;
 
@@ -210,9 +211,9 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
 
   const rawPhonetic = (row.phonetic || '').trim();
   const phonetic = normalizeEcdictPhonetic(rawPhonetic);
-  
-  const translation = (row.translation || '').trim();
-  const definition = (row.definition || '').trim();
+
+  const translation = cleanLiteralNewlines(row.translation || '');
+  const definition = cleanLiteralNewlines(row.definition || '');
   const pos = (row.pos || '').trim();
   
   const { tags, level } = parseEcdictTags(

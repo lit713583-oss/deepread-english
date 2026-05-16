@@ -36,6 +36,7 @@ const coreFiles = [
   'src/lib/dictionary/indexedDbDictionary.ts',
   'src/lib/dictionary/indexedDbEcdictDictionary.ts',
   'src/lib/dictionary/ecdictParser.ts',
+  'src/lib/dictionary/formatDictionaryDisplay.ts',
   'src/pages/Reader.tsx',
   'src/pages/ImportArticle.tsx',
   'src/pages/Dashboard.tsx',
@@ -77,7 +78,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r11');
+  mustInclude('src/lib/version.ts', '0.4.2-r12-safe');
   mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
   mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
   mustInclude('src/types/index.ts', 'WordContext');
@@ -144,7 +145,7 @@ try {
   mustInclude('src/pages/Reader.tsx', 'resolveDockPosition');
   mustInclude('src/pages/Reader.tsx', 'sentenceRects');
   // v0.4.2-r10: popover local tab UI restructured
-  mustInclude('src/pages/Reader.tsx', 'splitDictionaryLines');
+  mustInclude('src/lib/dictionary/formatDictionaryDisplay.ts', 'splitDictionaryLines');
   mustInclude('src/pages/Reader.tsx', 'dictionary-lookup-hero');
   // v0.4.2-r10: multiple contexts display
   mustInclude('src/pages/VocabularyDetail.tsx', 'ContextAccordion');
@@ -156,10 +157,11 @@ try {
   // v0.4.2-r11: hard non-overlap positioning
   mustInclude('src/lib/floatingPosition.ts', 'intersectsAny');
   mustInclude('src/lib/floatingPosition.ts', 'anchorPadded');
-  // v0.4.2-r11: dictionary text cleaning functions
-  mustInclude('src/pages/Reader.tsx', 'stripLiteralSlashN');
-  mustInclude('src/pages/Reader.tsx', 'normalizeDefinitionLines');
-  mustInclude('src/pages/Reader.tsx', 'getPrimaryMeaningCn');
+  // v0.4.2-r11: dictionary text cleaning functions → r12-safe moved to shared module
+  mustInclude('src/lib/dictionary/formatDictionaryDisplay.ts', 'cleanLiteralNewlines');
+  mustInclude('src/lib/dictionary/formatDictionaryDisplay.ts', 'normalizeDefinitionLines');
+  mustInclude('src/lib/dictionary/formatDictionaryDisplay.ts', 'getPrimaryMeaningCn');
+  mustInclude('src/lib/dictionary/ecdictParser.ts', 'cleanLiteralNewlines');
   // v0.4.2-r11: vocabulary detail compact subheader
   mustInclude('src/pages/VocabularyDetail.tsx', 'vocab-detail-subheader');
   mustInclude('src/pages/VocabularyDetail.tsx', 'vocab-detail-grid');

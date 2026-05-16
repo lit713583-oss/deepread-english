@@ -3,6 +3,7 @@ import { readImportedDictionary } from './dictionary/importedDictionary';
 import { localBuiltInDictionaryEntries } from './dictionary/localBuiltInDictionary';
 import { buildLemmaCandidates, lookupDictionary, lookupDictionarySync, normalizeTerm } from './dictionary/lookup';
 import type { DictionaryEntry, DictionaryLookupResult } from './dictionary/types';
+import { cleanLiteralNewlines } from './dictionary/formatDictionaryDisplay';
 
 export type LocalDictionaryEntry = DictionaryEntry;
 
@@ -258,8 +259,8 @@ export function formatLocalDictionaryEntry(resultOrEntry: LocalDictionaryLookupR
     result ? `- 命中方式：${result.matchType === 'lemma' ? '词形还原命中' : result.matchType === 'phrase' ? '短语命中' : '原词命中'}` : '',
     entry.phonetic || entry.ipa ? `- 音标：${entry.phonetic || entry.ipa}` : '',
     entry.partOfSpeech ? `- 词性：${entry.partOfSpeech}` : '',
-    entry.meaningCn ? `- 中文释义：${entry.meaningCn}` : '',
-    entry.meaningEn ? `- 英文释义：${entry.meaningEn}` : '',
+    entry.meaningCn ? `- 中文释义：${cleanLiteralNewlines(entry.meaningCn)}` : '',
+    entry.meaningEn ? `- 英文释义：${cleanLiteralNewlines(entry.meaningEn)}` : '',
     listLine('常见搭配', entry.collocations),
     listLine('例句', entry.examples),
     listLine('同义词', entry.synonyms),
