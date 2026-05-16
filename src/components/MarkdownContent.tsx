@@ -3,22 +3,22 @@ import remarkGfm from 'remark-gfm';
 
 export function MarkdownContent({ content }: { content: string }) {
   return (
-    <div className="deepread-markdown text-[0.95em] leading-[inherit] text-slate-700 dark:text-slate-200">
+    <div className="deepread-markdown text-slate-700 dark:text-slate-200">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h2: ({ children }) => (
-            <h2 className="mt-5 mb-2 rounded-md border-l-2 border-slate-400 bg-slate-100/70 px-3 py-2 text-sm font-semibold text-slate-900 dark:border-slate-500 dark:bg-white/[0.06] dark:text-slate-50">
+            <h2 className="mt-5 mb-2 rounded-md border-l-2 border-slate-400 bg-slate-100/70 px-3 py-2 text-base font-bold text-slate-900 dark:border-slate-500 dark:bg-white/[0.06] dark:text-slate-50">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-5 mb-2 border-b border-slate-200/90 pb-1 text-sm font-bold tracking-tight text-slate-900 dark:border-white/10 dark:text-slate-50">
+            <h3 className="mt-5 mb-2 border-b border-slate-200/90 pb-1 text-[15px] font-bold tracking-tight text-slate-900 dark:border-white/10 dark:text-slate-50">
               {children}
             </h3>
           ),
           h4: ({ children }) => (
-            <h4 className="mt-4 mb-1.5 text-[13px] font-bold uppercase tracking-wide text-slate-800 dark:text-slate-100">
+            <h4 className="mt-4 mb-1.5 text-sm font-bold uppercase tracking-wide text-slate-800 dark:text-slate-100">
               {children}
             </h4>
           ),
@@ -31,11 +31,7 @@ export function MarkdownContent({ content }: { content: string }) {
               {children}
             </blockquote>
           ),
-          strong: ({ children }) => (
-            <strong className="rounded px-1 py-0.5 font-extrabold text-slate-950 bg-amber-100/70 underline decoration-amber-500/70 decoration-2 underline-offset-[3px] dark:bg-amber-400/18 dark:text-amber-50 dark:decoration-amber-300/60">
-              {children}
-            </strong>
-          ),
+          strong: ({ children }) => <strong>{children}</strong>,
           code: ({ children }) => (
             <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[0.92em] text-slate-800 dark:bg-white/[0.08] dark:text-slate-100">
               {children}

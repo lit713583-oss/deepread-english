@@ -17,6 +17,7 @@
 
   body {
     @apply bg-[#eef3f8] text-slate-900 antialiased dark:bg-[#111827] dark:text-slate-100;
+    font-family: "PingFang SC", "PingFang TC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   }
 
   ::selection {
@@ -678,7 +679,19 @@
   }
 
   .close-read-subsection-body {
-    @apply px-3 py-3 text-[15px] leading-8 text-slate-800 dark:text-slate-100;
+    @apply px-3 py-3 text-base leading-8 text-slate-800 dark:text-slate-100;
+  }
+
+  .deepread-markdown {
+    @apply text-base leading-8;
+  }
+
+  .deepread-markdown p {
+    @apply my-3;
+  }
+
+  .deepread-markdown strong {
+    @apply rounded px-1 py-0.5 font-extrabold text-slate-950 bg-amber-100/70 underline decoration-amber-500/70 decoration-2 underline-offset-[3px] dark:bg-amber-400/20 dark:text-amber-50 dark:decoration-amber-300/60;
   }
 
   .close-read-summary-card {
