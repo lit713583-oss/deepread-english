@@ -83,6 +83,7 @@ interface DeepReadAnalysisCardProps {
   onRetry?: () => void;
   onSaveAnalysisEdit?: (analysis: string) => void;
   onClearCurrentAnalysis?: () => void;
+  onStructureHighlight?: (spans: Array<{ text: string; kind: string }>) => void;
   children?: ReactNode;
   className?: string;
   defaultExpanded?: boolean;
@@ -469,6 +470,7 @@ export function DeepReadAnalysisCard({
   onRetry,
   onSaveAnalysisEdit,
   onClearCurrentAnalysis,
+  onStructureHighlight,
   children,
   className = '',
   defaultExpanded = false,
@@ -819,6 +821,7 @@ export function DeepReadAnalysisCard({
                               articleId={articleId}
                               sentenceId={sentenceId ?? data?.id}
                               sourceSentence={cardSentence}
+                              onStructureHighlight={onStructureHighlight}
                             />
                           </div>
                         </div>
@@ -906,14 +909,6 @@ const structurePartClasses: Record<StructurePart['kind'], string> = {
   attributive: 'border-slate-300/90 bg-slate-100/60 text-slate-900 dark:border-slate-600/80 dark:bg-slate-800/40 dark:text-slate-100',
   other: 'border-slate-200 bg-slate-50/80 text-slate-900 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-100',
 };
-
-function stripSynonymLabeledLines(content: string): string {
-  return content
-    .split(/\r?\n/)
-    .filter((line) => !/^(原文表达|可能替换|中文含义)[:：]/i.test(line.trim()))
-    .join('\n')
-    .trim();
-}
 
 function buildPracticePrompt(content: string) {
   const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -1196,13 +1191,26 @@ function SectionContent({
   articleId,
   sentenceId,
   sourceSentence,
+  onStructureHighlight,
 }: {
   section: AnalysisSection;
   articleId?: string;
   sentenceId?: string;
   sourceSentence: string;
+  onStructureHighlight?: (spans: Array<{ text: string; kind: string }>) => void;
 }) {
   const beautified = beautifySubheadingsInContent(section.content);
+  const structureParts = useMemo(
+    () => (isStructureSection(section.title) ? parseStructureParts(beautified) : []),
+    [beautified, section.title],
+  );
+
+  useEffect(() => {
+    if (onStructureHighlight) {
+      onStructureHighlight(structureParts.map((p) => ({ text: p.content, kind: p.kind })));
+    }
+    return () => { onStructureHighlight?.([]); };
+  }, [beautified, onStructureHighlight, structureParts]);
 
   if (isPracticeSection(section.title)) {
     return (
@@ -1219,7 +1227,6 @@ function SectionContent({
   if (isSynonymSection(section.title)) {
     const rows = parseSynonymRows(beautified);
     if (rows?.length) {
-      const rest = stripSynonymLabeledLines(beautified);
       return (
         <div className="space-y-3">
           <div className="overflow-x-auto rounded-xl border border-emerald-200/60 bg-emerald-50/30 dark:border-emerald-900/40 dark:bg-emerald-950/20">
@@ -1242,7 +1249,6 @@ function SectionContent({
               </tbody>
             </table>
           </div>
-          {rest ? <MarkdownContent content={rest} /> : null}
         </div>
       );
     }
@@ -1313,8 +1319,6 @@ function SectionContent({
       </div>
     );
   }
-
-  const structureParts = isStructureSection(section.title) ? parseStructureParts(beautified) : [];
 
   if (structureParts.length > 0) {
     const structureLinePattern =

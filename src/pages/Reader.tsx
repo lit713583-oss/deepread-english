@@ -1279,6 +1279,13 @@ export function Reader() {
   const currentArticleIdRef = useRef(selectedDocId);
   const pendingUrlArticleIdRef = useRef<string | null>(null);
   const hasTermPopover = Boolean(termPopover);
+  const [aiHighlightSpans, setAiHighlightSpans] = useState<Array<{ text: string; kind: string }>>([]);
+  const handleStructureHighlight = useCallback(
+    (spans: Array<{ text: string; kind: string }>) => {
+      setAiHighlightSpans(spans);
+    },
+    [],
+  );
 
   useEffect(() => {
     currentArticleIdRef.current = selectedDocId;
@@ -2075,7 +2082,7 @@ export function Reader() {
       anchorRect: finalAnchor,
       floatingSize: { width, height },
       avoidRects,
-      gap: 10,
+      gap: 20,
     });
 
     setTermPopoverLayout(layout);
@@ -3604,7 +3611,7 @@ export function Reader() {
     }
 
     setReaderDockPos({ top: layout.top, left: layout.left, width: layout.width });
-  }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText, hasTermPopover]);
+  }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText]);
 
   useLayoutEffect(() => {
     updateFloatingToolbarPositions();
@@ -3887,6 +3894,15 @@ export function Reader() {
                           const userNote = matchingNotes.find((note) => note.styleType === 'note');
                           const isSelectedTerm = Boolean(selectedRange && rangesOverlap(tokenRange, selectedRange));
                           const noteId = userNote?.id ?? boldNote?.id;
+                          // AI structure highlighting: check if token falls within a highlighted span
+                          const aiMatch = isActive && aiHighlightSpans.length > 0
+                            ? aiHighlightSpans.find((s) => {
+                                const idx = sentence.text.indexOf(s.text);
+                                if (idx < 0) return false;
+                                const end = idx + s.text.length;
+                                return token.start >= idx && token.end <= end;
+                              })
+                            : undefined;
                           const tokenClassName = [
                             'reader-token',
                             token.type === 'word' ? 'reader-token-word' : '',
@@ -3894,6 +3910,7 @@ export function Reader() {
                             boldNote ? 'reader-inline-note' : '',
                             userNote ? 'reader-inline-user-note' : '',
                             isSelectedTerm ? 'reader-inline-selected-term' : '',
+                            aiMatch ? `reader-ai-structure reader-ai-structure--${aiMatch.kind}` : '',
                           ].filter(Boolean).join(' ');
 
                           return (
@@ -4331,6 +4348,7 @@ export function Reader() {
               }}
               onSaveAnalysisEdit={handleSaveEditedAnalysis}
               onClearCurrentAnalysis={handleClearCurrentAnalysis}
+              onStructureHighlight={handleStructureHighlight}
             />
           )}
 

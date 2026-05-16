@@ -52,7 +52,7 @@ export function deriveTitleFromFirstLine(content: string): string {
     .find((line) => line.trim().length > 0);
 
   if (!first) {
-    return 'Untitled article';
+    return 'Untitled Article';
   }
 
   const cleaned = first
@@ -63,8 +63,8 @@ export function deriveTitleFromFirstLine(content: string): string {
   // If the first line looks like a sentence rather than a title, reject it
   const sentenceEnders = /[.!?…]$/;
   const looksLikeSentence = /[,;:—]/.test(cleaned) || cleaned.split(/\s+/).length > 8;
-  if (sentenceEnders.test(cleaned) && cleaned.length > 60) return 'Untitled article';
-  if (looksLikeSentence && cleaned.length > 80) return 'Untitled article';
+  if (sentenceEnders.test(cleaned) && cleaned.length > 60) return 'Untitled Article';
+  if (looksLikeSentence && cleaned.length > 80) return 'Untitled Article';
 
   return cleaned.slice(0, 80);
 }

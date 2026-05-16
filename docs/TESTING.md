@@ -501,6 +501,23 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] 本地+AI 双栏等宽（minmax 1fr）
 - [ ] topbar bg 40% 更透明
 
+## v0.4.2-r15-reader-stability Dock Stability + AI Highlight + Vocab Polish（手动测试 — 结果不填）
+
+### 句子操作条
+- [ ] 打开 popover 后句子操作条不跳动、不重新定位
+- [ ] 句子操作条仅显示本句操作（翻译/AI精读/保存/朗读/取消）
+
+### Popover
+- [ ] 查词 popover 不遮挡选中词和句子（gap 20）
+
+### AI 精读原文联动
+- [ ] AI 精读后原文中主语/谓语/宾语等核心成分按颜色高亮
+- [ ] 右侧结构卡颜色与原文高亮颜色一致
+- [ ] 同义替换表格无重复信息
+
+### 标题
+- [ ] 所有 fallback 统一为 Untitled Article
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

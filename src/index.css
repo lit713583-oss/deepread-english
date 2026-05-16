@@ -197,6 +197,20 @@
     @apply rounded-md bg-sky-200/80 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(56,189,248,0.55)] dark:bg-violet-400/25 dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.55)];
   }
 
+  /* AI structure highlighting in original text (matches card colors) */
+  .reader-ai-structure {
+    @apply rounded-sm px-0.5;
+  }
+  .reader-ai-structure--subject {
+    @apply bg-sky-100/80 text-sky-900 shadow-[inset_0_0_0_1px_rgba(14,165,233,0.4)] dark:bg-sky-950/30 dark:text-sky-100;
+  }
+  .reader-ai-structure--verb {
+    @apply bg-violet-100/80 text-violet-900 shadow-[inset_0_0_0_1px_rgba(139,92,246,0.4)] dark:bg-violet-950/30 dark:text-violet-100;
+  }
+  .reader-ai-structure--object {
+    @apply bg-emerald-100/80 text-emerald-900 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.4)] dark:bg-emerald-950/30 dark:text-emerald-100;
+  }
+
   .reader-inline-term-annotation {
     @apply rounded-md bg-violet-100/85 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(167,139,250,0.42)] decoration-violet-400/80 underline-offset-4 hover:bg-violet-200/90 dark:bg-violet-400/20 dark:shadow-[inset_0_0_0_1px_rgba(196,181,253,0.38)] dark:hover:bg-violet-400/30;
   }
@@ -447,7 +461,7 @@
   /* ── Vocabulary Detail ── */
 
   .vocab-detail-section {
-    @apply rounded-xl border border-slate-200/60 bg-white/65 p-4 dark:border-white/10 dark:bg-white/[0.04];
+    @apply rounded-xl border border-slate-200/50 bg-white/50 p-4 dark:border-white/10 dark:bg-white/[0.03];
   }
 
   .vocab-detail-section .vocab-detail-section-title {
