@@ -483,6 +483,24 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - [ ] meta 行移出 sticky，减轻 sticky 高度
 - [ ] 按钮轻量化（去边框去背景）
 
+## v0.4.2-r14-reader-stability Reader Interaction Final Fix（手动测试 — 结果不填）
+
+### Reader 交互核心
+- [ ] 标题不再显示正文文字（三层阈值收紧）
+- [ ] 首次点击新句子 → 只激活句子，不选中单词
+- [ ] 句子操作条仅显示句子级操作，无选词区
+- [ ] 选词操作（标记重点/笔记/取消）在 popover 底部
+- [ ] 切换句子自动关闭旧 popover
+- [ ] Popover 不盖住选中词和句子（大 gap 最后候选）
+
+### 词典 UI
+- [ ] primaryEn 13px，视觉与 primaryCn 同级
+- [ ] Section 间距合理，分区清晰
+
+### Vocabulary Detail
+- [ ] 本地+AI 双栏等宽（minmax 1fr）
+- [ ] topbar bg 40% 更透明
+
 ## v0.4.2-r6 Dictionary Lookup Reliability + One-Step Term Lookup + Vocabulary Source Split（手动测试）
 
 ### ECDICT Lookup Coverage（Reader 本地查词）

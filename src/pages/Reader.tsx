@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Search, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 import { SentencePreviewCard } from '../components/AnalysisCards';
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -45,11 +45,13 @@ import {
 function sanitizeTitle(title: string): string {
   const cleaned = (title ?? '').trim();
   if (!cleaned) return 'Untitled Article';
-  // Body text: multiple newlines or very long
   if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || 'Untitled Article';
-  // Body text: many spaces (multiple clauses) and long
   const wordCount = cleaned.split(/\s+/).length;
-  if (wordCount > 15 && cleaned.length > 100) return cleaned.slice(0, 80) + '…';
+  const hasSentenceEnder = /[.!?…]$/.test(cleaned);
+  // Body text: sentence-ending punctuation + reasonably long → not a title
+  if (hasSentenceEnder && cleaned.length > 60) return cleaned.slice(0, 80) + '…';
+  // Body text: many words and long → not a title
+  if (wordCount > 10 && cleaned.length > 80) return cleaned.slice(0, 80) + '…';
   if (cleaned.length > 200) return cleaned.slice(0, 80) + '…';
   return cleaned;
 }
@@ -768,7 +770,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
                 <p className="mt-1.5 text-[13px] font-semibold leading-5 text-slate-900 dark:text-slate-100">{primaryCn}</p>
               ) : null}
               {primaryEn ? (
-                <p className="mt-0.5 text-[12px] font-medium leading-5 text-slate-700 dark:text-slate-300">{primaryEn}</p>
+                <p className="mt-0.5 text-[13px] font-medium leading-5 text-slate-700 dark:text-slate-300">{primaryEn}</p>
               ) : null}
             </section>
 
@@ -1022,82 +1024,6 @@ function InlineSentenceToolbar({
   );
 }
 
-function InlineTermToolbar({
-  term,
-  actions,
-  onClose,
-  hideTermPreview = false,
-}: {
-  term: string;
-  actions: DeepReadToolbarAction[];
-  onClose: () => void;
-  hideTermPreview?: boolean;
-}) {
-  const [loadingAction, setLoadingAction] = useState<string | null>(null);
-
-  const handleActionClick = async (action: DeepReadToolbarAction) => {
-    if (action.disabled || action.loading || loadingAction) {
-      return;
-    }
-
-    setLoadingAction(action.id);
-    try {
-      await action.onClick();
-    } finally {
-      setLoadingAction(null);
-    }
-  };
-
-  return (
-    <span
-      data-interactive="true"
-      className="reader-term-toolbar"
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => event.stopPropagation()}
-    >
-      {hideTermPreview ? null : (
-        <span className="reader-term-preview" title={term}>
-          {truncateTermPreview(term)}
-        </span>
-      )}
-      {actions.map((action) =>
-        action.variant === 'status' ? (
-          <span
-            key={action.id}
-            role="status"
-            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'} reader-inline-toolbar-button--status`}
-          >
-            <span className="reader-inline-toolbar-icon">{action.icon}</span>
-            <span>{action.label}</span>
-          </span>
-        ) : (
-          <button
-            key={action.id}
-            type="button"
-            onClick={() => void handleActionClick(action)}
-            disabled={action.disabled || Boolean(loadingAction)}
-            className={`reader-inline-toolbar-button reader-inline-toolbar-button-${action.color ?? 'blue'}`}
-          >
-            <span className="reader-inline-toolbar-icon">
-              {loadingAction === action.id ? <Sparkles className="h-3.5 w-3.5 animate-pulse" /> : action.icon}
-            </span>
-            <span>{action.label}</span>
-          </button>
-        ),
-      )}
-      <button
-        type="button"
-        onClick={onClose}
-        className="reader-inline-toolbar-close"
-        aria-label="取消选词"
-      >
-        <X className="h-3.5 w-3.5" />
-        <span>取消</span>
-      </button>
-    </span>
-  );
-}
-
 function TermExplanationPopover({
   popover,
   layout,
@@ -1110,6 +1036,9 @@ function TermExplanationPopover({
   onResetPosition,
   onDragStart,
   onResizeStart,
+  onMarkImportant,
+  onAddNote,
+  onClearTerm,
 }: {
   popover: TermPopoverState;
   layout: TermPopoverLayout;
@@ -1120,6 +1049,9 @@ function TermExplanationPopover({
   onGenerateAi: () => void;
   onClose: () => void;
   onResetPosition: () => void;
+  onMarkImportant?: () => void;
+  onAddNote?: () => void;
+  onClearTerm?: () => void;
   onDragStart: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLButtonElement>) => void;
 }) {
@@ -1254,6 +1186,24 @@ function TermExplanationPopover({
             <button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs">
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
               {isExplainingTerm ? '生成中...' : '重新生成'}
+            </button>
+          ) : null}
+          {onMarkImportant ? (
+            <button type="button" onClick={onMarkImportant} className="btn-ghost px-2 py-1 text-xs">
+              <Highlighter className="mr-1 h-3.5 w-3.5" />
+              标记重点
+            </button>
+          ) : null}
+          {onAddNote ? (
+            <button type="button" onClick={onAddNote} className="btn-ghost px-2 py-1 text-xs">
+              <MessageSquare className="mr-1 h-3.5 w-3.5" />
+              添加笔记
+            </button>
+          ) : null}
+          {onClearTerm ? (
+            <button type="button" onClick={onClearTerm} className="btn-ghost px-2 py-1 text-xs text-slate-400">
+              <X className="mr-1 h-3.5 w-3.5" />
+              取消选词
             </button>
           ) : null}
         </div>
@@ -3504,14 +3454,6 @@ export function Reader() {
     (panelState.type === 'sentence' && (panelState.translation || panelState.localTranslationHint || panelState.analysis)),
   );
   const sentenceInSentenceBank = Boolean(activeSentence?.savedNote);
-  const selectedTermInVocabulary = useMemo(() => {
-    void vocabRev;
-    const t = selectedTermText.trim().toLowerCase();
-    if (!t) {
-      return false;
-    }
-    return storage.getVocabulary().some((w) => w.word.trim().toLowerCase() === t);
-  }, [selectedTermText, vocabRev]);
   const termPopoverTermInVocabulary = useMemo(() => {
     void vocabRev;
     if (!termPopover) {
@@ -3579,57 +3521,6 @@ export function Reader() {
     panelState.type,
     sentenceInSentenceBank,
   ]);
-  const termToolbarActions = useMemo<DeepReadToolbarAction[]>(() => {
-    const vocabVariant: DeepReadToolbarAction['variant'] = selectedTermInVocabulary ? 'status' : 'action';
-    return [
-      {
-        id: 'local',
-        label: '本地查词',
-        icon: <Search className="h-4 w-4" />,
-        onClick: handleLocalLookupTerm,
-        color: 'blue',
-      },
-      {
-        id: 'term-ai',
-        label: 'AI 语境解释',
-        icon: <Sparkles className="h-4 w-4" />,
-        onClick: () => void handleExplainTerm(),
-        disabled: isExplainingTerm,
-        color: 'purple',
-      },
-      {
-        id: 'vocab',
-        variant: vocabVariant,
-        label: selectedTermInVocabulary ? '已在生词本' : '加入生词本',
-        icon: <BookOpen className="h-4 w-4" />,
-        onClick: () => handleAddTerm(),
-        color: 'green',
-      },
-      {
-        id: 'mark',
-        label: '标记重点',
-        icon: <Highlighter className="h-4 w-4" />,
-        onClick: handleMarkImportant,
-        color: 'amber',
-      },
-      {
-        id: 'note',
-        label: '添加笔记',
-        icon: <MessageSquare className="h-4 w-4" />,
-        onClick: () => handleOpenNoteDraft(),
-        color: 'rose',
-      },
-    ];
-  }, [
-    handleAddTerm,
-    handleExplainTerm,
-    handleLocalLookupTerm,
-    handleMarkImportant,
-    handleOpenNoteDraft,
-    isExplainingTerm,
-    selectedTermInVocabulary,
-  ]);
-
   const [readerDockPos, setReaderDockPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const updateFloatingToolbarPositions = useCallback(() => {
@@ -4521,20 +4412,6 @@ export function Reader() {
                   <p className="reader-dock-zone-label">本句</p>
                   <InlineSentenceToolbar actions={sentenceToolbarActions} onClose={handleCancelActiveSentence} />
                 </div>
-                {selectedTermSentenceId === activeSentence.id && selectedTermText.trim() && selectedTermRange ? (
-                  <div className="reader-action-dock__zone reader-action-dock__zone--term">
-                    <p className="reader-dock-zone-label">选词</p>
-                    <div className="reader-dock-term-chip" title={selectedTermText}>
-                      {selectedTermText.length > 72 ? `${selectedTermText.slice(0, 72)}…` : selectedTermText}
-                    </div>
-                    <InlineTermToolbar
-                      term={selectedTermText}
-                      actions={termToolbarActions}
-                      hideTermPreview
-                      onClose={handleClearTermFromDock}
-                    />
-                  </div>
-                ) : null}
               </div>
             </div>,
             document.body,
@@ -4556,6 +4433,9 @@ export function Reader() {
               onResetPosition={resetTermPopoverPosition}
               onDragStart={handleTermPopoverDragStart}
               onResizeStart={handleTermPopoverResizeStart}
+              onMarkImportant={handleMarkImportant}
+              onAddNote={() => handleOpenNoteDraft()}
+              onClearTerm={handleClearTermFromDock}
             />,
             document.body,
           )

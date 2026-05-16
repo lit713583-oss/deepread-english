@@ -368,12 +368,13 @@ export function resolveFloatingPosition({
       return nudged;
     }
   }
-  // Absolute last resort: try below → above → right → left with overlap checks
+  // Absolute last resort: try below → above → right → left with larger gap
+  const farGap = gap * 3;
   const lastResortCandidates: Array<{ left: number; top: number }> = [
-    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
-    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
-    { left: anchorRect!.left + anchorRect!.width + gap, top: anchorRect!.top },
-    { left: anchorRect!.left - width - gap, top: anchorRect!.top },
+    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + farGap },
+    { left: anchorRect!.left, top: anchorRect!.top - height - farGap },
+    { left: anchorRect!.left + anchorRect!.width + farGap, top: anchorRect!.top },
+    { left: anchorRect!.left - width - farGap, top: anchorRect!.top },
   ];
   for (const candidate of lastResortCandidates) {
     const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
