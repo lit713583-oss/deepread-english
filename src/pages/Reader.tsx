@@ -3948,10 +3948,11 @@ export function Reader() {
                           // AI structure highlighting: check if token falls within a highlighted span
                           const aiMatch = isActive && aiHighlightSpans.length > 0
                             ? aiHighlightSpans.find((s) => {
-                                // Search all occurrences, not just the first
+                                const sLower = s.text.toLowerCase();
+                                const sentLower = sentence.text.toLowerCase();
                                 let searchFrom = 0;
-                                while (searchFrom < sentence.text.length) {
-                                  const idx = sentence.text.indexOf(s.text, searchFrom);
+                                while (searchFrom < sentLower.length) {
+                                  const idx = sentLower.indexOf(sLower, searchFrom);
                                   if (idx < 0) return false;
                                   const end = idx + s.text.length;
                                   if (token.start >= idx && token.end <= end) return true;
