@@ -251,7 +251,7 @@ function extractAnalysisHighlights(content: string): Array<{ text: string; kind:
 
 function parseStructureParts(content: string): StructurePart[] {
   const labelPattern =
-    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语\s*\/\s*表语\s*\/\s*补(?:足)?语|宾语\s*\/\s*表语|表语\s*\/\s*补(?:足)?语|宾语\s*\/\s*补(?:足)?语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语\s*\/\s*表语\s*\/\s*补足语|宾语\s*\/\s*表语\s*\/\s*补语|宾语\s*\/\s*表语|表语\s*\/\s*补足语|表语\s*\/\s*补语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
   const explainPattern = /^解释[:：]\s*(.+)$/i;
 
   // Extract highlight texts for more exact matching
@@ -260,8 +260,8 @@ function parseStructureParts(content: string): StructurePart[] {
     highlightMap.set(h.kind, h.text);
   }
 
-  // Pre-process: split semicolon-separated inline format like "主语：It; 谓语：seems; 表语：quite incredible"
-  const labelNames = '宾语\\s*/\\s*表语\\s*/\\s*补(?:足)?语|宾语\\s*/\\s*表语|表语\\s*/\\s*补(?:足)?语|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
+  // Pre-process: split semicolon-separated inline format
+  const labelNames = '主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
   const inlineSplitRe = new RegExp(`;(?=\\s*(?:${labelNames})\\s*[:：])`, 'g');
 
   const expandedLines: string[] = [];
@@ -303,7 +303,7 @@ function parseStructureParts(content: string): StructurePart[] {
     const kind =
       label === '主谓宾' || label === '完整主干'
         ? 'other'
-        : /宾语.*表语.*补|表语.*补|宾语.*补/.test(label)
+        : /宾语.*表语|表语.*补|宾语.*补/.test(label)
           ? 'complement'
           : label === '主语' || lowerLabel === 'subject'
             ? 'subject'
