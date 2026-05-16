@@ -156,6 +156,41 @@ function normalizeFileType(value: unknown): DocumentFileType {
   return 'text';
 }
 
+/** Shared title sanitization used by both sidebar and Reader heading. */
+function isTitleBodyText(title: string): boolean {
+  const cleaned = title.trim();
+  if (!cleaned) return false;
+  if (cleaned.includes('\n')) return true;
+  const wordCount = cleaned.split(/\s+/).length;
+  const hasSentenceEnder = /[.!?…]$/.test(cleaned);
+  const clauseCount = (cleaned.match(/[,;:—]/g) ?? []).length;
+  if (hasSentenceEnder && cleaned.length > 40) return true;
+  if (clauseCount >= 2 && wordCount > 10) return true;
+  if (wordCount > 12 && cleaned.length > 80) return true;
+  if (wordCount > 15) return true;
+  if (cleaned.length > 200) return true;
+  return false;
+}
+
+/** Unified display title: used by sidebar and Reader heading.
+ *  Falls back through originalTitle -> 'Untitled Article'. */
+export function getDocumentDisplayTitle(doc: { title?: string; originalTitle?: string }): string {
+  const title = (doc.title ?? '').trim();
+  const originalTitle = (doc.originalTitle ?? '').trim();
+
+  // Clean title: use it directly
+  if (title && !isTitleBodyText(title)) return title;
+
+  // Title is contaminated — try originalTitle
+  if (originalTitle && !isTitleBodyText(originalTitle)) return originalTitle;
+
+  // Both contaminated or missing — use the short original if available, else fallback
+  if (originalTitle && originalTitle.length <= 80) return originalTitle;
+  if (title && title.length <= 80) return title;
+
+  return 'Untitled Article';
+}
+
 /** Detect and fix titles that are actually body text (first sentence contamination). */
 function repairDocumentTitle(title: string | undefined, content: string): string {
   if (!title) return 'Untitled Article';

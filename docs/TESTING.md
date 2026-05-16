@@ -1381,3 +1381,69 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：需继续修复 popover 确定性避让、Reader 标题污染、句子操作条单行、AI 结构化+高亮联动、雅思 prompt 约束、写作 UI 简化。
 - 备注：本轮 r16 修复了 floatingPosition 右半区逻辑、sanitizeTitle 阈值、Current Sentence 常显、AI card compact source，但 popover 遮挡和标题污染仍未实质改善。
+
+## v0.4.2-r17 Reader Hotfix 人工验收结果
+
+### 已通过
+
+- [x] 句子操作条单行按钮
+  - 结果：通过
+  - 问题：翻译 / AI 精读 / 保存到句子库 / 朗读句子 / 取消 已保持单行，不再换行。
+
+- [x] 切换句子关闭旧 popover
+  - 结果：通过
+  - 问题：无
+
+- [x] AI 后台生成
+  - 结果：通过
+  - 问题：AI 精读生成中可以继续滚动、切换句子。
+
+- [x] 本地查词功能
+  - 结果：通过
+  - 问题：无
+
+- [x] 雅思读写迁移不输出原文/原句
+  - 结果：通过
+  - 问题：此项相比之前有改善。
+
+### 未通过
+
+- [ ] Popover 左侧词贴近显示
+  - 结果：未通过
+  - 问题：所有词（左侧、中间、偏右）popover 全部跑到 Reader Tools 最右端。readerBodyBounds 判断或阈值逻辑过度生效，导致左侧词也被强制 far-right。
+
+- [ ] Popover 中间词不遮挡且合理定位
+  - 结果：未通过
+  - 问题：中间词未做就近避让，直接丢到最右端，离选中词太远。
+
+- [ ] Popover 偏右词安全区定位
+  - 结果：部分通过但过度偏右
+  - 问题：偏右词 popover 在 Reader Tools 区域但位置在最右端，应靠近 Reader Tools 左侧边缘。
+
+- [ ] Reader 顶部标题恢复 Stepwells
+  - 结果：未通过
+  - 问题：左侧 Articles 显示 Stepwells，Reader 顶部显示 Untitled Article 或长正文句子。sanitizeTitle + originalTitle fallback 未覆盖实际渲染路径。
+
+- [ ] AI 句子主干结构化
+  - 结果：未通过
+  - 问题：主干字段仍未稳定准确拆分，复杂句无法形成清楚层级。
+
+- [ ] AI 原文高亮联动
+  - 结果：未通过
+  - 问题：中间 Reader 原文完全没有结构高亮，analysisHighlights 未传递到原文渲染层。
+
+- [ ] 仿写内容去重复
+  - 结果：未通过
+  - 问题：任务说明和 Template 内容重复，Template 包含中文指令而非纯英文模板。
+
+- [ ] 浏览器 confirm 弹窗体验
+  - 结果：未通过
+  - 问题：window.confirm 遮挡整个页面，体验差。
+
+### 验收结论
+
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 下一步：需继续修复 popover 三段定位策略、Reader heading 统一 displayTitle、移除 confirm、AI strict schema + highlights 联动、template 去重。
+- 备注：本轮 r17 修复了 dock 单行、IELTS 不输出原句、writing UI 外观简化、AI prompt 字段拆分，但 popover 过度右偏、标题污染、结构化+高亮联动、模板内容重复、confirm 弹窗仍未解决。

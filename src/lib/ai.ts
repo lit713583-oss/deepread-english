@@ -240,28 +240,32 @@ ${structurePreamble}
 - 意译：
 - 语境补充：
 
-## 2. 句子主干（每个字段独占一行，不要合并到一行）
+## 2. 句子主干（必须严格按以下格式输出，每个字段独占一行）
 
-- 主语：[exact text from original sentence]
-- 谓语：[exact text from original sentence]
-- 宾语：[exact text，如无则写"无"]
-- 表语/补语：[exact text，如无则写"无"]
-- 从句：[如有从句写 exact text，如无则写"无"]
-- 完整主干：[主语 + 谓语 + 宾语/表语 组装]
+- 主语：[exact text，从原句中复制]
+- 谓语：[exact text]
+- 宾语：[exact text，没有则写"无"]
+- 表语/补语：[exact text，没有则写"无"]
+- 从句：[exact text，没有则写"无"]
+- 完整主干：[主语+谓语+宾语/表语组装后的英文主干句]
 
-要求：
-- 每个字段独占一行，禁止写成"主语：xxx；谓语：xxx；宾语：xxx"的单行合并格式。
-- 字段值必须是原句中连续出现的英文文本，方便前端在原句中高亮。
-- 完整主干是把各字段拼成的连续英文句。
+【重要】禁止以下行为：
+- 禁止把多个字段合并成一行（如"主语：xxx；谓语：xxx"）。
+- 禁止在主语/谓语框里写自然语言解释（如"这个句子的主语是..."）。
+- 禁止把"完整主干"当成主语或谓语的内容。
+- 禁止在字段值中添加中文注释，所有中文解释放在单独的"解释"行。
 
-analysisHighlights:
+如有语法要点需解释，在字段后另起一行：
+解释：[用中文简要说明]
+
+analysisHighlights 必须逐行输出（每行一个 JSON 对象，严格格式如下）：
 - {"type":"subject","text":"exact text from original"}
 - {"type":"predicate","text":"exact text from original"}
 - {"type":"object","text":"exact text from original"}
 - {"type":"complement","text":"exact text from original"}
 - {"type":"clause","text":"exact text from original"}
 
-analysisHighlights 中每行的 text 必须是原句中可以找到的连续片段，不要改写。\`;
+analysisHighlights 中每行的 text 必须是原句中可以找到的连续英文字符串。
 
 ## 3. 长难句分层
 把原句按意群拆开：

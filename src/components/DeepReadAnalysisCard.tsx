@@ -968,17 +968,35 @@ const structurePartClasses: Record<StructurePart['kind'], string> = {
 
 function buildPracticePrompt(content: string) {
   const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const templateLine = lines.find((line) =>
-    /(template|模板|句式|句型|At their peak|served as places|not only|rather than|the extent to which)/i.test(line),
-  );
-  const promptLine = lines.find((line) => /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line));
 
-  return {
-    template: templateLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').trim(),
-    prompt:
-      promptLine?.replace(/^[-*]\s*/, '').replace(/^#+\s*/, '').trim() ||
-      '请使用这个模板写 1 个 IELTS Task 2 句子。',
-  };
+  // Find template: prefer English-heavy lines with typical sentence template patterns.
+  // Reject lines that are Chinese instructions (contain "请", "写", "Task" etc.).
+  const isInstruction = (s: string) =>
+    /^(请你|请用|尝试|写\s*\d+\s*个|IELTS\s*Task|仿写\s*(句子|任务)|轮到你)/i.test(s) || s.length > 200;
+
+  const templateLine = lines.find(
+    (line) =>
+      !isInstruction(line) &&
+      /^[A-Z[(]|\[Subject\]|sb\.\s|sth\.\s|There\s+(is|are|has|have|may|can|should|will)|It\s+(is|may|can|should|will)|One\s|The\s+(more|less)|Rather\s+than|Not\s+only|Instead\s+of/i.test(
+        line.replace(/^[-*#\s]+/, ''),
+      ),
+  );
+
+  const promptLine = lines.find(
+    (line) => /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line) && !line.startsWith('- {"'),
+  );
+
+  const template = templateLine
+    ?.replace(/^[-*#\s]+/, '')
+    .replace(/^[*_]{1,2}/, '')
+    .replace(/[*_]{1,2}$/, '')
+    .trim();
+
+  const prompt = promptLine
+    ?.replace(/^[-*#\s]+/, '')
+    .trim() || '请使用这个模板写 1 个 IELTS Task 2 句子。';
+
+  return { template, prompt };
 }
 
 function makePracticeKey(articleId: string | undefined, sentenceId: string | undefined, sectionTitle: string) {

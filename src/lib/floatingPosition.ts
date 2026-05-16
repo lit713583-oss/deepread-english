@@ -329,10 +329,9 @@ export function resolveFloatingPosition({
   avoidRects?: FloatingRect[];
   gap?: number;
   lastStablePosition?: FloatingRect | null;
-  /** The reading area bounds; if provided, anchors in the right 62% are placed at the right edge (Reader Tools). */
+  /** The reading area bounds; used for three-zone horizontal placement strategy. */
   readerBodyBounds?: FloatingBounds | null;
 }): FloatingRect {
-  // Hard-constraint floating popover: must NOT cover the selected term or the active sentence.
   const chromeRects = protectedRects ?? readProtectedChromeRects();
   const safeBounds = bounds ?? getSafeArea(8);
   const width = floatingSize.width;
@@ -344,7 +343,6 @@ export function resolveFloatingPosition({
     if (lastStablePosition) {
       return clampFloatingLayout(lastStablePosition, { bounds: safeBounds, protectedRects: chromeRects });
     }
-    // No anchor: place at bottom-right corner of safe area (never viewport center)
     const fallbackLeft = Math.max(safeBounds.left, safeBounds.right - width - gap);
     const fallbackTop = Math.max(safeBounds.top, safeBounds.bottom - height - gap);
     return clampFloatingLayout({ left: fallbackLeft, top: fallbackTop, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
@@ -354,7 +352,6 @@ export function resolveFloatingPosition({
   const anchorMidY = anchorRect!.top + anchorRect!.height / 2;
   const anchorCenterX = anchorRect!.left + anchorRect!.width / 2;
 
-  // Padded anchor - the selected term must NOT be covered
   const anchorPadded: FloatingRect = {
     top: anchorRect!.top - PAD,
     left: anchorRect!.left - PAD,
@@ -362,102 +359,95 @@ export function resolveFloatingPosition({
     height: anchorRect!.height + PAD * 2,
   };
 
-  // Deterministic right-side placement: if the anchor is in the right 62% of the reading area,
-  // place popover at the far right edge (Reader Tools zone) to never cover body text.
-  const isRightSide =
-    readerBodyBounds
-      ? anchorCenterX >= readerBodyBounds.left + (readerBodyBounds.right - readerBodyBounds.left) * 0.38
-      : false;
+  // Three-zone horizontal placement using readerBodyBounds.
+  // Uses the reading column's actual right edge (not viewport right) for near-right placement.
+  const readerWidth = readerBodyBounds ? readerBodyBounds.right - readerBodyBounds.left : 0;
+  const readerRightEdge = readerBodyBounds ? readerBodyBounds.right : safeBounds.right;
+  const nearRightLeft = Math.max(safeBounds.left, readerRightEdge - width - gap);
 
-  if (isRightSide) {
-    // Right-side anchor: only try far-right positions (Reader Tools area), below-right, above-right.
-    // Must NOT overlap anchorPadded in any position.
-    const rightAreaLeft = Math.max(safeBounds.left, safeBounds.right - width - gap);
-    const farRightCandidates: Array<{ left: number; top: number }> = [
-      // 1. Far right, aligned with anchor top
-      { left: rightAreaLeft, top: anchorRect!.top },
-      // 2. Far right, vertically centered on anchor
-      { left: rightAreaLeft, top: anchorMidY - height / 2 },
-      // 3. Far right, bottom-aligned (to avoid top chrome)
-      { left: rightAreaLeft, top: Math.max(safeBounds.top + gap, safeBounds.bottom - height - gap) },
-      // 4. Right edge of reading area / safe area
-      { left: safeBounds.right - width - gap, top: anchorRect!.top },
-      { left: safeBounds.right - width - gap, top: anchorMidY - height / 2 },
+  let zone: 'left' | 'center' | 'right' = 'left';
+  if (readerBodyBounds && readerWidth > 0) {
+    const ratio = (anchorCenterX - readerBodyBounds.left) / readerWidth;
+    if (ratio <= 0.45) zone = 'left';
+    else if (ratio <= 0.72) zone = 'center';
+    else zone = 'right';
+  }
+
+  if (zone === 'left') {
+    // Zone A (<45%): close-to-word placement. Never go far right.
+    const candidates: Array<{ left: number; top: number }> = [
+      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+      { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
+      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
+      { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+      { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.top + gap },
+      { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.bottom - height - gap },
     ];
-
-    for (const candidate of farRightCandidates) {
-      const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
-      if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) {
-        return clamped;
-      }
+    for (const c of candidates) {
+      const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+      if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
     }
-
-    // Fallback: nudge from right edge downward until clear
-    const maxOffset = safeBounds.bottom - safeBounds.top - height;
-    for (let offset = gap; offset < maxOffset; offset += 8) {
-      const nudged = clampFloatingLayout(
-        { left: rightAreaLeft, top: safeBounds.top + offset, width, height },
-        { bounds: safeBounds, protectedRects: chromeRects },
-      );
-      if (!rectsIntersect(nudged, anchorPadded) && !intersectsAny(nudged, avoidRects)) {
-        return nudged;
-      }
-    }
-
-    // Absolute last resort for right side: below anchor with large gap
-    const fallback = clampFloatingLayout(
+    // Last resort: below with large gap
+    return clampFloatingLayout(
       { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
-    if (!rectsIntersect(fallback, anchorPadded)) return fallback;
-    // Really can't avoid: place at right edge
-    return clampFloatingLayout({ left: rightAreaLeft, top: safeBounds.top + gap, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
   }
 
-  // Left-side anchor: prefer close-to-word placement (below -> above -> right -> left)
-  const candidates: Array<{ left: number; top: number }> = [
-    // 1. Below anchor, centered
-    { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
-    // 2. Above anchor, centered
-    { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
-    // 3. Right of anchor, vertically centered
-    { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
-    // 4. Left of anchor, vertically centered
-    { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
-    // 5. Below, left-aligned
-    { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
-    // 6. Above, left-aligned
-    { left: anchorRect!.left, top: anchorRect!.top - height - gap },
-    // 7. Far right of safe area (fallback for left-side too)
-    { left: safeBounds.right - width - gap, top: anchorRect!.top },
-    { left: safeBounds.right - width - gap, top: anchorMidY - height / 2 },
-    // 8. Top of safe area
-    { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.top + gap },
-    // 9. Bottom of safe area
-    { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.bottom - height - gap },
-  ];
-
-  for (const candidate of candidates) {
-    const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
-    if (rectsIntersect(clamped, anchorPadded)) continue;
-    if (intersectsAny(clamped, avoidRects)) continue;
-    return clamped;
-  }
-
-  // Fallback: nudge vertically
-  const maxOffset = safeBounds.bottom - safeBounds.top - height;
-  const fallbackLeft = Math.max(safeBounds.left, safeBounds.right - width - gap);
-  for (let offset = gap; offset < maxOffset; offset += 8) {
-    const nudged = clampFloatingLayout(
-      { left: fallbackLeft, top: safeBounds.top + offset, width, height },
+  if (zone === 'center') {
+    // Zone B (45%-72%): try close first. If blocked, move to near-right (reader right edge, not viewport right).
+    const closeCandidates: Array<{ left: number; top: number }> = [
+      { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+      { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
+      { left: anchorRect!.left - width - gap, top: anchorMidY - height / 2 },
+      { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
+      { left: anchorRect!.left, top: anchorRect!.top - height - gap },
+    ];
+    for (const c of closeCandidates) {
+      const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+      if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
+    }
+    // Close didn't work — place at near-right (Reader Tools left edge area)
+    const nearRightCandidates: Array<{ left: number; top: number }> = [
+      { left: nearRightLeft, top: anchorRect!.top },
+      { left: nearRightLeft, top: anchorMidY - height / 2 },
+      { left: nearRightLeft, top: Math.max(safeBounds.top + gap, safeBounds.bottom - height - gap) },
+    ];
+    for (const c of nearRightCandidates) {
+      const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+      if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
+    }
+    // Nudge near-right downward
+    const maxOff = safeBounds.bottom - safeBounds.top - height;
+    for (let off = gap; off < maxOff; off += 8) {
+      const n = clampFloatingLayout({ left: nearRightLeft, top: safeBounds.top + off, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+      if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
+    }
+    return clampFloatingLayout(
+      { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
       { bounds: safeBounds, protectedRects: chromeRects },
     );
-    if (!rectsIntersect(nudged, anchorPadded) && !intersectsAny(nudged, avoidRects)) {
-      return nudged;
-    }
   }
 
-  // Ultimate fallback: below anchor with large gap
+  // Zone C (>72%): place at near-right (Reader Tools left edge), not viewport far right.
+  const rightCandidates: Array<{ left: number; top: number }> = [
+    { left: nearRightLeft, top: anchorRect!.top },
+    { left: nearRightLeft, top: anchorMidY - height / 2 },
+    { left: nearRightLeft, top: Math.max(safeBounds.top + gap, safeBounds.bottom - height - gap) },
+  ];
+  for (const c of rightCandidates) {
+    const clamped = clampFloatingLayout({ ...c, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    if (!rectsIntersect(clamped, anchorPadded) && !intersectsAny(clamped, avoidRects)) return clamped;
+  }
+  // Nudge near-right downward
+  const maxOff = safeBounds.bottom - safeBounds.top - height;
+  for (let off = gap; off < maxOff; off += 8) {
+    const n = clampFloatingLayout({ left: nearRightLeft, top: safeBounds.top + off, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
+    if (!rectsIntersect(n, anchorPadded) && !intersectsAny(n, avoidRects)) return n;
+  }
   return clampFloatingLayout(
     { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap * 3, width, height },
     { bounds: safeBounds, protectedRects: chromeRects },

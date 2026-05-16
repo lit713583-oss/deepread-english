@@ -10,7 +10,7 @@ import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
-import { storage } from '../lib/storage';
+import { getDocumentDisplayTitle, storage } from '../lib/storage';
 import { isSpeechSupported, speakSentence, speakWord, stopSpeech } from '../lib/speech';
 import { splitIntoSentences } from '../lib/text';
 import { getPrimaryMeaningCn, getPrimaryMeaningEn, normalizeDefinitionLines, splitDictionaryLines } from '../lib/dictionary/formatDictionaryDisplay';
@@ -41,26 +41,6 @@ import {
   type FloatingRect,
 } from '../lib/floatingPosition';
 
-/** Guard against body text stored as article title. */
-function sanitizeTitle(title: string, fallbackTitle?: string): string {
-  const cleaned = (title ?? '').trim();
-  const fallback = (fallbackTitle ?? '').trim() || 'Untitled Article';
-  if (!cleaned) return fallback;
-  if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || fallback;
-  const wordCount = cleaned.split(/\s+/).length;
-  const hasSentenceEnder = /[.!?…]$/.test(cleaned);
-  const clauseCount = (cleaned.match(/[,;:—]/g) ?? []).length;
-  // Sentence-ending punctuation + reasonably long -> body text, not a title
-  if (hasSentenceEnder && cleaned.length > 40) return fallback;
-  // Multiple clauses and long -> body text
-  if (clauseCount >= 2 && wordCount > 10) return fallback;
-  // Many words and long -> body text
-  if (wordCount > 12 && cleaned.length > 80) return fallback;
-  if (wordCount > 15) return fallback;
-  // Suspiciously long
-  if (cleaned.length > 200) return fallback;
-  return cleaned;
-}
 
 type SentenceItem = {
   id: string;
@@ -1304,6 +1284,7 @@ export function Reader() {
   const [notice, setNotice] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
+  const [costConfirmDepth, setCostConfirmDepth] = useState<OutputDepth | null>(null);
   const [isExplainingTerm, setIsExplainingTerm] = useState(false);
   const [readerSettings, setReaderSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
@@ -2595,21 +2576,12 @@ export function Reader() {
 
     const confirmations = storage.getCloseReadingConfirmations();
 
-    if (depth === 'deep') {
-      if (confirmations.detailedConfirmed) {
-        return true;
-      }
-
-      const confirmed = window.confirm('「深入」模式会生成较长内容，可能消耗更多 token。是否继续？');
-
-      if (confirmed) {
-        storage.saveCloseReadingConfirmations({ ...confirmations, detailedConfirmed: true });
-      }
-
-      return confirmed;
+    if (depth === 'deep' && confirmations.detailedConfirmed) {
+      return true;
     }
 
-    return window.confirm('「完整」模式会生成更长内容，token 消耗更高。是否继续？');
+    setCostConfirmDepth(depth);
+    return false;
   }, []);
 
   const handleCancelAnalyze = useCallback(() => {
@@ -2736,6 +2708,21 @@ export function Reader() {
       setIsAnalyzing(false);
     }
   }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings, selectedDoc?.title, upsertSentenceNote]);
+
+  const handleConfirmCost = useCallback(() => {
+    const depth = costConfirmDepth;
+    setCostConfirmDepth(null);
+    if (!depth) return;
+    if (depth === 'deep') {
+      const confirmations = storage.getCloseReadingConfirmations();
+      storage.saveCloseReadingConfirmations({ ...confirmations, detailedConfirmed: true });
+    }
+    void handleAnalyze({ skipCostConfirm: true });
+  }, [costConfirmDepth, handleAnalyze]);
+
+  const handleCancelCostConfirm = useCallback(() => {
+    setCostConfirmDepth(null);
+  }, []);
 
   const handleRetryAnalyze = useCallback(() => {
     void handleAnalyze(lastAnalyzeOptionsRef.current ?? { skipCostConfirm: true, skipOverwriteConfirm: true });
@@ -3794,7 +3781,7 @@ export function Reader() {
                     onClick={() => handleArticleChange(article.id)}
                     className="w-full p-3.5 text-left text-slate-700 dark:text-slate-200"
                   >
-                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{article.title}</div>
+                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{getDocumentDisplayTitle(article)}</div>
                     {(article.author || article.source) && (
                       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {article.author ?? article.source}
@@ -3859,8 +3846,8 @@ export function Reader() {
             <div data-reader-article-heading="true" className="reader-sticky-header">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={sanitizeTitle(selectedDoc.title ?? '', selectedDoc.originalTitle)}>
-                    {sanitizeTitle(selectedDoc.title ?? '', selectedDoc.originalTitle)}
+                  <h1 className="truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50" title={getDocumentDisplayTitle(selectedDoc ?? {})}>
+                    {getDocumentDisplayTitle(selectedDoc ?? {})}
                   </h1>
                   {(selectedDoc.source || selectedDoc.category) && (
                     <span className="hidden shrink-0 truncate text-xs text-slate-500 dark:text-slate-400 sm:inline">
@@ -4209,6 +4196,23 @@ export function Reader() {
                       ))}
                     </select>
                   </div>
+                  {costConfirmDepth && (
+                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs dark:border-amber-800/40 dark:bg-amber-950/20">
+                      <p className="font-medium text-amber-900 dark:text-amber-100">
+                        {costConfirmDepth === 'deep'
+                          ? '「深入」模式会生成较长内容，可能消耗更多 token。'
+                          : '「完整」模式会生成更长内容，token 消耗更高。'}
+                      </p>
+                      <div className="mt-1.5 flex gap-2">
+                        <button type="button" onClick={handleConfirmCost} className="btn-primary px-3 py-1 text-[11px]">
+                          继续
+                        </button>
+                        <button type="button" onClick={handleCancelCostConfirm} className="btn-secondary px-3 py-1 text-[11px]">
+                          取消
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleTranslate()}
