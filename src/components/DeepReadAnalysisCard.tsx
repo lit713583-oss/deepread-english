@@ -971,32 +971,48 @@ const structurePartClasses: Record<StructurePart['kind'], string> = {
 function buildPracticePrompt(content: string) {
   const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
-  // Find template: prefer English-heavy lines with typical sentence template patterns.
-  // Reject lines that are Chinese instructions (contain "请", "写", "Task" etc.).
+  // Extract bracketed template from inline format like "请用模板：[Sth. does X...]"
+  const bracketRe = /\[([A-Z][^\]]{3,200})\]/;
+  let extractedTemplate: string | undefined;
+
+  const promptLine = lines.find((line) => {
+    const hasInstruction = /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line);
+    if (!hasInstruction || line.startsWith('- {"')) return false;
+    // Try to extract a bracketed template from this line
+    const m = line.match(bracketRe);
+    if (m) extractedTemplate = m[1]!.trim();
+    return true;
+  });
+
+  // Fallback: find standalone template line (English-heavy, not instruction)
   const isInstruction = (s: string) =>
     /^(请你|请用|尝试|写\s*\d+\s*个|IELTS\s*Task|仿写\s*(句子|任务)|轮到你)/i.test(s) || s.length > 200;
+  const templateLine = !extractedTemplate
+    ? lines.find(
+        (line) =>
+          !isInstruction(line) &&
+          /^[A-Z[(]|\[Subject\]|sb\.\s|sth\.\s|There\s+(is|are|has|have|may|can|should|will)|It\s+(is|may|can|should|will)|One\s|The\s+(more|less)|Rather\s+than|Not\s+only|Instead\s+of/i.test(
+            line.replace(/^[-*#\s]+/, ''),
+          ),
+      )
+    : undefined;
 
-  const templateLine = lines.find(
-    (line) =>
-      !isInstruction(line) &&
-      /^[A-Z[(]|\[Subject\]|sb\.\s|sth\.\s|There\s+(is|are|has|have|may|can|should|will)|It\s+(is|may|can|should|will)|One\s|The\s+(more|less)|Rather\s+than|Not\s+only|Instead\s+of/i.test(
-        line.replace(/^[-*#\s]+/, ''),
-      ),
-  );
-
-  const promptLine = lines.find(
-    (line) => /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line) && !line.startsWith('- {"'),
-  );
-
-  const template = templateLine
+  const template = (extractedTemplate ?? templateLine
     ?.replace(/^[-*#\s]+/, '')
-    .replace(/^[*_]{1,2}/, '')
-    .replace(/[*_]{1,2}$/, '')
-    .trim();
+    ?.replace(/^[*_]{1,2}/, '')
+    ?.replace(/[*_]{1,2}$/, '')
+    ?.trim()) || undefined;
 
-  const prompt = promptLine
+  // Clean prompt: remove bracketed template and trailing "话题：..." noise
+  let prompt = promptLine
     ?.replace(/^[-*#\s]+/, '')
-    .trim() || '请使用这个模板写 1 个 IELTS Task 2 句子。';
+    ?.replace(bracketRe, '')
+    ?.replace(/[，,]\s*话题\s*[:：].*$/, '')
+    ?.replace(/\s+$/g, '')
+    ?.trim() || '请使用这个模板写 1 个 IELTS Task 2 句子。';
+
+  // Remove trailing "。" or "：" for cleaner display
+  prompt = prompt.replace(/[。：:]$/, '');
 
   return { template, prompt };
 }
