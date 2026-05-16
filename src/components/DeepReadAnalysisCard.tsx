@@ -456,31 +456,33 @@ function parseWritingExpressionBlocks(content: string): Array<{
   task: string;
   topic: string;
   expression: string;
+  misc: string;
 }> | null {
-  const blocks: Array<{ func: string; task: string; topic: string; expression: string }> = [];
-  let cur: { func: string; task: string; topic: string; expression: string } = { func: '', task: '', topic: '', expression: '' };
+  const blocks: Array<{ func: string; task: string; topic: string; expression: string; misc: string }> = [];
+  let cur: { func: string; task: string; topic: string; expression: string; misc: string[] } = { func: '', task: '', topic: '', expression: '', misc: [] };
   const re =
-    /^(?:[-*]\s*)?(表达功能|适合\s*Task|适合话题|表达)\s*[:：]\s*(.+)$/i;
+    /^(?:[-*]\s*)?(表达功能|适合\s*Task\s*\d*|适合话题|表达)\s*[:：]\s*(.+)$/i;
+
+  const flush = () => {
+    if (cur.func || cur.expression) {
+      blocks.push({ ...cur, misc: cur.misc.join('\n').trim() });
+    }
+    cur = { func: '', task: '', topic: '', expression: '', misc: [] };
+  };
 
   for (const line of content.split(/\r?\n/)) {
     const t = line.trim();
-    if (!t) {
-      if (cur.func || cur.expression) {
-        blocks.push({ ...cur });
-        cur = { func: '', task: '', topic: '', expression: '' };
-      }
-      continue;
-    }
+    if (!t) { flush(); continue; }
     const m = t.match(re);
-    if (!m) continue;
+    if (!m) { cur.misc.push(line); continue; }
     const label = m[1]!.trim();
     const body = m[2]!.trim();
-    if (/表达功能/i.test(label)) cur.func = body;
+    if (/表达功能/i.test(label)) { if (cur.func || cur.expression) flush(); cur.func = body; }
     else if (/适合\s*Task/i.test(label)) cur.task = body;
     else if (/适合话题/i.test(label)) cur.topic = body;
     else if (/表达/i.test(label)) cur.expression = body;
   }
-  if (cur.func || cur.expression) blocks.push(cur);
+  flush();
   return blocks.length > 0 ? blocks : null;
 }
 
@@ -1006,18 +1008,30 @@ const structurePartClasses: Record<StructurePart['kind'], string> = {
 function buildPracticePrompt(content: string) {
   const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
-  // Extract bracketed template from inline format like "请用模板：[Sth. does X...]"
+  // Extract template: try [...] brackets first, then colon-split inline format
   const bracketRe = /\[([A-Z][^\]]{3,200})\]/;
   let extractedTemplate: string | undefined;
 
+  // Find the instruction line
   const promptLine = lines.find((line) => {
     const hasInstruction = /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line);
     if (!hasInstruction || line.startsWith('- {"')) return false;
-    // Try to extract a bracketed template from this line
     const m = line.match(bracketRe);
     if (m) extractedTemplate = m[1]!.trim();
     return true;
   });
+
+  // If no bracketed template, try colon-split: "句子：English template here..."
+  if (!extractedTemplate && promptLine) {
+    const colonIdx = Math.max(promptLine.lastIndexOf('：'), promptLine.lastIndexOf(':'));
+    if (colonIdx > 0) {
+      const afterColon = promptLine.slice(colonIdx + 1).trim();
+      // Heuristic: if the text after colon looks like English (starts with letter / bracket / capital)
+      if (/^[A-Z[(]/.test(afterColon) || /^(?:Looking|It\s|The\s|There\s|One\s|Rather|Not\s|Instead|Sb\.|Sth\.|This\s)/i.test(afterColon)) {
+        extractedTemplate = afterColon;
+      }
+    }
+  }
 
   // Fallback: find standalone template line (English-heavy, not instruction)
   const isInstruction = (s: string) =>
@@ -1038,13 +1052,21 @@ function buildPracticePrompt(content: string) {
     ?.replace(/[*_]{1,2}$/, '')
     ?.trim()) || undefined;
 
-  // Clean prompt: remove bracketed template and trailing "话题：..." noise
+  // Clean prompt: remove bracketed template, colon-extracted template, and trailing noise
   let prompt = promptLine
     ?.replace(/^[-*#\s]+/, '')
     ?.replace(bracketRe, '')
     ?.replace(/[，,]\s*话题\s*[:：].*$/, '')
     ?.replace(/\s+$/g, '')
     ?.trim() || '请使用这个模板写 1 个 IELTS Task 2 句子。';
+
+  // Also remove extracted template from prompt if it's embedded after colon
+  if (extractedTemplate && promptLine) {
+    const idx = prompt.indexOf(extractedTemplate);
+    if (idx > 0) {
+      prompt = prompt.slice(0, idx).replace(/[：:]\s*$/, '').trim();
+    }
+  }
 
   // Remove trailing "。" or "：" for cleaner display
   prompt = prompt.replace(/[。：:]$/, '');
@@ -1425,6 +1447,11 @@ function SectionContent({
               {block.expression ? (
                 <div className="mt-2 rounded-lg border border-violet-200/50 bg-white/70 px-2.5 py-2 text-sm font-medium leading-relaxed text-slate-800 dark:border-violet-800/40 dark:bg-white/[0.05] dark:text-slate-100">
                   <MarkdownContent content={block.expression} />
+                </div>
+              ) : null}
+              {block.misc ? (
+                <div className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  <MarkdownContent content={block.misc} />
                 </div>
               ) : null}
             </div>
