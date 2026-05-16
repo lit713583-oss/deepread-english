@@ -241,7 +241,26 @@ function parseStructureParts(content: string): StructurePart[] {
     /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
   const explainPattern = /^解释[:：]\s*(.+)$/i;
 
-  const lines = content.split(/\r?\n/);
+  // Pre-process: split semicolon-separated inline format like "主语：It; 谓语：seems; 表语：quite incredible"
+  const labelNames = '主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
+  const inlineSplitRe = new RegExp(`;(?=\\s*(?:${labelNames})\\s*[:：])`, 'g');
+
+  const expandedLines: string[] = [];
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      expandedLines.push('');
+      continue;
+    }
+    const parts = trimmed.split(inlineSplitRe);
+    if (parts.length > 1) {
+      expandedLines.push(...parts.map((p) => p.trim()).filter(Boolean));
+    } else {
+      expandedLines.push(trimmed);
+    }
+  }
+
+  const lines = expandedLines;
   const parts: StructurePart[] = [];
 
   for (let i = 0; i < lines.length; i++) {
@@ -435,7 +454,15 @@ function parseSynonymRows(content: string): SynonymRow[] | null {
   }
 
   const complete = rows.filter((row) => row.original && row.replacement && row.meaningCn);
-  return complete.length > 0 ? complete : null;
+  // Deduplicate rows with identical original text
+  const seen = new Set<string>();
+  const deduped = complete.filter((row) => {
+    const key = `${row.original}|${row.replacement}|${row.meaningCn}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return deduped.length > 0 ? deduped : null;
 }
 
 export function DeepReadAnalysisCard({
@@ -676,11 +703,19 @@ export function DeepReadAnalysisCard({
         </div>
       </div>
 
-      <div className="mb-3 rounded-xl border border-slate-200/60 bg-slate-50/60 px-3 py-2 dark:border-white/10 dark:bg-white/[0.035]">
-        <p className="line-clamp-3 text-sm font-medium leading-6 text-slate-800 dark:text-slate-100">
-          {cardSentence || '请选择一个句子进行精读分析。'}
-        </p>
-      </div>
+      {sections.length > 0 ? (
+        <div className="mb-3 rounded-lg border border-slate-200/50 bg-slate-50/40 px-2.5 py-1.5 dark:border-white/8 dark:bg-white/[0.02]">
+          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+            Source: {cardSentence || '(no sentence)'}
+          </p>
+        </div>
+      ) : (
+        <div className="mb-3 rounded-xl border border-slate-200/60 bg-slate-50/60 px-3 py-2 dark:border-white/10 dark:bg-white/[0.035]">
+          <p className="line-clamp-3 text-sm font-medium leading-6 text-slate-800 dark:text-slate-100">
+            {cardSentence || '请选择一个句子进行精读分析。'}
+          </p>
+        </div>
+      )}
 
       {isEditing && (
         <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
@@ -1324,17 +1359,30 @@ function SectionContent({
     const structureLinePattern =
       /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
     const explainLinePattern = /^解释[:：]\s*.+$/i;
-    const remainingContent = beautified
-      .split(/\r?\n/)
+    // Extract full core summary line (完整主干 / 句子主干：)
+    const fullCorePattern = /^(?:[-*]\s*)?(?:完整主干|句子主干|核心主干|Full\s*Core)\s*[:：]\s*(.+)$/i;
+    const allLines = beautified.split(/\r?\n/);
+    const fullCoreSummary = allLines.reduce((found: string, line) => {
+      if (found) return found;
+      const m = line.trim().match(fullCorePattern);
+      return m ? m[1]!.trim() : '';
+    }, '');
+    const remainingContent = allLines
       .filter((line) => {
         const t = line.trim();
-        return !structureLinePattern.test(t) && !explainLinePattern.test(t);
+        return !fullCorePattern.test(t) && !structureLinePattern.test(t) && !explainLinePattern.test(t);
       })
       .join('\n')
       .trim();
 
     return (
       <div className="space-y-4">
+        {fullCoreSummary ? (
+          <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 px-4 py-3 dark:border-amber-900/40 dark:bg-amber-950/25">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">完整主干</div>
+            <div className="mt-1.5 text-base font-bold leading-relaxed text-slate-900 dark:text-slate-100">{fullCoreSummary}</div>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 min-[560px]:grid-cols-2">
           {structureParts.map((part, index) => (
             <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-3 ${structurePartClasses[part.kind]}`}>
@@ -1358,5 +1406,6 @@ function SectionContent({
     return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
   }
 
-  return <MarkdownContent content={beautified} />;
+  // Apply bold heading promotion for better visual hierarchy on unknown section types
+  return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
 }

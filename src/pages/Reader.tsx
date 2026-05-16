@@ -34,13 +34,13 @@ import { READER_DISPLAY_CHANGED_EVENT } from '../lib/displaySettings';
 import {
   clampFloatingLayout,
   getSafeArea,
+  nudgeToAvoidCollision,
   readProtectedChromeRects,
   resolveDockPosition,
   resolveFloatingPosition,
   type FloatingRect,
 } from '../lib/floatingPosition';
 
-/** Guard against malformed article titles that contain body text. */
 /** Guard against body text stored as article title. */
 function sanitizeTitle(title: string): string {
   const cleaned = (title ?? '').trim();
@@ -48,11 +48,16 @@ function sanitizeTitle(title: string): string {
   if (cleaned.includes('\n')) return cleaned.split(/\n/)[0].trim() || 'Untitled Article';
   const wordCount = cleaned.split(/\s+/).length;
   const hasSentenceEnder = /[.!?…]$/.test(cleaned);
-  // Body text: sentence-ending punctuation + reasonably long → not a title
-  if (hasSentenceEnder && cleaned.length > 60) return cleaned.slice(0, 80) + '…';
-  // Body text: many words and long → not a title
-  if (wordCount > 10 && cleaned.length > 80) return cleaned.slice(0, 80) + '…';
-  if (cleaned.length > 200) return cleaned.slice(0, 80) + '…';
+  const clauseCount = (cleaned.match(/[,;:—]/g) ?? []).length;
+  // Sentence-ending punctuation + reasonably long -> body text, not a title
+  if (hasSentenceEnder && cleaned.length > 40) return 'Untitled Article';
+  // Multiple clauses and long -> body text
+  if (clauseCount >= 2 && wordCount > 10) return 'Untitled Article';
+  // Many words and long -> body text
+  if (wordCount > 12 && cleaned.length > 80) return 'Untitled Article';
+  if (wordCount > 15) return 'Untitled Article';
+  // Suspiciously long
+  if (cleaned.length > 200) return 'Untitled Article';
   return cleaned;
 }
 
@@ -321,6 +326,53 @@ function clampTermPopoverLayout(layout: TermPopoverLayout, source: TermPopoverSt
   );
 
   return { top: clamped.top, left: clamped.left, width: clamped.width, height: clamped.height };
+}
+
+/** Read the selected term's client rects from the DOM (for overlap checking during scroll). */
+function readSelectedTermClientRects(range: TextRange | null, paperEl: HTMLElement | null): FloatingRect[] {
+  if (!paperEl || !range) return [];
+
+  // Try the browser selection first
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+    const anchor = paperEl.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
+    if (anchor && anchor.contains(sel.anchorNode)) {
+      const selRects = sel.getRangeAt(0).getClientRects();
+      const rects: FloatingRect[] = [];
+      for (let i = 0; i < selRects.length; i++) {
+        const r = selRects[i]!;
+        if (r.width < 0.5 && r.height < 0.5) continue;
+        rects.push({ top: r.top, left: r.left, width: r.width, height: r.height });
+      }
+      if (rects.length > 0) return rects;
+    }
+  }
+
+  // Fallback: use data-start/data-end spans
+  const anchor = paperEl.querySelector<HTMLElement>('[data-reader-active-sentence="true"]');
+  if (!anchor) return [];
+  const spans = anchor.querySelectorAll<HTMLElement>('[data-start][data-end]');
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let found = false;
+  spans.forEach((node) => {
+    const start = Number.parseInt(node.dataset.start ?? '', 10);
+    const end = Number.parseInt(node.dataset.end ?? '', 10);
+    if (Number.isNaN(start) || Number.isNaN(end) || start >= range.end || end <= range.start) return;
+    found = true;
+    const domRects = node.getClientRects();
+    for (let i = 0; i < domRects.length; i++) {
+      const r = domRects[i]!;
+      if (r.width < 0.5 && r.height < 0.5) continue;
+      minX = Math.min(minX, r.left);
+      minY = Math.min(minY, r.top);
+      maxX = Math.max(maxX, r.right);
+      maxY = Math.max(maxY, r.bottom);
+    }
+  });
+  if (found) {
+    return [{ top: minY, left: minX, width: maxX - minX, height: maxY - minY }];
+  }
+  return [];
 }
 
 type AutoSaveStatus = 'idle' | 'created' | 'updated';
@@ -1273,6 +1325,7 @@ export function Reader() {
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
   const dockLastStableRef = useRef<FloatingRect | null>(null);
+  const generatingForSentenceIdRef = useRef<string | null>(null);
   const isFirstActivationTokenClickRef = useRef(false);
   const switchingArticleRef = useRef(false);
   const restoreScrollTimerRef = useRef<number | null>(null);
@@ -1839,12 +1892,13 @@ export function Reader() {
   const activateSentence = useCallback(
     (sentence: SentenceItem) => {
       setActiveSentenceId(sentence.id);
+      closeTermPopover();
       setNotice('');
       setAutoSaveStatus('idle');
       restoreSentencePanel(sentence);
       persistReadingProgress(sentence.id, sentence.paragraphIndex);
     },
-    [persistReadingProgress, restoreSentencePanel],
+    [closeTermPopover, persistReadingProgress, restoreSentencePanel],
   );
 
   const handleArticleChange = useCallback((articleId: string, options?: { syncUrl?: boolean }) => {
@@ -2070,12 +2124,22 @@ export function Reader() {
     // Also avoid active sentence text rects (with 6px pad) so popover doesn't cover the sentence
     if (anchor) {
       const sentenceRects = anchor.getClientRects();
-      const SENTENCE_PAD = 8;
+      const SENTENCE_PAD = 12;
       for (let i = 0; i < sentenceRects.length; i++) {
         const r = sentenceRects[i]!;
         if (r.width < 0.5 || r.height < 0.5) continue;
         avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
       }
+    }
+
+    // Explicitly avoid the selected term rect (double protection)
+    if (finalAnchor && finalAnchor.width > 0 && finalAnchor.height > 0) {
+      avoidRects.push({
+        top: finalAnchor.top - 12,
+        left: finalAnchor.left - 12,
+        width: finalAnchor.width + 24,
+        height: finalAnchor.height + 24,
+      });
     }
 
     const layout = resolveFloatingPosition({
@@ -2119,12 +2183,18 @@ export function Reader() {
   );
 
   const resetReaderSelection = useCallback(() => {
-    activeAnalyzeControllerRef.current?.abort();
+    // NEVER abort AI generation — only explicit cancel button can do that
+    if (!generatingForSentenceIdRef.current) {
+      activeAnalyzeControllerRef.current?.abort();
+    }
     clearSelectedTerm('reader-empty-area');
     closeTermPopover();
     setTermExplanation('');
-    setActiveSentenceId(null);
-    setPanelState({ type: 'idle' });
+    // Don't clear active sentence or panel state during generation
+    if (!generatingForSentenceIdRef.current) {
+      setActiveSentenceId(null);
+      setPanelState({ type: 'idle' });
+    }
     setNoteDraft(null);
     setSelectedReaderNoteId(null);
     setNotice('');
@@ -2577,6 +2647,7 @@ export function Reader() {
 
     const abortController = new AbortController();
     activeAnalyzeControllerRef.current = abortController;
+    generatingForSentenceIdRef.current = activeSentence.id;
     lastAnalyzeOptionsRef.current = {
       force: options.force,
       skipCostConfirm: depth !== 'full',
@@ -2651,6 +2722,7 @@ export function Reader() {
       if (activeAnalyzeControllerRef.current === abortController) {
         activeAnalyzeControllerRef.current = null;
       }
+      generatingForSentenceIdRef.current = null;
       setIsAnalyzing(false);
     }
   }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings, selectedDoc?.title, upsertSentenceNote]);
@@ -3082,6 +3154,12 @@ export function Reader() {
 
     // Use async lookup to include IndexedDB-based providers (ECDICT)
     const lookup = await lookupLocalTermDetailedAsync(term);
+
+    // Guard: if user switched sentences during async lookup, discard stale result
+    if (selectedTermSentenceIdRef.current !== activeSentence?.id) {
+      return;
+    }
+
     const explanation = formatLocalDictionaryEntry(lookup);
     const phoneticInfo = lookup.entry
       ? {
@@ -3544,48 +3622,16 @@ export function Reader() {
 
     const sr = anchor.getBoundingClientRect();
     const dockMaxW = Math.min(480, window.innerWidth - 16);
-    const estSentenceBlock = 118;
-    const hasTermSelection =
-      Boolean(selectedTermRange) &&
-      selectedTermSentenceId === activeSentence.id &&
-      Boolean(selectedTermText.trim());
-    const estTermBlock = 152;
-    const innerGap = 12;
-    const dockH = estSentenceBlock + (hasTermSelection ? innerGap + estTermBlock : 0);
+    const dockH = 118;
 
-    // Build avoid rects: ALL sentence line rects + term popover + selected term rects
-    // Use 6px hard padding to ensure zero overlap with text
     const SENTENCE_PAD = 8;
     const avoidRects: FloatingRect[] = [];
 
-    // 1. Avoid all client rects of the active sentence element (multi-line) — NON-NEGOTIABLE
     const sentenceRects = anchor.getClientRects();
     for (let i = 0; i < sentenceRects.length; i++) {
       const r = sentenceRects[i]!;
       if (r.width < 0.5 || r.height < 0.5) continue;
       avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
-    }
-
-    // 2. Avoid selected term rects
-    if (hasTermSelection && typeof window !== 'undefined') {
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-        const selRects = sel.getRangeAt(0).getClientRects();
-        for (let i = 0; i < selRects.length; i++) {
-          const r = selRects[i]!;
-          if (r.width < 0.5 && r.height < 0.5) continue;
-          avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
-        }
-      }
-    }
-
-    // 3. Avoid term popover rect (so dock doesn't overlap an open popover)
-    const popoverEl = document.querySelector<HTMLElement>('[data-term-popover="true"]');
-    if (popoverEl) {
-      const pr = popoverEl.getBoundingClientRect();
-      if (pr.width > 0 && pr.height > 0) {
-        avoidRects.push({ top: pr.top, left: pr.left, width: pr.width, height: pr.height });
-      }
     }
 
     const layout = resolveDockPosition({
@@ -3611,7 +3657,7 @@ export function Reader() {
     }
 
     setReaderDockPos({ top: layout.top, left: layout.left, width: layout.width });
-  }, [activeSentence, selectedTermRange, selectedTermSentenceId, selectedTermText]);
+  }, [activeSentence]);
 
   useLayoutEffect(() => {
     updateFloatingToolbarPositions();
@@ -3640,7 +3686,15 @@ export function Reader() {
           if (!prev) {
             return prev;
           }
-          const next = clampTermPopoverLayout(prev, termPopover.source);
+          let next = clampTermPopoverLayout(prev, termPopover.source);
+          // Check if popover now overlaps the selected term; nudge if needed
+          const termRects = readSelectedTermClientRects(selectedTermRangeRef.current, readerPaperRef.current);
+          if (termRects.length > 0) {
+            const safeBounds = getSafeArea(8);
+            for (const tRect of termRects) {
+              next = nudgeToAvoidCollision(next, tRect, safeBounds, 12);
+            }
+          }
           termPopoverLayoutRef.current = next;
           return next;
         });
@@ -3897,10 +3951,16 @@ export function Reader() {
                           // AI structure highlighting: check if token falls within a highlighted span
                           const aiMatch = isActive && aiHighlightSpans.length > 0
                             ? aiHighlightSpans.find((s) => {
-                                const idx = sentence.text.indexOf(s.text);
-                                if (idx < 0) return false;
-                                const end = idx + s.text.length;
-                                return token.start >= idx && token.end <= end;
+                                // Search all occurrences, not just the first
+                                let searchFrom = 0;
+                                while (searchFrom < sentence.text.length) {
+                                  const idx = sentence.text.indexOf(s.text, searchFrom);
+                                  if (idx < 0) return false;
+                                  const end = idx + s.text.length;
+                                  if (token.start >= idx && token.end <= end) return true;
+                                  searchFrom = end;
+                                }
+                                return false;
                               })
                             : undefined;
                           const tokenClassName = [

@@ -44,6 +44,40 @@ export function rectsIntersect(a: FloatingRect, b: FloatingRect) {
   return !(rectRight(a) <= b.left || a.left >= rectRight(b) || rectBottom(a) <= b.top || a.top >= rectBottom(b));
 }
 
+/** Nudge a floating layout to avoid overlapping a target rect, staying as close as possible. */
+export function nudgeToAvoidCollision(
+  layout: FloatingRect,
+  avoidRect: FloatingRect,
+  safeBounds: FloatingBounds,
+  gap = 12,
+): FloatingRect {
+  if (!rectsIntersect(layout, avoidRect)) {
+    return layout;
+  }
+
+  const { width, height } = layout;
+  const candidates: Array<{ left: number; top: number }> = [
+    // Below the avoid rect (same horizontal position)
+    { left: layout.left, top: avoidRect.top + avoidRect.height + gap },
+    // Above the avoid rect
+    { left: layout.left, top: avoidRect.top - height - gap },
+    // Right of the avoid rect
+    { left: avoidRect.left + avoidRect.width + gap, top: layout.top },
+    // Left of the avoid rect
+    { left: avoidRect.left - width - gap, top: layout.top },
+  ];
+
+  for (const candidate of candidates) {
+    const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds });
+    if (!rectsIntersect(clamped, avoidRect)) {
+      return clamped;
+    }
+  }
+
+  // Fallback: clamp to bounds even if it still overlaps
+  return clampFloatingLayout({ ...layout }, { bounds: safeBounds });
+}
+
 export function intersectsAny(candidate: FloatingRect, rects: FloatingRect[]): boolean {
   return rects.some((r) => rectsIntersect(candidate, r));
 }
@@ -296,13 +330,13 @@ export function resolveFloatingPosition({
   lastStablePosition?: FloatingRect | null;
 }): FloatingRect {
   // Hard-constraint floating popover: must NOT cover the selected term or the active sentence.
-  // Prefers below → above → right → left of the anchor.
+  // Prefers below -> above -> (far-right if right-biased) -> right -> left of the anchor.
   const chromeRects = protectedRects ?? readProtectedChromeRects();
   const safeBounds = bounds ?? getSafeArea(8);
   const width = floatingSize.width;
   const height = floatingSize.height;
   const anchorVisible = anchorRect ? hasVisibleArea(anchorRect) : false;
-  const PAD = 8; // harder padding
+  const PAD = 12; // harder padding - must not cover selected term or sentence
 
   if (!anchorVisible) {
     if (lastStablePosition) {
@@ -318,7 +352,7 @@ export function resolveFloatingPosition({
   const centerLeft = Math.max(safeBounds.left, (safeBounds.left + safeBounds.right) / 2 - width / 2);
   const centerTop = Math.max(safeBounds.top, (safeBounds.top + safeBounds.bottom) / 2 - height / 2);
 
-  // Padded anchor — the selected term must NOT be covered
+  // Padded anchor - the selected term must NOT be covered
   const anchorPadded: FloatingRect = {
     top: anchorRect!.top - PAD,
     left: anchorRect!.left - PAD,
@@ -326,12 +360,28 @@ export function resolveFloatingPosition({
     height: anchorRect!.height + PAD * 2,
   };
 
-  // Candidates ordered by preference: below → above → right → left
+  // Horizontal bias: if the anchor is in the center/right half of the safe area,
+  // prefer far-right placement (over Reader Tools) to avoid covering body text.
+  const anchorCenterX = anchorRect!.left + anchorRect!.width / 2;
+  const safeCenterX = (safeBounds.left + safeBounds.right) / 2;
+
+  // Candidates ordered by preference: below -> above -> (far-right if right-biased) -> right -> left
   const candidates: Array<{ left: number; top: number }> = [
     // 1. Below anchor, centered
     { left: anchorMidX - width / 2, top: anchorRect!.top + anchorRect!.height + gap },
     // 2. Above anchor, centered
     { left: anchorMidX - width / 2, top: anchorRect!.top - height - gap },
+  ];
+
+  // For center/right-half anchors, try far-right placement (over Reader Tools) early
+  if (anchorCenterX >= safeCenterX) {
+    candidates.push(
+      { left: safeBounds.right - width - gap, top: anchorRect!.top },
+      { left: safeBounds.right - width - gap, top: anchorMidY - height / 2 },
+    );
+  }
+
+  candidates.push(
     // 3. Right of anchor, vertically centered
     { left: anchorRect!.left + anchorRect!.width + gap, top: anchorMidY - height / 2 },
     // 4. Left of anchor, vertically centered
@@ -340,11 +390,13 @@ export function resolveFloatingPosition({
     { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + gap },
     // 6. Above, left-aligned
     { left: anchorRect!.left, top: anchorRect!.top - height - gap },
-    // 7. Center of viewport (last safe fallback)
-    { left: centerLeft, top: centerTop },
-    // 8. Top of safe area
-    { left: centerLeft, top: safeBounds.top + gap },
-  ];
+    // 7. Far right of anchor (keep popover away from text)
+    { left: Math.max(safeBounds.left, anchorRect!.left + anchorRect!.width + gap * 2), top: anchorRect!.top },
+    // 8. Top of safe area, left-aligned
+    { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.top + gap },
+    // 9. Bottom of safe area, left-aligned
+    { left: Math.max(safeBounds.left, anchorRect!.left), top: safeBounds.bottom - height - gap },
+  );
 
   for (const candidate of candidates) {
     const clamped = clampFloatingLayout({ ...candidate, width, height }, { bounds: safeBounds, protectedRects: chromeRects });
@@ -368,7 +420,7 @@ export function resolveFloatingPosition({
       return nudged;
     }
   }
-  // Absolute last resort: try below → above → right → left with larger gap
+  // Absolute last resort: try below -> above -> right -> left with larger gap
   const farGap = gap * 3;
   const lastResortCandidates: Array<{ left: number; top: number }> = [
     { left: anchorRect!.left, top: anchorRect!.top + anchorRect!.height + farGap },
