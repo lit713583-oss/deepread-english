@@ -251,7 +251,7 @@ function extractAnalysisHighlights(content: string): Array<{ text: string; kind:
 
 function parseStructureParts(content: string): StructurePart[] {
   const labelPattern =
-    /^(?:[-*]\s*)?(主谓宾|主语|谓语|宾语\s*\/\s*表语\s*\/\s*补足语|宾语\s*\/\s*表语\s*\/\s*补语|宾语\s*\/\s*表语|表语\s*\/\s*补足语|表语\s*\/\s*补语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
+    /^(?:[-*]\s*)?(句子主干|主谓宾|主语|谓语|宾语\s*\/\s*表语\s*\/\s*补足语|宾语\s*\/\s*表语\s*\/\s*补语|宾语\s*\/\s*表语|表语\s*\/\s*补足语|表语\s*\/\s*补语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive)\s*[:：]\s*(.+)$/i;
   const explainPattern = /^解释[:：]\s*(.+)$/i;
 
   // Extract highlight texts for more exact matching
@@ -261,7 +261,7 @@ function parseStructureParts(content: string): StructurePart[] {
   }
 
   // Pre-process: split semicolon-separated inline format
-  const labelNames = '主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
+  const labelNames = '句子主干|主语|谓语|宾语|表语|宾补|补足语|定语|状语|同位语|从句|非谓语|完整主干|Subject|Verb|Object|Complement|Modifier|Clause|Adverbial|Attributive';
   const inlineSplitRe = new RegExp(`[;；](?=\\s*(?:${labelNames})\\s*[:：])`, 'g');
 
   const expandedLines: string[] = [];
@@ -301,7 +301,7 @@ function parseStructureParts(content: string): StructurePart[] {
     const label = match[1]!;
     const lowerLabel = label.toLowerCase();
     const kind =
-      label === '主谓宾' || label === '完整主干'
+      label === '主谓宾' || label === '完整主干' || label === '句子主干'
         ? 'other'
         : /宾语.*表语|表语.*补|宾语.*补/.test(label)
           ? 'complement'
