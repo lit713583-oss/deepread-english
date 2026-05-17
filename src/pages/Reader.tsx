@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Keyboard, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import { Button } from '../components/Button';
@@ -136,6 +136,8 @@ type TermPopoverState = {
 };
 
 const READER_LEFT_SIDEBAR_COLLAPSED_KEY = 'deepread.readerLeftSidebarCollapsed';
+const READER_RIGHT_PANEL_MIN_WIDTH = 340;
+const getReaderRightPanelMaxWidth = () => Math.max(READER_RIGHT_PANEL_MIN_WIDTH, Math.floor(window.innerWidth * 0.5));
 const TERM_POPOVER_SESSION_SIZE_KEY = 'deepread.termPopoverSessionSize';
 const DICTIONARY_POPOVER_PREFS_KEY = 'deepread.dictionaryPopoverPrefs';
 
@@ -1443,6 +1445,7 @@ export function Reader() {
   const progressSaveTimerRef = useRef<number | null>(null);
   const scrollRestoredForArticleRef = useRef<string | null>(null);
   const termPopoverLayoutRef = useRef<TermPopoverLayout | null>(null);
+  const termPopoverSourceRef = useRef<TermPopoverState['source']>('ai');
   const isTermPopoverManualRef = useRef(false);
   const lastTermPopoverKeyRef = useRef<string | null>(null);
   const dockLastStableRef = useRef<FloatingRect | null>(null);
@@ -1479,6 +1482,10 @@ export function Reader() {
   useEffect(() => {
     termPopoverLayoutRef.current = termPopoverLayout;
   }, [termPopoverLayout]);
+
+  useEffect(() => {
+    termPopoverSourceRef.current = termPopover?.source ?? 'ai';
+  }, [termPopover?.source]);
 
   useEffect(() => {
     isTermPopoverManualRef.current = isTermPopoverManual;
@@ -1924,7 +1931,13 @@ export function Reader() {
         const nextLayout =
           dragTarget === 'left'
             ? { ...currentLayout, leftWidth: Math.min(Math.max(event.clientX, 200), 420) }
-            : { ...currentLayout, rightWidth: Math.min(Math.max(window.innerWidth - event.clientX, 340), 680) };
+            : {
+                ...currentLayout,
+                rightWidth: Math.min(
+                  Math.max(window.innerWidth - event.clientX, READER_RIGHT_PANEL_MIN_WIDTH),
+                  getReaderRightPanelMaxWidth(),
+                ),
+              };
 
         storage.saveReaderLayout(nextLayout);
         return nextLayout;
@@ -2253,7 +2266,7 @@ export function Reader() {
       return;
     }
 
-    const source = options?.source ?? termPopover?.source ?? 'ai';
+    const source = options?.source ?? termPopoverSourceRef.current;
     const { width, height } =
       options?.preserveSize && termPopoverLayoutRef.current
         ? {
@@ -2380,7 +2393,7 @@ export function Reader() {
 
     setTermPopoverLayout(layout);
     termPopoverLayoutRef.current = layout;
-  }, [termPopover?.source]);
+  }, []);
 
   const openTermPopover = useCallback(
     (popover: TermPopoverState, range?: TextRange | null) => {
@@ -2518,7 +2531,7 @@ export function Reader() {
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-  }, [termPopover?.source]);
+  }, []);
 
   const handleTermPopoverResizeStart = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -2533,7 +2546,8 @@ export function Reader() {
     const startW = layout.width;
     const startH = layout.height;
     const resizeBounds = getTermPopoverSafeArea();
-    const resizeLimits = getTermPopoverSizeLimits(termPopover?.source ?? 'ai');
+    const source = termPopoverSourceRef.current;
+    const resizeLimits = getTermPopoverSizeLimits(source);
     const maxWidthFromLeft = Math.max(resizeLimits.minW, resizeBounds.right - layout.left);
     const maxHeightFromTop = Math.max(resizeLimits.minH, resizeBounds.bottom - layout.top);
     const resizeHandle = event.currentTarget;
@@ -2588,7 +2602,7 @@ export function Reader() {
       const cur = termPopoverLayoutRef.current;
       if (cur) {
         setTermPopoverLayout(cur);
-        if (termPopover?.source === 'ai') {
+        if (source === 'ai') {
           writeTermPopoverSessionSize({ width: cur.width, height: cur.height });
         } else {
           writeDictionaryPopoverPrefs({ width: cur.width, height: cur.height });
@@ -2601,7 +2615,7 @@ export function Reader() {
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
-  }, [termPopover?.source]);
+  }, []);
 
   const resetTermPopoverPosition = useCallback(() => {
     isTermPopoverManualRef.current = false;
@@ -4602,6 +4616,13 @@ export function Reader() {
         disabled: saveVariant === 'action' && (panelState.type !== 'sentence' || !hasCurrentSentenceContent),
         color: 'green',
       },
+      {
+        id: 'go-review',
+        label: '去复习',
+        icon: <RefreshCw className="h-4 w-4" />,
+        onClick: () => navigate('/review'),
+        color: 'amber',
+      },
       ...(isSpeechSupported() ? [{
         id: 'speak-sentence',
         label: '朗读句子',
@@ -4624,6 +4645,7 @@ export function Reader() {
     hasCurrentSentenceContent,
     isAnalyzing,
     isTranslating,
+    navigate,
     panelState.type,
     sentenceInSentenceBank,
   ]);
@@ -4878,6 +4900,14 @@ export function Reader() {
                       {selectedDoc.source || selectedDoc.category}
                     </span>
                   )}
+                  <Link
+                    to={`/typing-practice?doc=${selectedDoc.id}`}
+                    className="ml-1 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50/80 px-2 py-0.5 text-[11px] font-medium text-amber-700 opacity-70 transition-opacity hover:opacity-100 dark:border-amber-500/30 dark:bg-amber-900/20 dark:text-amber-400"
+                    title="Typing Practice (Experimental)"
+                  >
+                    <Keyboard className="h-3 w-3" />
+                    <span className="hidden sm:inline">Typing</span>
+                  </Link>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                   <span>{selectedDoc.wordCount ?? 0} words</span>

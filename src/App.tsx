@@ -13,6 +13,7 @@ import { Backup } from './pages/Backup';
 import ComponentShowcase from './pages/ComponentShowcase';
 import SentenceBankDemo from './pages/SentenceBankNew';
 import DeepReadDemo from './pages/DeepReadDemo';
+import { TypingPractice } from './pages/TypingPractice';
 
 function App() {
   return (
@@ -32,6 +33,7 @@ function App() {
           <Route path="/reading-showcase" element={<ComponentShowcase />} />
           <Route path="/deep-reading" element={<SentenceBankDemo />} />
           <Route path="/deep-read-demo" element={<DeepReadDemo />} />
+          <Route path="/typing-practice" element={<TypingPractice />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
