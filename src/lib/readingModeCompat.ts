@@ -52,7 +52,7 @@ export function outputDepthToLegacyDetailLevel(depth: OutputDepth): CloseReading
   if (depth === 'standard') {
     return 'standard';
   }
-  if (depth === 'full') {
+  if (depth === 'full' || depth === 'stepwise') {
     return 'exam';
   }
   return 'detailed';
@@ -73,7 +73,8 @@ export function resolveReaderPurposeDepth(settings: Settings): { purpose: Analys
     settings.outputDepth === 'quick' ||
     settings.outputDepth === 'standard' ||
     settings.outputDepth === 'deep' ||
-    settings.outputDepth === 'full'
+    settings.outputDepth === 'full' ||
+    settings.outputDepth === 'stepwise'
       ? settings.outputDepth
       : legacyDetailLevelToOutputDepth(settings.closeReadingDetailLevel);
 

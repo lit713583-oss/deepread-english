@@ -78,7 +78,7 @@ export function SentenceAnalysisCard({
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-white to-slate-50 shadow-lg transition-all duration-300 hover:shadow-xl hover:border-white/60 dark:border-white/10 dark:from-slate-800 dark:to-slate-900 dark:hover:border-white/20 ${className}`}
+      className={`squircle group relative overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-white to-slate-50 shadow-lg transition-all duration-300 hover:shadow-xl hover:border-white/60 dark:border-white/10 dark:from-slate-800 dark:to-slate-900 dark:hover:border-white/20 ${className}`}
     >
       {/* Decorative accent */}
       <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 via-purple-500/0 to-pink-500/0 opacity-0 transition-opacity duration-300 group-hover:opacity-5" />

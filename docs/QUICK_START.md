@@ -1,5 +1,15 @@
 # 🎨 高质感精读界面 - 快速使用指南
 
+> **数据隔离提示**：本项目使用 `localStorage` 和 `IndexedDB` 存储本地数据。数据按浏览器 origin 隔离 —— `http://localhost:5173` 和 `http://127.0.0.1:5173` 是不同的 origin，数据不共享。测试时必须固定使用 `http://localhost:5173`，避免文章、词典、AI 设置和测试结果不一致。
+
+## v0.4.2-r30 Stepwise Ultra-Deep Close Reading（超深度分步精读）
+
+- **版本**：`APP_VERSION` = `0.4.2-r30-stepwise`；`package.json` = `0.4.2-alpha.13`；`APP_LAST_UPDATED` = `2026-05-17`。
+- **Stepwise depth 新增**：Settings → Output Depth 选择"超深度分步精读（token 最高）"后，Close Reading 分 4 步独立生成。
+- **意群拆分**：每句按自然意群切开，卡片展示英文片段 / 中文意思 / 功能 / 阅读提示 / 逻辑关系。
+- **模块容错**：任一模块失败不影响其他模块，进度条显示各模块状态（绿/黄/红），支持单独重试。
+- **其他 depth**（quick/standard/deep/full）行为不变。
+
 ## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 
 - **版本**：`APP_VERSION` = `0.4.2-r11`；`package.json` = `0.4.2-alpha.10`；`APP_LAST_UPDATED` = `2026-05-16`。

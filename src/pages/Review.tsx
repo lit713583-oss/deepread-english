@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnalysisWorkspace } from '../components/AnalysisCards';
 import { MarkdownContent } from '../components/MarkdownContent';
-import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
+import { Button } from '../components/Button';
+import { FilterBar, PageHeader, PageShell, SectionPill } from '../components/PageLayout';
 import { lookupLocalTermDetailed } from '../lib/localDictionary';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
@@ -156,7 +157,7 @@ export function Review() {
   const [sessionSeen, setSessionSeen] = useState(0);
   const [sessionKnown, setSessionKnown] = useState(0);
   const [sessionUnknown, setSessionUnknown] = useState(0);
-  const [sessionSkip, setSessionSkip] = useState(0);
+  const [, setSessionSkip] = useState(0);
   const [wrongEntries, setWrongEntries] = useState<WrongEntry[]>([]);
   const [onlyWrongMode, setOnlyWrongMode] = useState(false);
   const [roundHint, setRoundHint] = useState('');
@@ -370,74 +371,12 @@ export function Review() {
         eyebrow="Focused practice"
         title="Review Center"
         description="Review saved vocabulary and sentences with lightweight filters"
-      />
-
-      <div className="review-stats-strip" role="group" aria-label="复习统计">
-        {reviewStatsItems.map((item) => (
-          <div key={item.label} className="review-stats-strip-item">
-            <div className="review-stats-strip-value">{item.value}</div>
-            <div className="review-stats-strip-label">{item.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <FilterBar className="filter-bar--subtle">
-        <div>
-          <label className="form-label">Content</label>
-          <select
-            value={contentFilter}
-            onChange={(event) => {
-              setContentFilter(event.target.value as ContentFilter);
-              resetReviewProgress();
-            }}
-            className="form-control"
-          >
-            <option value="all">All</option>
-            <option value="vocabulary">Vocabulary</option>
-            <option value="sentences">Sentences</option>
-          </select>
-        </div>
-        <div>
-          <label className="form-label">Status</label>
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as StatusFilter);
-              resetReviewProgress();
-            }}
-            className="form-control"
-          >
-            <option value="all">All</option>
-            <option value="learning">Learning</option>
-            <option value="mastered">Mastered</option>
-            <option value="unknown">Unknown / Needs Review</option>
-            <option value="today">Today</option>
-          </select>
-        </div>
-        <div>
-          <label className="form-label">Sort</label>
-          <select
-            value={sortBy}
-            onChange={(event) => {
-              setSortBy(event.target.value as SortOption);
-              resetReviewProgress();
-            }}
-            className="form-control"
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-            <option value="learning_first">Learning first</option>
-            <option value="mastered_first">Mastered first</option>
-          </select>
-        </div>
-      </FilterBar>
-
-      <section className="review-recap-panel space-y-4" aria-label="本轮复盘">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-slate-900 dark:text-slate-50">本轮复盘</p>
+        action={
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setOnlyWrongMode((v) => !v);
                 setWordIndex(0);
@@ -446,12 +385,13 @@ export function Review() {
                 setShowSentenceAnalysis(false);
                 setRoundHint('');
               }}
-              className="btn-secondary px-3 py-1.5 text-xs"
             >
               {onlyWrongMode ? '显示全部' : '只复习不认识'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="soft"
+              size="sm"
               onClick={() => {
                 resetSessionRecap();
                 setWordIndex(0);
@@ -459,33 +399,79 @@ export function Review() {
                 setShowWordAnswer(false);
                 setShowSentenceAnalysis(false);
               }}
-              className="btn-secondary px-3 py-1.5 text-xs"
             >
               重置本轮
-            </button>
+            </Button>
           </div>
+        }
+      />
+
+      <section className="surface-card space-y-4" aria-label="复习统计与筛选">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionPill>复习统计</SectionPill>
+          <div className="text-xs text-slate-500 dark:text-slate-400">当前轮次与筛选状态会影响下方内容</div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-center dark:border-white/10 dark:bg-white/[0.05]">
-            <div className="text-lg font-semibold tabular-nums text-slate-900 dark:text-slate-50">{sessionSeen}</div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">已看</div>
-          </div>
-          <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-center dark:border-white/10 dark:bg-white/[0.05]">
-            <div className="text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{sessionKnown}</div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">认识</div>
-          </div>
-          <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-center dark:border-white/10 dark:bg-white/[0.05]">
-            <div className="text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300">{sessionUnknown}</div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">不认识</div>
-          </div>
-          <div className="rounded-xl border border-slate-200/60 bg-white/80 px-3 py-2 text-center dark:border-white/10 dark:bg-white/[0.05]">
-            <div className="text-lg font-semibold tabular-nums text-slate-600 dark:text-slate-300">{sessionSkip}</div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">跳过</div>
-          </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5">
+          {reviewStatsItems.map((item) => (
+            <div key={item.label} className="squircle rounded-2xl border border-slate-200/70 bg-white/75 px-3 py-3 text-center dark:border-white/10 dark:bg-white/[0.05]">
+              <div className="text-lg font-semibold tabular-nums text-slate-950 dark:text-slate-50">{item.value}</div>
+              <div className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">{item.label}</div>
+            </div>
+          ))}
         </div>
+        <FilterBar className="filter-bar--subtle">
+          <div>
+            <label className="form-label">Content</label>
+            <select
+              value={contentFilter}
+              onChange={(event) => {
+                setContentFilter(event.target.value as ContentFilter);
+                resetReviewProgress();
+              }}
+              className="form-control"
+            >
+              <option value="all">All</option>
+              <option value="vocabulary">Vocabulary</option>
+              <option value="sentences">Sentences</option>
+            </select>
+          </div>
+          <div>
+            <label className="form-label">Status</label>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as StatusFilter);
+                resetReviewProgress();
+              }}
+              className="form-control"
+            >
+              <option value="all">All</option>
+              <option value="learning">Learning</option>
+              <option value="mastered">Mastered</option>
+              <option value="unknown">Unknown / Needs Review</option>
+              <option value="today">Today</option>
+            </select>
+          </div>
+          <div>
+            <label className="form-label">Sort</label>
+            <select
+              value={sortBy}
+              onChange={(event) => {
+                setSortBy(event.target.value as SortOption);
+                resetReviewProgress();
+              }}
+              className="form-control"
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="learning_first">Learning first</option>
+              <option value="mastered_first">Mastered first</option>
+            </select>
+          </div>
+        </FilterBar>
         {accuracyPct !== null ? (
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            本轮正确率（认识 / (认识+不认识)）：<span className="font-semibold text-slate-900 dark:text-slate-100">{accuracyPct}%</span>
+            本轮正确率（认识 / (认识+不认识)）：<span className="font-semibold text-slate-950 dark:text-slate-100">{accuracyPct}%</span>
           </p>
         ) : (
           <p className="text-xs text-slate-500 dark:text-slate-400">点击「认识 / 不认识」后开始统计正确率；点「下一个」未作答会计入跳过。</p>
@@ -597,26 +583,28 @@ export function Review() {
               ) : (
                 <div className="review-flash-prompt">
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300">先回忆释义与典型用法，再查看完整解析</p>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={() => setShowWordAnswer(true)}
-                    className="btn-accent mx-auto mt-5 block w-full max-w-xs rounded-xl py-3 text-sm font-semibold"
+                    className="mx-auto mt-5 block w-full max-w-xs"
                   >
                     显示答案
-                  </button>
+                  </Button>
                 </div>
               )}
 
               <div className="review-action-row review-action-row--card">
-                <button type="button" onClick={handleWordKnow} className="btn-success">
+                <Button type="button" variant="success" onClick={handleWordKnow} className="flex-1 justify-center">
                   认识
-                </button>
-                <button type="button" onClick={handleWordUnknow} className="btn-secondary">
+                </Button>
+                <Button type="button" variant="secondary" onClick={handleWordUnknow} className="flex-1 justify-center">
                   不认识
-                </button>
-                <button type="button" onClick={handleNextWord} className="btn-primary">
+                </Button>
+                <Button type="button" variant="primary" onClick={handleNextWord} className="flex-1 justify-center">
                   下一个
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
@@ -677,26 +665,28 @@ export function Review() {
               ) : (
                 <div className="review-flash-prompt">
                   <p className="text-sm font-medium text-slate-600 dark:text-slate-300">先尝试自行理解句意与结构，再展开 AI 精读</p>
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="lg"
                     onClick={() => setShowSentenceAnalysis(true)}
-                    className="btn-accent mx-auto mt-5 block w-full max-w-xs rounded-xl py-3 text-sm font-semibold"
+                    className="mx-auto mt-5 block w-full max-w-xs"
                   >
                     显示分析
-                  </button>
+                  </Button>
                 </div>
               )}
 
               <div className="review-action-row review-action-row--card">
-                <button type="button" onClick={handleSentenceKnow} className="btn-success">
+                <Button type="button" variant="success" onClick={handleSentenceKnow} className="flex-1 justify-center">
                   已掌握
-                </button>
-                <button type="button" onClick={handleSentenceUnknow} className="btn-secondary">
+                </Button>
+                <Button type="button" variant="secondary" onClick={handleSentenceUnknow} className="flex-1 justify-center">
                   继续学习
-                </button>
-                <button type="button" onClick={handleNextSentence} className="btn-primary">
+                </Button>
+                <Button type="button" variant="primary" onClick={handleNextSentence} className="flex-1 justify-center">
                   下一个
-                </button>
+                </Button>
               </div>
             </div>
           ) : (

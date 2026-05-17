@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { PageHeader, PageShell, StatCard, StatsGrid } from '../components/PageLayout';
+import { Button } from '../components/Button';
+import { PageHeader, PageShell, SectionPill, StatCard, StatsGrid } from '../components/PageLayout';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
 import { APP_LAST_UPDATED, APP_VERSION } from '../lib/version';
@@ -55,11 +56,7 @@ function isBackupData(value: unknown): value is Partial<BackupData> {
     return false;
   }
 
-  return (
-    Array.isArray(value.articles) &&
-    Array.isArray(value.vocabulary) &&
-    Array.isArray(value.sentenceNotes)
-  );
+  return Array.isArray(value.articles) && Array.isArray(value.vocabulary) && Array.isArray(value.sentenceNotes);
 }
 
 function sanitizeImportedAiSettings(value: unknown, currentSettings: AiSettings): AiSettings {
@@ -117,11 +114,7 @@ export function Backup() {
   };
 
   const handleExportAll = () => {
-    downloadFile(
-      `deepread-backup-${getTodayFileDate()}.json`,
-      JSON.stringify(getBackupData(), null, 2),
-      'application/json;charset=utf-8',
-    );
+    downloadFile(`deepread-backup-${getTodayFileDate()}.json`, JSON.stringify(getBackupData(), null, 2), 'application/json;charset=utf-8');
     showMessage('全部数据已导出，API Key 已隐藏。');
   };
 
@@ -240,95 +233,79 @@ ${note.analysis ?? '暂无 AI 精读分析'}
         description="Back up local learning data and export study materials"
       />
 
-        {message && (
-          <div
-            className={`${
-              message.type === 'success'
-                ? 'message-success'
-                : 'message-error'
-            }`}
-          >
-            {message.text}
+      {message && <div className={message.type === 'success' ? 'message-success' : 'message-error'}>{message.text}</div>}
+
+      <StatsGrid>
+        <StatCard value={articles.length} label="Articles" />
+        <StatCard value={vocabulary.length} label="Vocabulary" />
+        <StatCard value={sentenceNotes.length} label="Sentences" />
+      </StatsGrid>
+
+      <section className="surface-card space-y-4">
+        <div className="flex items-center gap-3">
+          <SectionPill>备份</SectionPill>
+          <div>
+            <h3 className="section-title">全量备份</h3>
+            <p className="section-description">导出整套本地数据，导入时会覆盖当前学习进度。</p>
           </div>
-        )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Button type="button" variant="primary" size="lg" onClick={handleExportAll}>
+            导出全部数据
+          </Button>
+          <Button type="button" variant="secondary" size="lg" onClick={handleImportClick}>
+            导入全部数据
+          </Button>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={(event) => {
+            void handleImportFile(event.target.files?.[0]);
+          }}
+          className="hidden"
+        />
+        <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">备份 JSON 不会包含你的真实 API Key，导入时也会忽略 API Key。</p>
+      </section>
 
-        <StatsGrid>
-          <StatCard value={articles.length} label="Articles" />
-          <StatCard value={vocabulary.length} label="Vocabulary" />
-          <StatCard value={sentenceNotes.length} label="Sentences" />
-        </StatsGrid>
-
-        <section className="surface-card">
-          <h3 className="section-title mb-4">
-            全量备份
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={handleExportAll}
-              className="btn-primary py-3"
-            >
-              导出全部数据
-            </button>
-            <button
-              type="button"
-              onClick={handleImportClick}
-              className="btn-secondary py-3"
-            >
-              导入全部数据
-            </button>
+      <section className="surface-card space-y-4">
+        <div className="flex items-center gap-3">
+          <SectionPill>导出</SectionPill>
+          <div>
+            <h3 className="section-title">学习资料导出</h3>
+            <p className="section-description">导出词汇与句子库，便于单独归档或迁移。</p>
           </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            onChange={(event) => {
-              void handleImportFile(event.target.files?.[0]);
-            }}
-            className="hidden"
-          />
-          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-            Backup JSON will not include your real API Key. Import also ignores API Keys.
-          </p>
-        </section>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Button type="button" variant="secondary" size="lg" onClick={handleExportVocabularyCsv}>
+            导出 Vocabulary CSV
+          </Button>
+          <Button type="button" variant="secondary" size="lg" onClick={handleExportSentenceMarkdown}>
+            导出 Sentence Bank Markdown
+          </Button>
+        </div>
+      </section>
 
-        <section className="surface-card">
-          <h3 className="section-title mb-4">
-            学习资料导出
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={handleExportVocabularyCsv}
-              className="btn-success py-3"
-            >
-              导出 Vocabulary CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleExportSentenceMarkdown}
-              className="btn-secondary py-3"
-            >
-              导出 Sentence Bank Markdown
-            </button>
+      <section className="surface-card space-y-4 border-rose-200/60 bg-rose-50/40 dark:border-rose-900/40 dark:bg-rose-950/10">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center rounded-full border border-rose-200/70 bg-white/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-600 dark:border-rose-900/50 dark:bg-white/[0.05] dark:text-rose-400">
+            危险
+          </span>
+          <div>
+            <h3 className="section-title text-rose-900 dark:text-rose-300">危险操作</h3>
+            <p className="section-description text-rose-800/80 dark:text-rose-200/80">清空本地学习数据会删除文章、生词与句子库，但保留 AI 设置。</p>
           </div>
-        </section>
-
-        <section className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-6 dark:border-rose-900/50 dark:bg-rose-950/10">
-          <h3 className="mb-4 text-lg font-semibold text-rose-800 dark:text-rose-300">
-            危险操作
-          </h3>
-          <button
-            type="button"
-            onClick={handleClearLearningData}
-            className="btn-danger w-full py-3"
-          >
+        </div>
+        <div className="space-y-3">
+          <Button type="button" variant="danger" size="lg" className="w-full" onClick={handleClearLearningData}>
             清空本地学习数据
-          </button>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            This clears articles, vocabulary, sentence notes, and current article ID. AI settings are kept.
+          </Button>
+          <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
+            此操作会清除文章、词汇、句子笔记和当前文章 ID。AI 设置将被保留。
           </p>
-        </section>
+        </div>
+      </section>
     </PageShell>
   );
 }

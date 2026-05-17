@@ -5,9 +5,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
+import { Button } from '../components/Button';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
 import { MarkdownContent } from '../components/MarkdownContent';
-import { analyzeSentence, explainTermInSentence, translateText } from '../lib/ai';
+import { analyzeSentence, explainTermInSentence, generateIeltsReadingSynonym, generateSenseCoreGrammar, generateSentenceStructure, generateWritingTransferPractice, isLikelyUnsupportedStructureModel, parseSenseGroupsFromRaw, translateText } from '../lib/ai';
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
 import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
 import { getDocumentDisplayTitle, storage } from '../lib/storage';
@@ -24,7 +25,12 @@ import type {
   ReaderLayoutSettings,
   ReaderNote,
   SentenceNote,
+  SentenceStructure,
+  SentenceStructureStatus,
   Settings,
+  StepwiseErrors,
+  StepwiseSectionData,
+  StepwiseStatus,
   TermAnnotation,
   WordEntry,
 } from '../types';
@@ -35,7 +41,6 @@ import {
   clampFloatingLayout,
   getSafeArea,
   nudgeToAvoidCollision,
-  readProtectedChromeRects,
   resolveDockPosition,
   resolveFloatingPosition,
   type FloatingRect,
@@ -81,6 +86,12 @@ type PanelState =
       analysisEditedManually?: boolean;
       analysisModel?: string;
       analysisProvider?: string;
+      sentenceStructure?: SentenceStructure | null;
+      sentenceStructureStatus?: SentenceStructureStatus;
+      sentenceStructureError?: string;
+      stepwiseSections?: StepwiseSectionData;
+      stepwiseStatus?: StepwiseStatus;
+      stepwiseErrors?: StepwiseErrors;
       saved: boolean;
     }
   | { type: 'term'; term: string; explanation: string; source: 'local' | 'ai' }
@@ -138,9 +149,6 @@ function getTermPopoverSafeArea() {
   const pad = 8;
   const chromeSelectors = [
     '[data-app-topbar="true"]',
-    '[data-reader-article-heading="true"]',
-    '[data-reader-sidebar-header="true"]',
-    '[data-reader-tools-header="true"]',
   ];
   const safeTop = chromeSelectors.reduce((currentTop, selector) => {
     const element = document.querySelector<HTMLElement>(selector);
@@ -161,6 +169,22 @@ function getTermPopoverSafeArea() {
     right: Math.max(pad, window.innerWidth - pad),
     bottom: Math.max(pad, window.innerHeight - pad),
   };
+}
+
+function readTermPopoverProtectedChromeRects(): FloatingRect[] {
+  if (typeof window === 'undefined') {
+    return [];
+  }
+
+  return ['[data-app-topbar="true"]'].flatMap((selector) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) {
+      return [];
+    }
+    const rect = element.getBoundingClientRect();
+    const isVisible = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    return isVisible ? [{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }] : [];
+  });
 }
 
 function getTermPopoverSizeLimits(source: TermPopoverState['source'] = 'ai') {
@@ -298,8 +322,8 @@ function clampTermPopoverLayout(layout: TermPopoverLayout, source: TermPopoverSt
   const w = Math.min(maxW, Math.max(minW, layout.width));
   const h = Math.min(maxH, Math.max(minH, layout.height));
   
-  const safeBounds = getSafeArea(8);
-  const protectedRects = readProtectedChromeRects();
+  const safeBounds = getTermPopoverSafeArea();
+  const protectedRects = readTermPopoverProtectedChromeRects();
   
   const clamped = clampFloatingLayout(
     { top: layout.top, left: layout.left, width: w, height: h },
@@ -307,6 +331,16 @@ function clampTermPopoverLayout(layout: TermPopoverLayout, source: TermPopoverSt
   );
 
   return { top: clamped.top, left: clamped.left, width: clamped.width, height: clamped.height };
+}
+
+function clampTermPopoverFast(layout: TermPopoverLayout, bounds: { top: number; left: number; right: number; bottom: number }): TermPopoverLayout {
+  const maxLeft = Math.max(bounds.left, bounds.right - layout.width);
+  const maxTop = Math.max(bounds.top, bounds.bottom - layout.height);
+  return {
+    ...layout,
+    left: Math.max(bounds.left, Math.min(layout.left, maxLeft)),
+    top: Math.max(bounds.top, Math.min(layout.top, maxTop)),
+  };
 }
 
 /** Read the selected term's client rects from the DOM (for overlap checking during scroll). */
@@ -377,6 +411,7 @@ const closeReadingModeDescriptions: Record<OutputDepth, string> = {
   standard: '日常精读篇幅',
   deep: '更细更长，生成较慢',
   full: '尽量完整，token 消耗最高',
+  stepwise: '4 步分步精读，token 消耗最高',
 };
 
 const analysisPurposeUi: Array<{ value: AnalysisPurpose; label: string }> = [
@@ -393,7 +428,41 @@ const outputDepthUi: Array<{ value: OutputDepth; label: string }> = [
   { value: 'standard', label: '标准' },
   { value: 'deep', label: '深入' },
   { value: 'full', label: '完整' },
+  { value: 'stepwise', label: '超深度分步' },
 ];
+
+const SENTENCE_STRUCTURE_TIMEOUT_MS = 20_000;
+const SENTENCE_STRUCTURE_RETRY_TIMEOUT_MS = 25_000;
+
+type StepwisePipelineModule = 'sentenceStructure' | 'senseCoreGrammar' | 'ieltsSynonym' | 'writingTransferPractice';
+
+function logStepwiseModuleStart(module: StepwisePipelineModule) {
+  if (!import.meta.env.DEV) {
+    return;
+  }
+  console.log('[Stepwise module start]', { module });
+}
+
+function logStepwiseModuleResult(
+  module: StepwisePipelineModule,
+  status: StepwiseStatus[StepwisePipelineModule],
+  contentLength: number,
+  parsed: boolean,
+) {
+  if (!import.meta.env.DEV) {
+    return;
+  }
+  console.log('[Stepwise module result]', {
+    module,
+    status,
+    contentLength,
+    parsed,
+  });
+}
+
+function formatErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '句子主干结构生成失败。';
+}
 
 function createAnalysisMetadata(settings: Settings) {
   const aiSettings = storage.getAiSettings();
@@ -454,6 +523,12 @@ function createSentenceNote(params: {
   analysisEditedManually?: boolean;
   analysisModel?: string;
   analysisProvider?: string;
+  sentenceStructure?: SentenceStructure | null;
+  sentenceStructureStatus?: SentenceStructureStatus;
+  sentenceStructureError?: string;
+  stepwiseSections?: StepwiseSectionData;
+  stepwiseStatus?: StepwiseStatus;
+  stepwiseErrors?: StepwiseErrors;
 }): SentenceNote {
   return {
     id: `sentence_${Date.now()}`,
@@ -472,6 +547,12 @@ function createSentenceNote(params: {
     analysisEditedManually: params.analysisEditedManually,
     analysisModel: params.analysisModel,
     analysisProvider: params.analysisProvider,
+    sentenceStructure: params.sentenceStructure ?? undefined,
+    sentenceStructureStatus: params.sentenceStructureStatus,
+    sentenceStructureError: params.sentenceStructureError,
+    stepwiseSections: params.stepwiseSections,
+    stepwiseStatus: params.stepwiseStatus,
+    stepwiseErrors: params.stepwiseErrors,
     sourceArticleId: params.sourceArticle.id,
     sourceArticleTitle: params.sourceArticle.title,
     createdAt: new Date().toISOString(),
@@ -520,6 +601,40 @@ const HIGHLIGHT_COLORS = [
   { color: 'pink', btnClass: 'inline-flex items-center rounded-md border border-rose-200/70 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100 dark:border-rose-800/40 dark:bg-rose-950/20 dark:text-rose-200 dark:hover:bg-rose-950/40', iconClass: 'text-rose-500', title: '粉色荧光笔' },
   { color: 'blue', btnClass: 'inline-flex items-center rounded-md border border-sky-200/70 bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800/40 dark:bg-sky-950/20 dark:text-sky-200 dark:hover:bg-sky-950/40', iconClass: 'text-sky-500', title: '蓝色荧光笔' },
 ] as const;
+
+const HIGHLIGHT_BG_MAP: Record<string, string> = {
+  yellow: 'rgba(250,204,21,0.48)',
+  green: 'rgba(134,239,172,0.48)',
+  pink: 'rgba(249,168,212,0.48)',
+  blue: 'rgba(147,197,253,0.48)',
+};
+
+function getNoteVisualProps(
+  matchingNotes: ReaderNote[],
+): { noteClassName: string; highlightStyle: React.CSSProperties | undefined } {
+  const boldNote = matchingNotes.find((n) => n.noteType === 'bold');
+  const highlightNote = matchingNotes.find((n) => n.noteType === 'highlight');
+  const userNote = matchingNotes.find((n) => n.noteType === 'note');
+
+  const noteClassName = [
+    boldNote ? 'reader-inline-note' : '',
+    highlightNote ? `reader-highlight-${highlightNote.highlightColor || 'yellow'}` : '',
+    userNote ? 'reader-inline-user-note' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  let highlightStyle: React.CSSProperties | undefined;
+  if (highlightNote) {
+    highlightStyle = {
+      backgroundColor: HIGHLIGHT_BG_MAP[highlightNote.highlightColor || 'yellow'] || HIGHLIGHT_BG_MAP.yellow,
+      borderRadius: 4,
+      paddingInline: 2,
+    };
+  }
+
+  return { noteClassName, highlightStyle };
+}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1212,47 +1327,47 @@ function TermExplanationPopover({
       {/* Footer */}
       <div className="reader-term-popover-footer">
         <div className="reader-term-popover-actions">
-          <button type="button" onClick={onCopy} className="btn-secondary px-2.5 py-1.5 text-xs">
+          <Button type="button" onClick={onCopy} variant="soft" size="sm" className="px-2.5 py-1.5 text-xs">
             <Copy className="mr-1 h-3.5 w-3.5" />
-            复制
-          </button>
+            <span className="reader-term-action-label">复制</span>
+          </Button>
           {termAlreadyInVocabulary ? (
-            <span className="reader-term-popover-vocab-status" role="status">已在生词本</span>
+            <span className="reader-term-popover-vocab-status" role="status">已收录</span>
           ) : (
-            <button type="button" onClick={() => onSaveTerm(activeTab)} className="btn-success px-2.5 py-1.5 text-xs">
+            <Button type="button" onClick={() => onSaveTerm(activeTab)} variant="success" size="sm" className="px-2.5 py-1.5 text-xs">
               <BookOpen className="mr-1 h-3.5 w-3.5" />
-              加入生词本
-            </button>
+              <span className="reader-term-action-label">生词</span>
+            </Button>
           )}
           {activeTab === 'ai' && !hasAiExplanation ? (
-            <button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs">
+            <Button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} variant="soft" size="sm" className="px-2.5 py-1.5 text-xs">
               <Sparkles className="mr-1 h-3.5 w-3.5" />
-              {isExplainingTerm ? '生成中...' : '生成 AI 语境解释'}
-            </button>
+              <span className="reader-term-action-label">{isExplainingTerm ? '生成中' : 'AI'}</span>
+            </Button>
           ) : null}
           {activeTab === 'ai' && hasAiExplanation ? (
-            <button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} className="btn-accent px-2.5 py-1.5 text-xs">
+            <Button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} variant="soft" size="sm" className="px-2.5 py-1.5 text-xs">
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
-              {isExplainingTerm ? '生成中...' : '重新生成'}
-            </button>
+              <span className="reader-term-action-label">{isExplainingTerm ? '生成中' : '重试'}</span>
+            </Button>
           ) : null}
           {onMarkImportant ? (
-            <button type="button" onClick={onMarkImportant} className="btn-ghost px-2 py-1 text-xs">
+            <Button type="button" onClick={onMarkImportant} variant="ghost" size="sm" className="px-2 py-1 text-xs">
               <Highlighter className="mr-1 h-3.5 w-3.5" />
-              标记重点
-            </button>
+              <span className="reader-term-action-label">重点</span>
+            </Button>
           ) : null}
           {onAddNote ? (
-            <button type="button" onClick={onAddNote} className="btn-ghost px-2 py-1 text-xs">
+            <Button type="button" onClick={onAddNote} variant="ghost" size="sm" className="px-2 py-1 text-xs">
               <MessageSquare className="mr-1 h-3.5 w-3.5" />
-              添加笔记
-            </button>
+              <span className="reader-term-action-label">笔记</span>
+            </Button>
           ) : null}
           {onClearTerm ? (
-            <button type="button" onClick={onClearTerm} className="btn-ghost px-2 py-1 text-xs text-slate-400">
+            <Button type="button" onClick={onClearTerm} variant="ghost" size="sm" className="px-2 py-1 text-xs text-slate-400">
               <X className="mr-1 h-3.5 w-3.5" />
-              取消选词
-            </button>
+              <span className="reader-term-action-label">取消</span>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -1314,6 +1429,7 @@ export function Reader() {
   const [isLeftSidebarCollapsed, setIsLeftSidebarCollapsed] = useState(() => localStorage.getItem(READER_LEFT_SIDEBAR_COLLAPSED_KEY) === 'true');
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
   const activeAnalyzeControllerRef = useRef<AbortController | null>(null);
+  const activeStructureControllerRef = useRef<AbortController | null>(null);
   const lastAnalyzeOptionsRef = useRef<CloseReadingAnalyzeOptions | null>(null);
   const selectedTermRangeRef = useRef<TextRange | null>(null);
   const selectedTermSentenceIdRef = useRef<string | null>(null);
@@ -1350,6 +1466,17 @@ export function Reader() {
   }, [selectedDocId]);
 
   useEffect(() => {
+    if (import.meta.env.DEV) {
+      const depth = readerSettings.outputDepth;
+      console.log('[OutputDepth Reader]', {
+        currentDepth: depth,
+        isStepwise: depth === 'stepwise',
+        source: 'reader-settings-state',
+      });
+    }
+  }, [readerSettings.outputDepth]);
+
+  useEffect(() => {
     termPopoverLayoutRef.current = termPopoverLayout;
   }, [termPopoverLayout]);
 
@@ -1359,7 +1486,15 @@ export function Reader() {
 
   useEffect(() => {
     const syncReaderSettingsFromStorage = () => {
-      setReaderSettings(storage.getReaderSettings());
+      const next = storage.getReaderSettings();
+      if (import.meta.env.DEV) {
+        console.log('[OutputDepth Reader sync]', {
+          currentDepth: next.outputDepth,
+          isStepwise: next.outputDepth === 'stepwise',
+          source: 'storage-sync-event',
+        });
+      }
+      setReaderSettings(next);
     };
     window.addEventListener(READER_DISPLAY_CHANGED_EVENT, syncReaderSettingsFromStorage);
     return () => window.removeEventListener(READER_DISPLAY_CHANGED_EVENT, syncReaderSettingsFromStorage);
@@ -1459,7 +1594,7 @@ export function Reader() {
     const focusY = paperRect.top + paper.clientHeight * 0.22;
     let best: { id: string; paragraphIndex: number; distance: number } | null = null;
 
-    const elements = paper.querySelectorAll<HTMLElement>('[data-sentence-id]');
+    const elements = Array.from(paper.querySelectorAll<HTMLElement>('[data-sentence-id]'));
     for (const element of elements) {
       const rect = element.getBoundingClientRect();
       if (rect.bottom < paperRect.top + 4 || rect.top > paperRect.bottom - 4) {
@@ -1585,6 +1720,12 @@ export function Reader() {
     analysisEditedManually?: boolean;
     analysisModel?: string;
     analysisProvider?: string;
+    sentenceStructure?: SentenceStructure | null;
+    sentenceStructureStatus?: SentenceStructureStatus;
+    sentenceStructureError?: string;
+    stepwiseSections?: StepwiseSectionData;
+    stepwiseStatus?: StepwiseStatus;
+    stepwiseErrors?: StepwiseErrors;
   }) => {
     if (!selectedDoc) {
       return null;
@@ -1615,6 +1756,12 @@ export function Reader() {
           analysisEditedManually: params.analysisEditedManually ?? existingNote.analysisEditedManually,
           analysisModel: params.analysisModel ?? existingNote.analysisModel,
           analysisProvider: params.analysisProvider ?? existingNote.analysisProvider,
+          sentenceStructure: params.sentenceStructure ?? existingNote.sentenceStructure,
+          sentenceStructureStatus: params.sentenceStructureStatus ?? existingNote.sentenceStructureStatus,
+          sentenceStructureError: params.sentenceStructureError ?? existingNote.sentenceStructureError,
+          stepwiseSections: params.stepwiseSections ?? existingNote.stepwiseSections,
+          stepwiseStatus: params.stepwiseStatus ?? existingNote.stepwiseStatus,
+          stepwiseErrors: params.stepwiseErrors ?? existingNote.stepwiseErrors,
           sourceArticleTitle: selectedDoc.title,
         }
       : createSentenceNote({
@@ -1634,6 +1781,12 @@ export function Reader() {
           analysisEditedManually: params.analysisEditedManually,
           analysisModel: params.analysisModel,
           analysisProvider: params.analysisProvider,
+          sentenceStructure: params.sentenceStructure,
+          sentenceStructureStatus: params.sentenceStructureStatus,
+          sentenceStructureError: params.sentenceStructureError,
+          stepwiseSections: params.stepwiseSections,
+          stepwiseStatus: params.stepwiseStatus,
+          stepwiseErrors: params.stepwiseErrors,
         });
 
     const nextNotes = existingNote
@@ -1837,6 +1990,12 @@ export function Reader() {
         analysisEditedManually: sentence.savedNote.analysisEditedManually,
         analysisModel: sentence.savedNote.analysisModel,
         analysisProvider: sentence.savedNote.analysisProvider,
+        sentenceStructure: sentence.savedNote.sentenceStructure,
+        sentenceStructureStatus: sentence.savedNote.sentenceStructureStatus,
+        sentenceStructureError: sentence.savedNote.sentenceStructureError,
+        stepwiseSections: sentence.savedNote.stepwiseSections,
+        stepwiseStatus: sentence.savedNote.stepwiseStatus,
+        stepwiseErrors: sentence.savedNote.stepwiseErrors,
         saved: Boolean(sentence.savedNote.analysis),
       });
       return;
@@ -1865,6 +2024,58 @@ export function Reader() {
       setPanelState({ type: 'idle' });
     }
   }, [activeSentence, clearSelectedTerm, closeTermPopover, restoreSentencePanel]);
+
+  const generateStructureWithTimeout = useCallback(async (sentence: SentenceItem, parentSignal?: AbortSignal, customTimeoutMs?: number) => {
+    const structureController = new AbortController();
+    activeStructureControllerRef.current = structureController;
+    let timeoutId: number | undefined;
+    const timeoutMs = customTimeoutMs ?? SENTENCE_STRUCTURE_TIMEOUT_MS;
+
+    const abortFromParent = () => structureController.abort();
+    parentSignal?.addEventListener('abort', abortFromParent, { once: true });
+
+    if (import.meta.env.DEV) {
+      const aiSettings = storage.getAiSettings();
+      console.log('[SentenceStructure request]', {
+        provider: aiSettings.provider,
+        model: aiSettings.model,
+        isVisionModel: isLikelyUnsupportedStructureModel(aiSettings),
+        shouldSkip: isLikelyUnsupportedStructureModel(aiSettings),
+        statusBefore: undefined,
+        sentenceId: sentence.id,
+        usingCachedStatus: false,
+        timeoutMs,
+      });
+    }
+
+    try {
+      timeoutId = window.setTimeout(() => {
+        structureController.abort();
+      }, timeoutMs);
+
+      return await generateSentenceStructure({
+        sentence: sentence.text,
+        previousSentence: activeSentenceContext.previousSentence,
+        nextSentence: activeSentenceContext.nextSentence,
+        articleContext: sentence.paragraphText,
+        articleTitle: selectedDoc?.title,
+        signal: structureController.signal,
+      });
+    } catch (error) {
+      if (structureController.signal.aborted && !parentSignal?.aborted) {
+        throw new Error(`句子主干结构生成超时（${Math.round(timeoutMs / 1000)} 秒）。`, { cause: error });
+      }
+      throw error;
+    } finally {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+      parentSignal?.removeEventListener('abort', abortFromParent);
+      if (activeStructureControllerRef.current === structureController) {
+        activeStructureControllerRef.current = null;
+      }
+    }
+  }, [activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, selectedDoc]);
 
   const showTermToolsForSelection = useCallback((term?: string) => {
     const targetTerm = term?.trim() || selectedTermText.trim();
@@ -2122,20 +2333,11 @@ export function Reader() {
       return;
     }
 
-    // Build avoidRects: dock rect + active sentence line rects (keep popover off text)
+    // Build avoidRects: keep the popover off controls and the selected term, but allow
+    // partial sentence overlap so lookup stays close and doesn't jump around.
     const avoidRects: FloatingRect[] = [];
     if (dockRect && dockRect.width > 0 && dockRect.height > 0) {
       avoidRects.push({ top: dockRect.top, left: dockRect.left, width: dockRect.width, height: dockRect.height });
-    }
-    // Also avoid active sentence text rects (with 6px pad) so popover doesn't cover the sentence
-    if (anchor) {
-      const sentenceRects = anchor.getClientRects();
-      const SENTENCE_PAD = 20;
-      for (let i = 0; i < sentenceRects.length; i++) {
-        const r = sentenceRects[i]!;
-        if (r.width < 0.5 || r.height < 0.5) continue;
-        avoidRects.push({ top: r.top - SENTENCE_PAD, left: r.left - SENTENCE_PAD, width: r.width + SENTENCE_PAD * 2, height: r.height + SENTENCE_PAD * 2 });
-      }
     }
 
     // Explicitly avoid the selected term rect (double protection)
@@ -2156,13 +2358,25 @@ export function Reader() {
         })()
       : null;
 
-    const layout = resolveFloatingPosition({
+    let layout = resolveFloatingPosition({
       anchorRect: finalAnchor,
       floatingSize: { width, height },
+      bounds: getTermPopoverSafeArea(),
+      protectedRects: readTermPopoverProtectedChromeRects(),
       avoidRects,
       gap: 24,
       readerBodyBounds,
     });
+
+    if (selectedRect) {
+      const safeBounds = getTermPopoverSafeArea();
+      layout = nudgeToAvoidCollision(layout, {
+        top: selectedRect.top - 28,
+        left: selectedRect.left - 28,
+        width: selectedRect.width + 56,
+        height: selectedRect.height + 56,
+      }, safeBounds, 18);
+    }
 
     setTermPopoverLayout(layout);
     termPopoverLayoutRef.current = layout;
@@ -2248,6 +2462,7 @@ export function Reader() {
     if (!layout) {
       return;
     }
+    const popoverEl = event.currentTarget.closest('[data-term-popover="true"]') as HTMLElement | null;
 
     event.preventDefault();
     isTermPopoverManualRef.current = true;
@@ -2255,23 +2470,48 @@ export function Reader() {
     const startX = event.clientX;
     const startY = event.clientY;
     const startPos = { ...layout };
+    const dragBounds = getTermPopoverSafeArea();
+    let frame = 0;
+    let latestEvent: PointerEvent | null = null;
+    document.body.style.userSelect = 'none';
+    popoverEl?.classList.add('reader-term-popover--moving');
 
     const handleMove = (moveEvent: PointerEvent) => {
-      setTermPopoverLayout((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const next = clampTermPopoverLayout({
-          ...prev,
-          left: startPos.left + moveEvent.clientX - startX,
-          top: startPos.top + moveEvent.clientY - startY,
-        }, termPopover?.source ?? 'ai');
+      latestEvent = moveEvent;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const currentEvent = latestEvent;
+        if (!currentEvent) return;
+        const next = clampTermPopoverFast({
+          ...startPos,
+          left: startPos.left + currentEvent.clientX - startX,
+          top: startPos.top + currentEvent.clientY - startY,
+        }, dragBounds);
         termPopoverLayoutRef.current = next;
-        return next;
+        if (popoverEl) {
+          popoverEl.style.transform = `translate3d(${next.left - startPos.left}px, ${next.top - startPos.top}px, 0)`;
+        }
       });
     };
 
     const handleUp = () => {
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
+      const next = termPopoverLayoutRef.current;
+      document.body.style.userSelect = '';
+      if (next) {
+        if (popoverEl) {
+          popoverEl.style.transform = '';
+          popoverEl.style.left = `${next.left}px`;
+          popoverEl.style.top = `${next.top}px`;
+          window.requestAnimationFrame(() => {
+            popoverEl.classList.remove('reader-term-popover--moving');
+          });
+        }
+        setTermPopoverLayout(next);
+      }
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
     };
@@ -2292,7 +2532,14 @@ export function Reader() {
     const startY = event.clientY;
     const startW = layout.width;
     const startH = layout.height;
+    const resizeBounds = getTermPopoverSafeArea();
+    const resizeLimits = getTermPopoverSizeLimits(termPopover?.source ?? 'ai');
+    const maxWidthFromLeft = Math.max(resizeLimits.minW, resizeBounds.right - layout.left);
+    const maxHeightFromTop = Math.max(resizeLimits.minH, resizeBounds.bottom - layout.top);
     const resizeHandle = event.currentTarget;
+    const popoverEl = resizeHandle.closest('[data-term-popover="true"]') as HTMLElement | null;
+    let frame = 0;
+    let latestEvent: PointerEvent | null = null;
     document.body.style.userSelect = 'none';
     document.body.style.cursor = 'nwse-resize';
     try {
@@ -2302,24 +2549,35 @@ export function Reader() {
     }
 
     const handleMove = (moveEvent: PointerEvent) => {
-      const limits = getTermPopoverSizeLimits(termPopover?.source ?? 'ai');
-      const dw = moveEvent.clientX - startX;
-      const dh = moveEvent.clientY - startY;
-      const nextW = Math.min(limits.maxW, Math.max(limits.minW, startW + dw));
-      const nextH = Math.min(limits.maxH, Math.max(limits.minH, startH + dh));
-      isTermPopoverManualRef.current = true;
-      setIsTermPopoverManual(true);
-      setTermPopoverLayout((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const next = clampTermPopoverLayout({ ...prev, width: nextW, height: nextH }, termPopover?.source ?? 'ai');
+      latestEvent = moveEvent;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const currentEvent = latestEvent;
+        if (!currentEvent) return;
+        const dw = currentEvent.clientX - startX;
+        const dh = currentEvent.clientY - startY;
+        isTermPopoverManualRef.current = true;
+        setIsTermPopoverManual(true);
+        const next = {
+          ...layout,
+          width: Math.min(resizeLimits.maxW, maxWidthFromLeft, Math.max(resizeLimits.minW, startW + dw)),
+          height: Math.min(resizeLimits.maxH, maxHeightFromTop, Math.max(resizeLimits.minH, startH + dh)),
+        };
         termPopoverLayoutRef.current = next;
-        return next;
+        if (popoverEl) {
+          popoverEl.style.top = `${next.top}px`;
+          popoverEl.style.left = `${next.left}px`;
+          popoverEl.style.width = `${next.width}px`;
+          popoverEl.style.height = `${next.height}px`;
+        }
       });
     };
 
     const handleUp = (upEvent: PointerEvent) => {
+      if (frame) {
+        window.cancelAnimationFrame(frame);
+      }
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
       try {
@@ -2329,6 +2587,7 @@ export function Reader() {
       }
       const cur = termPopoverLayoutRef.current;
       if (cur) {
+        setTermPopoverLayout(cur);
         if (termPopover?.source === 'ai') {
           writeTermPopoverSessionSize({ width: cur.width, height: cur.height });
         } else {
@@ -2395,6 +2654,21 @@ export function Reader() {
     event.stopPropagation();
 
     if (token.type !== 'word') {
+      return;
+    }
+
+    const currentRange = selectedTermRangeRef.current ?? selectedTermRange;
+    const isSameSelectedTerm =
+      selectedTermSentenceIdRef.current === sentence.id &&
+      currentRange?.start === token.start &&
+      currentRange?.end === token.end;
+
+    if (isSameSelectedTerm) {
+      clearSelectedTerm('cancel-button');
+      closeTermPopover();
+      setTermExplanation('');
+      setIsSelectingTerm(false);
+      isSelectingTermRef.current = false;
       return;
     }
 
@@ -2521,6 +2795,9 @@ export function Reader() {
         analysisEditedManually: activeSentence.savedNote.analysisEditedManually,
         analysisModel: activeSentence.savedNote.analysisModel,
         analysisProvider: activeSentence.savedNote.analysisProvider,
+        sentenceStructure: activeSentence.savedNote.sentenceStructure,
+        sentenceStructureStatus: activeSentence.savedNote.sentenceStructureStatus,
+        sentenceStructureError: activeSentence.savedNote.sentenceStructureError,
         saved: Boolean(activeSentence.savedNote.analysis),
       });
       return;
@@ -2546,6 +2823,9 @@ export function Reader() {
         analysisEditedManually: note?.analysisEditedManually,
         analysisModel: note?.analysisModel,
         analysisProvider: note?.analysisProvider,
+        sentenceStructure: note?.sentenceStructure,
+        sentenceStructureStatus: note?.sentenceStructureStatus,
+        sentenceStructureError: note?.sentenceStructureError,
         saved: Boolean(note?.analysis),
       });
       showNotice('已使用本地词义辅助，不调用 AI。');
@@ -2579,6 +2859,9 @@ export function Reader() {
         analysisEditedManually: note?.analysisEditedManually,
         analysisModel: note?.analysisModel,
         analysisProvider: note?.analysisProvider,
+        sentenceStructure: note?.sentenceStructure,
+        sentenceStructureStatus: note?.sentenceStructureStatus,
+        sentenceStructureError: note?.sentenceStructureError,
         saved: Boolean(note?.analysis),
       });
       showNotice('翻译已保存，下次点击该句会直接复用。');
@@ -2610,6 +2893,7 @@ export function Reader() {
 
   const handleCancelAnalyze = useCallback(() => {
     activeAnalyzeControllerRef.current?.abort();
+    activeStructureControllerRef.current?.abort();
   }, []);
 
   const handleAnalyze = useCallback(async (options: CloseReadingAnalyzeOptions = {}) => {
@@ -2632,6 +2916,12 @@ export function Reader() {
         analysisGeneratedAt: activeSentence.savedNote.analysisGeneratedAt,
         analysisModel: activeSentence.savedNote.analysisModel,
         analysisProvider: activeSentence.savedNote.analysisProvider,
+        sentenceStructure: activeSentence.savedNote.sentenceStructure,
+        sentenceStructureStatus: activeSentence.savedNote.sentenceStructureStatus,
+        sentenceStructureError: activeSentence.savedNote.sentenceStructureError,
+        stepwiseSections: activeSentence.savedNote.stepwiseSections,
+        stepwiseStatus: activeSentence.savedNote.stepwiseStatus,
+        stepwiseErrors: activeSentence.savedNote.stepwiseErrors,
         saved: true,
       });
       return;
@@ -2664,50 +2954,389 @@ export function Reader() {
     setPanelState({
       type: 'loading',
       text: activeSentence.text,
-      message: '正在生成详细精读，可能需要更长时间...',
+      message: '正在生成详细精读，句子主干会在后台补全...',
     });
 
     try {
-      const analysisRaw = await analyzeSentence({
-        text: activeSentence.text,
-        previousSentence: activeSentenceContext.previousSentence,
-        nextSentence: activeSentenceContext.nextSentence,
-        paragraphText: activeSentence.paragraphText,
-        articleTitle: selectedDoc?.title,
-        analysisPurpose: purpose,
-        outputDepth: depth,
-        signal: abortController.signal,
-      });
-      const analysis = sanitizeAnalysisContent(analysisRaw);
+      const sentenceForGeneration = activeSentence;
+      let generatedSentenceStructure: SentenceStructure | null = null;
+      let sentenceStructureError: string | undefined;
+
       const analysisMetadata = createAnalysisMetadata(readerSettings);
       const hadSentenceNote = Boolean(activeSentence.savedNote);
-      const updatedNote = upsertSentenceNote({
-        sentence: activeSentence,
-        translation: activeSentence.savedNote?.translation,
-        localTranslationHint: activeSentence.savedNote?.localTranslationHint,
-        analysis,
-        ...analysisMetadata,
-      });
 
-      setPanelState({
-        type: 'sentence',
-        text: activeSentence.text,
-        translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
-        localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
-        analysis,
-        analysisPurpose: updatedNote?.analysisPurpose ?? analysisMetadata.analysisPurpose,
-        outputDepth: updatedNote?.outputDepth ?? analysisMetadata.outputDepth,
-        analysisVersion: updatedNote?.analysisVersion ?? analysisMetadata.analysisVersion,
-        analysisDetailLevel: updatedNote?.analysisDetailLevel ?? analysisMetadata.analysisDetailLevel,
-        analysisMode: updatedNote?.analysisMode ?? analysisMetadata.analysisMode,
-        analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
-        analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
-        analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
-        saved: true,
-      });
+      if (import.meta.env.DEV) {
+        const willRunStepwise = depth === 'stepwise';
+        console.log('[Stepwise pipeline]', {
+          enabled: willRunStepwise,
+          depth,
+          purpose,
+          willRunStepwise,
+          willRunLegacyCloseReading: !willRunStepwise,
+        });
+        console.log('[OutputDepth Reader]', {
+          currentDepth: depth,
+          isStepwise: depth === 'stepwise',
+          source: 'handleAnalyze',
+        });
+      }
 
-      setAutoSaveStatus(hadSentenceNote ? 'updated' : 'created');
-      showNotice(hadSentenceNote ? '已更新句子库' : '已自动保存到句子库');
+      if (depth === 'stepwise') {
+        // ── Stepwise pipeline ──
+        const stepwiseSectionData: StepwiseSectionData = {};
+        const stepwiseStatus: StepwiseStatus = {
+          sentenceStructure: 'loading',
+          senseCoreGrammar: 'idle',
+          ieltsSynonym: 'idle',
+          writingTransferPractice: 'idle',
+        };
+        const stepwiseErrors: StepwiseErrors = {};
+
+        const commonInput = {
+          sentence: activeSentence.text,
+          previousSentence: activeSentenceContext.previousSentence,
+          nextSentence: activeSentenceContext.nextSentence,
+          paragraphText: activeSentence.paragraphText,
+          articleTitle: selectedDoc?.title,
+          signal: abortController.signal,
+        };
+
+        // Step 1/4: Sentence structure
+        logStepwiseModuleStart('sentenceStructure');
+        setPanelState({
+          type: 'loading',
+          text: activeSentence.text,
+          message: '第 1/4 步：正在生成句子主干结构...',
+        });
+        try {
+          generatedSentenceStructure = await generateStructureWithTimeout(sentenceForGeneration, abortController.signal);
+          stepwiseStatus.sentenceStructure = 'success';
+        } catch (err) {
+          stepwiseStatus.sentenceStructure = 'failed';
+          stepwiseErrors.sentenceStructure = formatErrorMessage(err);
+          if (!abortController.signal.aborted && import.meta.env.DEV) {
+            console.warn('[Stepwise] sentenceStructure failed.', err);
+          }
+        }
+        logStepwiseModuleResult(
+          'sentenceStructure',
+          stepwiseStatus.sentenceStructure,
+          generatedSentenceStructure ? JSON.stringify(generatedSentenceStructure).length : 0,
+          Boolean(generatedSentenceStructure),
+        );
+
+        // Step 2/4: Sense groups + core meaning + grammar
+        if (!abortController.signal.aborted) {
+          logStepwiseModuleStart('senseCoreGrammar');
+          setPanelState({
+            type: 'loading',
+            text: activeSentence.text,
+            message: '第 2/4 步：正在生成意群拆分+核心意思+语法拆解...',
+          });
+          stepwiseStatus.senseCoreGrammar = 'loading';
+          try {
+            stepwiseSectionData.senseGroupsMarkdown = await generateSenseCoreGrammar(commonInput);
+            stepwiseSectionData.senseGroups = parseSenseGroupsFromRaw(stepwiseSectionData.senseGroupsMarkdown);
+            stepwiseStatus.senseCoreGrammar = 'success';
+          } catch (err) {
+            stepwiseStatus.senseCoreGrammar = 'failed';
+            stepwiseErrors.senseCoreGrammar = formatErrorMessage(err);
+            if (!abortController.signal.aborted && import.meta.env.DEV) {
+              console.warn('[Stepwise] senseCoreGrammar failed.', err);
+            }
+          }
+          logStepwiseModuleResult(
+            'senseCoreGrammar',
+            stepwiseStatus.senseCoreGrammar,
+            stepwiseSectionData.senseGroupsMarkdown?.length ?? 0,
+            Boolean(stepwiseSectionData.senseGroups && stepwiseSectionData.senseGroups.length > 0),
+          );
+          if (import.meta.env.DEV && stepwiseSectionData.senseGroups) {
+            const groups = stepwiseSectionData.senseGroups;
+            const allFields = ['englishFragment', 'chineseMeaning', 'function', 'readingTip', 'logicRelation'] as const;
+            const missingFields: string[] = [];
+            for (const g of groups) {
+              for (const f of allFields) {
+                if (!g[f] || g[f].trim().length === 0) {
+                  missingFields.push(`${f} (group ${groups.indexOf(g) + 1})`);
+                }
+              }
+            }
+            console.log('[SenseGroups parse]', {
+              rawLength: stepwiseSectionData.senseGroupsMarkdown?.length ?? 0,
+              groupCount: groups.length,
+              firstGroup: groups[0] ?? null,
+              missingFields: missingFields.length > 0 ? missingFields : 'none',
+            });
+          }
+        }
+
+        // Step 3/4: IELTS reading + synonym
+        if (!abortController.signal.aborted) {
+          logStepwiseModuleStart('ieltsSynonym');
+          setPanelState({
+            type: 'loading',
+            text: activeSentence.text,
+            message: '第 3/4 步：正在生成雅思阅读重点+同义替换...',
+          });
+          stepwiseStatus.ieltsSynonym = 'loading';
+          try {
+            stepwiseSectionData.ieltsReadingFocusMarkdown = await generateIeltsReadingSynonym(commonInput);
+            stepwiseStatus.ieltsSynonym = 'success';
+          } catch (err) {
+            stepwiseStatus.ieltsSynonym = 'failed';
+            stepwiseErrors.ieltsSynonym = formatErrorMessage(err);
+            if (!abortController.signal.aborted && import.meta.env.DEV) {
+              console.warn('[Stepwise] ieltsSynonym failed.', err);
+            }
+          }
+          logStepwiseModuleResult(
+            'ieltsSynonym',
+            stepwiseStatus.ieltsSynonym,
+            stepwiseSectionData.ieltsReadingFocusMarkdown?.length ?? 0,
+            stepwiseStatus.ieltsSynonym === 'success',
+          );
+        }
+
+        // Step 4/4: Writing transfer + templates + practice
+        if (!abortController.signal.aborted) {
+          logStepwiseModuleStart('writingTransferPractice');
+          setPanelState({
+            type: 'loading',
+            text: activeSentence.text,
+            message: '第 4/4 步：正在生成写作迁移+句式模板+仿写任务...',
+          });
+          stepwiseStatus.writingTransferPractice = 'loading';
+          try {
+            stepwiseSectionData.writingTransferMarkdown = await generateWritingTransferPractice(commonInput);
+            stepwiseStatus.writingTransferPractice = 'success';
+          } catch (err) {
+            stepwiseStatus.writingTransferPractice = 'failed';
+            stepwiseErrors.writingTransferPractice = formatErrorMessage(err);
+            if (!abortController.signal.aborted && import.meta.env.DEV) {
+              console.warn('[Stepwise] writingTransferPractice failed.', err);
+            }
+          }
+          logStepwiseModuleResult(
+            'writingTransferPractice',
+            stepwiseStatus.writingTransferPractice,
+            stepwiseSectionData.writingTransferMarkdown?.length ?? 0,
+            stepwiseStatus.writingTransferPractice === 'success',
+          );
+        }
+
+        // Assemble combined analysis markdown
+        const analysisParts: string[] = [];
+        if (stepwiseSectionData.senseGroupsMarkdown) {
+          analysisParts.push(`<!-- stepwise:senseCoreGrammar -->\n${stepwiseSectionData.senseGroupsMarkdown}`);
+        }
+        if (stepwiseSectionData.ieltsReadingFocusMarkdown) {
+          analysisParts.push(`<!-- stepwise:ieltsSynonym -->\n${stepwiseSectionData.ieltsReadingFocusMarkdown}`);
+        }
+        if (stepwiseSectionData.writingTransferMarkdown) {
+          analysisParts.push(`<!-- stepwise:writingTransferPractice -->\n${stepwiseSectionData.writingTransferMarkdown}`);
+        }
+        const analysis = analysisParts.length > 0
+          ? sanitizeAnalysisContent(analysisParts.join('\n\n---\n\n'))
+          : '';
+
+        const allFailed = analysisParts.length === 0 && stepwiseStatus.sentenceStructure === 'failed';
+
+        if (abortController.signal.aborted) {
+          // Save partial results before bailing
+          upsertSentenceNote({
+            sentence: activeSentence,
+            translation: activeSentence.savedNote?.translation,
+            localTranslationHint: activeSentence.savedNote?.localTranslationHint,
+            analysis,
+            sentenceStructure: generatedSentenceStructure,
+            sentenceStructureStatus: generatedSentenceStructure ? 'success' : 'failed',
+            sentenceStructureError,
+            stepwiseSections: stepwiseSectionData,
+            stepwiseStatus,
+            stepwiseErrors,
+            ...analysisMetadata,
+          });
+          return;
+        }
+
+        if (allFailed) {
+          throw new Error('超深度分步精读所有模块都失败了。请检查 AI Provider 设置后重试。');
+        }
+
+        const updatedNote = upsertSentenceNote({
+          sentence: activeSentence,
+          translation: activeSentence.savedNote?.translation,
+          localTranslationHint: activeSentence.savedNote?.localTranslationHint,
+          analysis,
+          sentenceStructure: generatedSentenceStructure,
+          sentenceStructureStatus: generatedSentenceStructure ? 'success' : 'failed',
+          sentenceStructureError,
+          stepwiseSections: stepwiseSectionData,
+          stepwiseStatus,
+          stepwiseErrors,
+          ...analysisMetadata,
+        });
+
+        setPanelState({
+          type: 'sentence',
+          text: activeSentence.text,
+          translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
+          localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
+          analysis,
+          analysisPurpose: updatedNote?.analysisPurpose ?? analysisMetadata.analysisPurpose,
+          outputDepth: updatedNote?.outputDepth ?? analysisMetadata.outputDepth,
+          analysisVersion: updatedNote?.analysisVersion ?? analysisMetadata.analysisVersion,
+          analysisDetailLevel: updatedNote?.analysisDetailLevel ?? analysisMetadata.analysisDetailLevel,
+          analysisMode: updatedNote?.analysisMode ?? analysisMetadata.analysisMode,
+          analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
+          analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
+          analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
+          sentenceStructure: generatedSentenceStructure,
+          sentenceStructureStatus: generatedSentenceStructure ? 'success' : 'failed',
+          sentenceStructureError,
+          stepwiseSections: stepwiseSectionData,
+          stepwiseStatus,
+          stepwiseErrors,
+          saved: true,
+        });
+
+        setAutoSaveStatus(hadSentenceNote ? 'updated' : 'created');
+        const successCount = [
+          stepwiseStatus.sentenceStructure,
+          stepwiseStatus.senseCoreGrammar,
+          stepwiseStatus.ieltsSynonym,
+          stepwiseStatus.writingTransferPractice,
+        ].filter((s) => s === 'success').length;
+        showNotice(
+          `超深度分步精读完成：${successCount}/4 模块成功${
+            successCount < 4 ? '，失败模块可单独重试' : ''
+          }`,
+        );
+      } else {
+        // ── Original single-prompt path (non-stepwise) ──
+        let structureSettled = false;
+
+        const structurePromise = generateStructureWithTimeout(sentenceForGeneration, abortController.signal)
+          .then((structure) => {
+            structureSettled = true;
+            generatedSentenceStructure = structure;
+            return { status: 'fulfilled' as const, value: structure };
+          })
+          .catch((structureError: unknown) => {
+            structureSettled = true;
+            sentenceStructureError = formatErrorMessage(structureError);
+            if (!abortController.signal.aborted && import.meta.env.DEV) {
+              console.warn('[SentenceStructure API] failed; continuing close reading without structure JSON.', structureError);
+            }
+            return { status: 'rejected' as const, reason: structureError };
+          });
+
+        const analysisRaw = await analyzeSentence({
+          text: activeSentence.text,
+          previousSentence: activeSentenceContext.previousSentence,
+          nextSentence: activeSentenceContext.nextSentence,
+          paragraphText: activeSentence.paragraphText,
+          articleTitle: selectedDoc?.title,
+          analysisPurpose: purpose,
+          outputDepth: depth,
+          signal: abortController.signal,
+        });
+
+        if (import.meta.env.DEV) {
+          const hasFence = /```\s*sentenceStructure/.test(analysisRaw);
+          console.log('[AI markdown raw] hasSentenceStructureFence:', hasFence);
+          console.log('[AI markdown raw] preview:', analysisRaw.slice(0, 500));
+        }
+
+        const analysisClean = analysisRaw.replace(/```\s*sentenceStructure\s*\n[\s\S]*?\n\s*```\n?/g, '');
+        const analysis = sanitizeAnalysisContent(analysisClean);
+
+        if (import.meta.env.DEV) {
+          const hasFence = /```\s*sentenceStructure/.test(analysis);
+          console.log('[AI sanitized] hasSentenceStructureFence:', hasFence);
+          console.log('[AI sanitized] sentenceStructure prop:', !!generatedSentenceStructure);
+        }
+
+        const updatedNote = upsertSentenceNote({
+          sentence: activeSentence,
+          translation: activeSentence.savedNote?.translation,
+          localTranslationHint: activeSentence.savedNote?.localTranslationHint,
+          analysis,
+          sentenceStructure: generatedSentenceStructure,
+          sentenceStructureStatus: generatedSentenceStructure ? 'success' : structureSettled ? 'failed' : 'loading',
+          sentenceStructureError,
+          ...analysisMetadata,
+        });
+
+        const initialStructureStatus: SentenceStructureStatus = generatedSentenceStructure
+          ? 'success'
+          : structureSettled
+            ? 'failed'
+            : 'loading';
+
+        setPanelState({
+          type: 'sentence',
+          text: activeSentence.text,
+          translation: updatedNote?.translation ?? activeSentence.savedNote?.translation,
+          localTranslationHint: updatedNote?.localTranslationHint ?? activeSentence.savedNote?.localTranslationHint,
+          analysis,
+          analysisPurpose: updatedNote?.analysisPurpose ?? analysisMetadata.analysisPurpose,
+          outputDepth: updatedNote?.outputDepth ?? analysisMetadata.outputDepth,
+          analysisVersion: updatedNote?.analysisVersion ?? analysisMetadata.analysisVersion,
+          analysisDetailLevel: updatedNote?.analysisDetailLevel ?? analysisMetadata.analysisDetailLevel,
+          analysisMode: updatedNote?.analysisMode ?? analysisMetadata.analysisMode,
+          analysisGeneratedAt: updatedNote?.analysisGeneratedAt ?? analysisMetadata.analysisGeneratedAt,
+          analysisModel: updatedNote?.analysisModel ?? analysisMetadata.analysisModel,
+          analysisProvider: updatedNote?.analysisProvider ?? analysisMetadata.analysisProvider,
+          sentenceStructure: generatedSentenceStructure,
+          sentenceStructureStatus: initialStructureStatus,
+          sentenceStructureError,
+          saved: true,
+        });
+
+        setAutoSaveStatus(hadSentenceNote ? 'updated' : 'created');
+        showNotice(
+          generatedSentenceStructure
+            ? (hadSentenceNote ? '已更新句子库' : '已自动保存到句子库')
+            : initialStructureStatus === 'loading'
+              ? '已生成精读；句子主干结构正在后台生成。'
+              : '已生成精读；句子主干结构可稍后重试。',
+        );
+
+        void structurePromise.then((result) => {
+          if (abortController.signal.aborted) {
+            return;
+          }
+
+          const nextStatus: SentenceStructureStatus = result.status === 'fulfilled' ? 'success' : 'failed';
+          const nextStructure = result.status === 'fulfilled' ? result.value : null;
+          const nextError = result.status === 'fulfilled' ? undefined : formatErrorMessage(result.reason);
+          const note = upsertSentenceNote({
+            sentence: sentenceForGeneration,
+            sentenceStructure: nextStructure,
+            sentenceStructureStatus: nextStatus,
+            sentenceStructureError: nextError,
+          });
+
+          setPanelState((current) => {
+            if (current.type !== 'sentence' || current.text !== sentenceForGeneration.text) {
+              return current;
+            }
+            return {
+              ...current,
+              sentenceStructure: nextStructure ?? current.sentenceStructure,
+              sentenceStructureStatus: nextStatus,
+              sentenceStructureError: nextError,
+              saved: Boolean(note?.analysis ?? current.analysis),
+            };
+          });
+
+          if (result.status === 'fulfilled') {
+            showNotice('句子主干结构已生成');
+          }
+        });
+      }
     } catch (error) {
       if (abortController.signal.aborted) {
         setPanelState({
@@ -2731,7 +3360,80 @@ export function Reader() {
       generatingForSentenceIdRef.current = null;
       setIsAnalyzing(false);
     }
-  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, isAnalyzing, readerSettings, selectedDoc?.title, upsertSentenceNote]);
+  }, [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, confirmCloseReadingCost, generateStructureWithTimeout, isAnalyzing, readerSettings, selectedDoc?.title, upsertSentenceNote]);
+
+  const handleRetrySentenceStructure = useCallback(async () => {
+    if (!activeSentence) {
+      return;
+    }
+
+    const aiSettings = storage.getAiSettings();
+
+    if (import.meta.env.DEV) {
+      console.log('[SentenceStructure retry]', {
+        provider: aiSettings.provider,
+        model: aiSettings.model,
+        previousStatus: panelState.type === 'sentence' ? panelState.sentenceStructureStatus : activeSentence.savedNote?.sentenceStructureStatus,
+        previousError: panelState.type === 'sentence' ? panelState.sentenceStructureError : activeSentence.savedNote?.sentenceStructureError,
+        willClearOldStatus: true,
+        willCallApi: !isLikelyUnsupportedStructureModel(aiSettings),
+      });
+    }
+
+    activeStructureControllerRef.current?.abort();
+    setPanelState((current) => current.type === 'sentence' && current.text === activeSentence.text
+      ? {
+          ...current,
+          sentenceStructureStatus: 'loading',
+          sentenceStructureError: undefined,
+        }
+      : current);
+    upsertSentenceNote({
+      sentence: activeSentence,
+      sentenceStructureStatus: 'loading',
+      sentenceStructureError: undefined,
+    });
+    showNotice('正在重新生成句子主干结构...');
+
+    try {
+      const structure = await generateStructureWithTimeout(activeSentence, undefined, SENTENCE_STRUCTURE_RETRY_TIMEOUT_MS);
+      const note = upsertSentenceNote({
+        sentence: activeSentence,
+        sentenceStructure: structure,
+        sentenceStructureStatus: 'success',
+        sentenceStructureError: undefined,
+      });
+
+      setPanelState((current) => current.type === 'sentence' && current.text === activeSentence.text
+        ? {
+            ...current,
+            sentenceStructure: structure,
+            sentenceStructureStatus: 'success',
+            sentenceStructureError: undefined,
+            saved: Boolean(note?.analysis ?? current.analysis),
+          }
+        : current);
+      showNotice('句子主干结构已生成');
+    } catch (error) {
+      const message = formatErrorMessage(error);
+      upsertSentenceNote({
+        sentence: activeSentence,
+        sentenceStructureStatus: 'failed',
+        sentenceStructureError: message,
+      });
+      setPanelState((current) => current.type === 'sentence' && current.text === activeSentence.text
+        ? {
+            ...current,
+            sentenceStructureStatus: 'failed',
+            sentenceStructureError: message,
+          }
+        : current);
+      if (import.meta.env.DEV) {
+        console.warn('[SentenceStructure retry] failed.', error);
+      }
+      showNotice('句子主干结构生成失败，可稍后重试。');
+    }
+  }, [activeSentence, generateStructureWithTimeout, panelState, upsertSentenceNote]);
 
   const handleConfirmCost = useCallback(() => {
     const depth = costConfirmDepth;
@@ -2751,6 +3453,146 @@ export function Reader() {
   const handleRetryAnalyze = useCallback(() => {
     void handleAnalyze(lastAnalyzeOptionsRef.current ?? { skipCostConfirm: true, skipOverwriteConfirm: true });
   }, [handleAnalyze]);
+
+  // Stepwise module retry handlers
+  const getStepwiseCommonInput = useCallback(() => ({
+    sentence: activeSentence?.text ?? '',
+    previousSentence: activeSentenceContext.previousSentence,
+    nextSentence: activeSentenceContext.nextSentence,
+    paragraphText: activeSentence?.paragraphText,
+    articleTitle: selectedDoc?.title,
+  }), [activeSentence, activeSentenceContext.nextSentence, activeSentenceContext.previousSentence, selectedDoc]);
+
+  const handleRetrySenseCoreGrammar = useCallback(async () => {
+    if (!activeSentence || panelState.type !== 'sentence') return;
+    const curSections = panelState.stepwiseSections ?? {};
+    const curStatus = panelState.stepwiseStatus ?? { sentenceStructure: 'idle', senseCoreGrammar: 'idle', ieltsSynonym: 'idle', writingTransferPractice: 'idle' };
+    const curErrors = panelState.stepwiseErrors ?? {};
+
+    const nextStatus = { ...curStatus, senseCoreGrammar: 'loading' as const };
+    setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: nextStatus, stepwiseErrors: { ...curErrors, senseCoreGrammar: undefined } } : c);
+    showNotice('正在重试意群+核心意思+语法拆解...');
+
+    try {
+      const raw = await generateSenseCoreGrammar(getStepwiseCommonInput());
+      const groups = parseSenseGroupsFromRaw(raw);
+      const nextSections = { ...curSections, senseGroupsMarkdown: raw, senseGroups: groups };
+      const finalStatus = { ...nextStatus, senseCoreGrammar: 'success' as const };
+
+      // Re-assemble analysis
+      const parts: string[] = [];
+      if (nextSections.senseGroupsMarkdown) parts.push(`<!-- stepwise:senseCoreGrammar -->\n${nextSections.senseGroupsMarkdown}`);
+      if (nextSections.ieltsReadingFocusMarkdown) parts.push(`<!-- stepwise:ieltsSynonym -->\n${nextSections.ieltsReadingFocusMarkdown}`);
+      if (nextSections.writingTransferMarkdown) parts.push(`<!-- stepwise:writingTransferPractice -->\n${nextSections.writingTransferMarkdown}`);
+      const analysis = parts.length > 0 ? sanitizeAnalysisContent(parts.join('\n\n---\n\n')) : '';
+
+      const note = upsertSentenceNote({
+        sentence: activeSentence,
+        analysis,
+        stepwiseSections: nextSections,
+        stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors,
+      });
+      setPanelState((c) => c.type === 'sentence' ? {
+        ...c, analysis, stepwiseSections: nextSections, stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors, saved: Boolean(note?.analysis ?? c.analysis),
+      } : c);
+      showNotice('意群+核心意思+语法拆解已更新');
+    } catch (err) {
+      const errMsg = formatErrorMessage(err);
+      const finalStatus = { ...nextStatus, senseCoreGrammar: 'failed' as const };
+      const finalErrors = { ...curErrors, senseCoreGrammar: errMsg };
+      upsertSentenceNote({ sentence: activeSentence, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors });
+      setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors } : c);
+      showNotice('意群模块重试失败');
+    }
+  }, [activeSentence, panelState, getStepwiseCommonInput, upsertSentenceNote]);
+
+  const handleRetryIeltsSynonym = useCallback(async () => {
+    if (!activeSentence || panelState.type !== 'sentence') return;
+    const curSections = panelState.stepwiseSections ?? {};
+    const curStatus = panelState.stepwiseStatus ?? { sentenceStructure: 'idle', senseCoreGrammar: 'idle', ieltsSynonym: 'idle', writingTransferPractice: 'idle' };
+    const curErrors = panelState.stepwiseErrors ?? {};
+
+    const nextStatus = { ...curStatus, ieltsSynonym: 'loading' as const };
+    setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: nextStatus, stepwiseErrors: { ...curErrors, ieltsSynonym: undefined } } : c);
+    showNotice('正在重试雅思阅读+同义替换...');
+
+    try {
+      const raw = await generateIeltsReadingSynonym(getStepwiseCommonInput());
+      const nextSections = { ...curSections, ieltsReadingFocusMarkdown: raw };
+      const finalStatus = { ...nextStatus, ieltsSynonym: 'success' as const };
+
+      const parts: string[] = [];
+      if (nextSections.senseGroupsMarkdown) parts.push(`<!-- stepwise:senseCoreGrammar -->\n${nextSections.senseGroupsMarkdown}`);
+      if (nextSections.ieltsReadingFocusMarkdown) parts.push(`<!-- stepwise:ieltsSynonym -->\n${nextSections.ieltsReadingFocusMarkdown}`);
+      if (nextSections.writingTransferMarkdown) parts.push(`<!-- stepwise:writingTransferPractice -->\n${nextSections.writingTransferMarkdown}`);
+      const analysis = parts.length > 0 ? sanitizeAnalysisContent(parts.join('\n\n---\n\n')) : '';
+
+      const note = upsertSentenceNote({
+        sentence: activeSentence,
+        analysis,
+        stepwiseSections: nextSections,
+        stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors,
+      });
+      setPanelState((c) => c.type === 'sentence' ? {
+        ...c, analysis, stepwiseSections: nextSections, stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors, saved: Boolean(note?.analysis ?? c.analysis),
+      } : c);
+      showNotice('雅思阅读+同义替换已更新');
+    } catch (err) {
+      const errMsg = formatErrorMessage(err);
+      const finalStatus = { ...nextStatus, ieltsSynonym: 'failed' as const };
+      const finalErrors = { ...curErrors, ieltsSynonym: errMsg };
+      upsertSentenceNote({ sentence: activeSentence, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors });
+      setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors } : c);
+      showNotice('雅思阅读模块重试失败');
+    }
+  }, [activeSentence, panelState, getStepwiseCommonInput, upsertSentenceNote]);
+
+  const handleRetryWritingTransfer = useCallback(async () => {
+    if (!activeSentence || panelState.type !== 'sentence') return;
+    const curSections = panelState.stepwiseSections ?? {};
+    const curStatus = panelState.stepwiseStatus ?? { sentenceStructure: 'idle', senseCoreGrammar: 'idle', ieltsSynonym: 'idle', writingTransferPractice: 'idle' };
+    const curErrors = panelState.stepwiseErrors ?? {};
+
+    const nextStatus = { ...curStatus, writingTransferPractice: 'loading' as const };
+    setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: nextStatus, stepwiseErrors: { ...curErrors, writingTransferPractice: undefined } } : c);
+    showNotice('正在重试写作迁移+模板+仿写...');
+
+    try {
+      const raw = await generateWritingTransferPractice(getStepwiseCommonInput());
+      const nextSections = { ...curSections, writingTransferMarkdown: raw };
+      const finalStatus = { ...nextStatus, writingTransferPractice: 'success' as const };
+
+      const parts: string[] = [];
+      if (nextSections.senseGroupsMarkdown) parts.push(`<!-- stepwise:senseCoreGrammar -->\n${nextSections.senseGroupsMarkdown}`);
+      if (nextSections.ieltsReadingFocusMarkdown) parts.push(`<!-- stepwise:ieltsSynonym -->\n${nextSections.ieltsReadingFocusMarkdown}`);
+      if (nextSections.writingTransferMarkdown) parts.push(`<!-- stepwise:writingTransferPractice -->\n${nextSections.writingTransferMarkdown}`);
+      const analysis = parts.length > 0 ? sanitizeAnalysisContent(parts.join('\n\n---\n\n')) : '';
+
+      const note = upsertSentenceNote({
+        sentence: activeSentence,
+        analysis,
+        stepwiseSections: nextSections,
+        stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors,
+      });
+      setPanelState((c) => c.type === 'sentence' ? {
+        ...c, analysis, stepwiseSections: nextSections, stepwiseStatus: finalStatus,
+        stepwiseErrors: curErrors, saved: Boolean(note?.analysis ?? c.analysis),
+      } : c);
+      showNotice('写作迁移+模板+仿写已更新');
+    } catch (err) {
+      const errMsg = formatErrorMessage(err);
+      const finalStatus = { ...nextStatus, writingTransferPractice: 'failed' as const };
+      const finalErrors = { ...curErrors, writingTransferPractice: errMsg };
+      upsertSentenceNote({ sentence: activeSentence, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors });
+      setPanelState((c) => c.type === 'sentence' ? { ...c, stepwiseStatus: finalStatus, stepwiseErrors: finalErrors } : c);
+      showNotice('写作迁移模块重试失败');
+    }
+  }, [activeSentence, panelState, getStepwiseCommonInput, upsertSentenceNote]);
 
   useEffect(() => {
     if (!isSelectingTerm) {
@@ -2792,6 +3634,12 @@ export function Reader() {
       analysisGeneratedAt: panelState.analysisGeneratedAt ?? new Date().toISOString(),
       analysisModel: panelState.analysisModel ?? storage.getAiSettings().model,
       analysisProvider: panelState.analysisProvider ?? storage.getAiSettings().provider,
+      sentenceStructure: panelState.sentenceStructure,
+      sentenceStructureStatus: panelState.sentenceStructureStatus,
+      sentenceStructureError: panelState.sentenceStructureError,
+      stepwiseSections: panelState.type === 'sentence' ? panelState.stepwiseSections : undefined,
+      stepwiseStatus: panelState.type === 'sentence' ? panelState.stepwiseStatus : undefined,
+      stepwiseErrors: panelState.type === 'sentence' ? panelState.stepwiseErrors : undefined,
     });
 
     setPanelState({
@@ -2810,6 +3658,12 @@ export function Reader() {
       analysisEditedManually: note?.analysisEditedManually,
       analysisModel: note?.analysisModel,
       analysisProvider: note?.analysisProvider,
+      sentenceStructure: note?.sentenceStructure,
+      sentenceStructureStatus: note?.sentenceStructureStatus,
+      sentenceStructureError: note?.sentenceStructureError,
+      stepwiseSections: note?.stepwiseSections,
+      stepwiseStatus: note?.stepwiseStatus,
+      stepwiseErrors: note?.stepwiseErrors,
       saved: true,
     });
     setAutoSaveStatus(panelState.analysis ? 'updated' : 'created');
@@ -2848,6 +3702,12 @@ export function Reader() {
       analysisEditedManually: true,
       analysisModel: panelState.type === 'sentence' ? panelState.analysisModel : activeSentence.savedNote?.analysisModel,
       analysisProvider: panelState.type === 'sentence' ? panelState.analysisProvider : activeSentence.savedNote?.analysisProvider,
+      sentenceStructure: panelState.type === 'sentence' ? panelState.sentenceStructure : activeSentence.savedNote?.sentenceStructure,
+      sentenceStructureStatus: panelState.type === 'sentence' ? panelState.sentenceStructureStatus : activeSentence.savedNote?.sentenceStructureStatus,
+      sentenceStructureError: panelState.type === 'sentence' ? panelState.sentenceStructureError : activeSentence.savedNote?.sentenceStructureError,
+      stepwiseSections: panelState.type === 'sentence' ? panelState.stepwiseSections : activeSentence.savedNote?.stepwiseSections,
+      stepwiseStatus: panelState.type === 'sentence' ? panelState.stepwiseStatus : activeSentence.savedNote?.stepwiseStatus,
+      stepwiseErrors: panelState.type === 'sentence' ? panelState.stepwiseErrors : activeSentence.savedNote?.stepwiseErrors,
     });
 
     setPanelState({
@@ -2866,6 +3726,12 @@ export function Reader() {
       analysisEditedManually: note?.analysisEditedManually,
       analysisModel: note?.analysisModel,
       analysisProvider: note?.analysisProvider,
+      sentenceStructure: note?.sentenceStructure,
+      sentenceStructureStatus: note?.sentenceStructureStatus,
+      sentenceStructureError: note?.sentenceStructureError,
+      stepwiseSections: note?.stepwiseSections,
+      stepwiseStatus: note?.stepwiseStatus,
+      stepwiseErrors: note?.stepwiseErrors,
       saved: true,
     });
     setAutoSaveStatus('updated');
@@ -2907,6 +3773,12 @@ export function Reader() {
       analysisEditedManually: true,
       analysisModel: panelState.type === 'sentence' ? panelState.analysisModel : activeSentence.savedNote?.analysisModel,
       analysisProvider: panelState.type === 'sentence' ? panelState.analysisProvider : activeSentence.savedNote?.analysisProvider,
+      sentenceStructure: panelState.type === 'sentence' ? panelState.sentenceStructure : activeSentence.savedNote?.sentenceStructure,
+      sentenceStructureStatus: panelState.type === 'sentence' ? panelState.sentenceStructureStatus : activeSentence.savedNote?.sentenceStructureStatus,
+      sentenceStructureError: panelState.type === 'sentence' ? panelState.sentenceStructureError : activeSentence.savedNote?.sentenceStructureError,
+      stepwiseSections: undefined,
+      stepwiseStatus: undefined,
+      stepwiseErrors: undefined,
     });
 
     setPanelState({
@@ -2925,6 +3797,12 @@ export function Reader() {
       analysisEditedManually: note?.analysisEditedManually,
       analysisModel: note?.analysisModel,
       analysisProvider: note?.analysisProvider,
+      sentenceStructure: note?.sentenceStructure,
+      sentenceStructureStatus: note?.sentenceStructureStatus,
+      sentenceStructureError: note?.sentenceStructureError,
+      stepwiseSections: undefined,
+      stepwiseStatus: undefined,
+      stepwiseErrors: undefined,
       saved: true,
     });
     setAutoSaveStatus('updated');
@@ -3666,7 +4544,7 @@ export function Reader() {
         ? 24
         : 18;
   const readerLineHeight = readerSettings.lineHeight === 'spacious' ? 2 : 1.75;
-  const sidePanelFontSizePx = Math.min(readerFontSizePx - 2, 18);
+  const sidePanelFontSizePx = readerFontSizePx - 2;
   const hasCurrentSentenceContent = Boolean(
     activeSentence?.savedNote ||
     (panelState.type === 'sentence' && (panelState.translation || panelState.localTranslationHint || panelState.analysis)),
@@ -3916,16 +4794,16 @@ export function Reader() {
               {sortedArticles.map((article) => (
                 <div
                   key={article.id}
-                  className={`group rounded-2xl transition-colors ${
+                  className={`reader-article-item group ${
                     selectedDoc?.id === article.id
-                      ? 'bg-white/85 shadow-sm shadow-slate-200/50 ring-1 ring-slate-200/80 dark:bg-white/[0.07] dark:shadow-none dark:ring-white/10'
-                      : 'hover:bg-white/70 dark:hover:bg-white/[0.04]'
+                      ? 'reader-article-item--active'
+                      : 'reader-article-item--idle'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleArticleChange(article.id)}
-                    className="w-full p-3.5 text-left text-slate-700 dark:text-slate-200"
+                    className="reader-article-select"
                   >
                     <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{getDocumentDisplayTitle(article)}</div>
                     {(article.author || article.source) && (
@@ -3945,11 +4823,11 @@ export function Reader() {
                     </div>
                   </button>
                   {selectedDoc?.id === article.id && (
-                    <div className="px-3.5 pb-3 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <div className="reader-article-actions">
                       <button
                         type="button"
                         onClick={handleDeleteCurrentArticle}
-                        className="btn-ghost w-full py-1 text-xs text-rose-600 dark:text-rose-300"
+                        className="reader-article-delete"
                       >
                         Delete
                       </button>
@@ -4110,14 +4988,12 @@ export function Reader() {
                                 return false;
                               })
                             : undefined;
-                          const highlightColor = highlightNote?.highlightColor || 'yellow';
+                          const { noteClassName, highlightStyle } = getNoteVisualProps(matchingNotes);
                           const tokenClassName = [
                             'reader-token',
                             token.type === 'word' ? 'reader-token-word' : '',
                             matchingAnnotation ? 'reader-inline-term-annotation' : '',
-                            boldNote ? 'reader-inline-note' : '',
-                            highlightNote ? `reader-highlight-${highlightColor}` : '',
-                            userNote ? 'reader-inline-user-note' : '',
+                            noteClassName,
                             isSelectedTerm ? 'reader-inline-selected-term' : '',
                             aiMatch ? `reader-ai-structure reader-ai-structure--${aiMatch.kind}` : '',
                           ].filter(Boolean).join(' ');
@@ -4130,6 +5006,7 @@ export function Reader() {
                               data-token-type={token.type}
                               data-reader-note-id={noteId}
                               className={tokenClassName}
+                              style={highlightStyle}
                               onPointerDown={(event) => {
                                 if (matchingAnnotation) {
                                   event.preventDefault();
@@ -4253,15 +5130,15 @@ export function Reader() {
           )}
 
           {activeSentence ? (
-            <div className="shrink-0 px-5 pt-4 pb-3 bg-[#eef3f8]/95 backdrop-blur-sm dark:bg-[#111827]/95">
-              <div className="flex items-center justify-between gap-2 mb-2">
+            <div className="shrink-0 px-5 pt-4 pb-3">
+              <div className="flex items-center justify-between gap-2 mb-3">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                   Current Sentence
                 </p>
                 <button
                   type="button"
                   onClick={() => setCurrentSentenceCollapsed((v) => !v)}
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-slate-200/70 bg-white/70 px-2.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white/70 px-2.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
                 >
                   {currentSentenceCollapsed ? (
                     <><ChevronDown className="h-3.5 w-3.5" />展开</>
@@ -4272,13 +5149,13 @@ export function Reader() {
               </div>
               {currentSentenceCollapsed ? (
                 <div
-                  className="rounded-xl border border-white/60 bg-white/50 px-3 py-2 text-xs text-slate-500 truncate cursor-pointer dark:border-white/10 dark:bg-white/[0.04]"
+                  className="rounded-2xl border border-slate-200/60 bg-white/60 px-4 py-3 text-sm text-slate-600 truncate cursor-pointer dark:border-white/10 dark:bg-white/[0.045] dark:text-slate-300 shadow-sm"
                   onClick={() => setCurrentSentenceCollapsed(false)}
                 >
                   {activeSentence.text}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.05]">
+                <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.055]">
                   <div
                     ref={currentSentenceContainerRef}
                     className="text-sm leading-relaxed text-slate-800 dark:text-slate-100 select-none"
@@ -4294,20 +5171,15 @@ export function Reader() {
                       const matchingNotes = activeSentenceNoteRanges
                         .filter(({ range }) => rangesOverlap(tokenRange, range))
                         .map(({ note }) => note);
-                      const boldNote = matchingNotes.find(n => n.noteType === 'bold');
-                      const highlightNote = matchingNotes.find(n => n.noteType === 'highlight');
-                      const userNote = matchingNotes.find(n => n.noteType === 'note');
                       const isSelected = currentSentenceSelection
                         ? rangesOverlap(tokenRange, currentSentenceSelection.range)
                         : false;
 
-                      const highlightColor = highlightNote?.highlightColor || 'yellow';
+                      const { noteClassName, highlightStyle } = getNoteVisualProps(matchingNotes);
                       const csTokenClass = [
                         'reader-token',
                         token.type === 'word' ? 'reader-token-word' : '',
-                        boldNote ? 'reader-inline-note' : '',
-                        highlightNote ? `reader-highlight-${highlightColor}` : '',
-                        userNote ? 'reader-inline-user-note' : '',
+                        noteClassName,
                         isSelected ? 'reader-inline-selected-term' : '',
                       ].filter(Boolean).join(' ');
 
@@ -4318,6 +5190,7 @@ export function Reader() {
                           data-end={token.end}
                           data-cs-token={token.type}
                           className={csTokenClass}
+                          style={highlightStyle}
                           onPointerDown={(event) => {
                             if (token.type !== 'word') return;
                             handleCurrentSentencePointerDown(activeSentence, token, event);
@@ -4399,15 +5272,15 @@ export function Reader() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                 Actions
               </p>
-              <div className="rounded-2xl border border-white/60 bg-white/45 p-2 dark:border-white/10 dark:bg-white/[0.035]">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="rounded-xl bg-white/60 px-3 py-2 text-xs leading-5 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400">
-                    <div className="font-medium text-slate-700 dark:text-slate-200">下次 AI 精读</div>
+              <div className="rounded-[20px] border border-slate-200/60 bg-white/60 p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.045]">
+                <div className="grid grid-cols-1 gap-3">
+                  <div className="rounded-xl bg-slate-50/60 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-white/[0.04] dark:text-slate-400">
+                    <div className="font-medium text-slate-800 dark:text-slate-200">下次 AI 精读</div>
                     <p className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
                       Purpose 与 Depth 影响提示词；已保存的精读以卡片上 metadata 为准。
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-2">
                     {analysisPurposeUi.map(({ value, label }) => (
                       <button
                         key={value}
@@ -4423,7 +5296,7 @@ export function Reader() {
                             return merged;
                           });
                         }}
-                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        className={`rounded-xl border px-3 py-1 text-[11px] font-medium transition-colors ${
                           readerSettings.analysisPurpose === value
                             ? 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100'
                             : 'border-slate-200 bg-white/60 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
@@ -4661,6 +5534,9 @@ export function Reader() {
               sentenceId={activeSentence?.id}
               translation={panelState.translation ?? panelState.localTranslationHint}
               analysis={panelState.analysis}
+              sentenceStructure={panelState.sentenceStructure}
+              sentenceStructureStatus={panelState.sentenceStructureStatus}
+              sentenceStructureError={panelState.sentenceStructureError}
               analysisPurpose={panelState.analysisPurpose ?? readerSettings.analysisPurpose}
               outputDepth={panelState.outputDepth ?? readerSettings.outputDepth}
               analysisVersion={panelState.analysisVersion}
@@ -4691,7 +5567,14 @@ export function Reader() {
               }}
               onSaveAnalysisEdit={handleSaveEditedAnalysis}
               onClearCurrentAnalysis={handleClearCurrentAnalysis}
+              onRetrySentenceStructure={handleRetrySentenceStructure}
               onStructureHighlight={handleStructureHighlight}
+              stepwiseSections={panelState.stepwiseSections}
+              stepwiseStatus={panelState.stepwiseStatus}
+              stepwiseErrors={panelState.stepwiseErrors}
+              onRetrySenseCoreGrammar={panelState.outputDepth === 'stepwise' ? handleRetrySenseCoreGrammar : undefined}
+              onRetryIeltsSynonym={panelState.outputDepth === 'stepwise' ? handleRetryIeltsSynonym : undefined}
+              onRetryWritingTransfer={panelState.outputDepth === 'stepwise' ? handleRetryWritingTransfer : undefined}
             />
           )}
 
@@ -4791,7 +5674,7 @@ export function Reader() {
               onCopy={handleCopyTermExplanation}
               onSaveTerm={handleSaveTermFromPopover}
               onGenerateAi={handleGenerateAiForPopover}
-              onClose={closeTermPopover}
+              onClose={handleClearTermFromDock}
               onResetPosition={resetTermPopoverPosition}
               onDragStart={handleTermPopoverDragStart}
               onResizeStart={handleTermPopoverResizeStart}

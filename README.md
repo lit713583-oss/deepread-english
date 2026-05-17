@@ -1,6 +1,17 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.10` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r11`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.13` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r30-stepwise`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+
+> **Important**: This project uses `localStorage` and `IndexedDB` for local data storage. Data is isolated by origin — `http://localhost:5173` and `http://127.0.0.1:5173` are different origins and their data is NOT shared. For consistent testing, always use `http://localhost:5173`.
+
+## v0.4.2-r30 Stepwise Ultra-Deep Close Reading（超深度分步精读）
+
+- **Stepwise depth 新增**：Settings → Output Depth 增加"超深度分步精读（token 最高）"选项。
+- **分步生成**：4 个独立 AI 请求顺序执行：①句子主干 JSON ②意群+核心意思+语法 ③雅思阅读+同义替换 ④写作迁移+模板+仿写。
+- **意群拆分 UI**：新增 `SenseGroup` 卡片式渲染，每卡含英文片段 / 中文意思 / 功能 / 阅读提示 / 逻辑关系。
+- **模块失败容错**：任一模块失败不阻塞其他模块，分步进度条显示各模块状态，支持逐模块重试。
+- **兼容性**：其他 depth（quick/standard/deep/full）完整保留。
+- **UI fix r30**：修复意群字段丢失（正则不支持 list marker 前缀）、HTML comment 泄漏到 UI、写仿区 Task/Template 字段错位、空"其他"section、结构卡片密度过大。
 
 ## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout
 

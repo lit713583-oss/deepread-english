@@ -15,5 +15,10 @@ export function applyReaderDisplayToDocument(settings: Settings): void {
 export function persistReaderDisplayPreferences(settings: Settings): void {
   storage.saveReaderSettings(settings);
   applyReaderDisplayToDocument(settings);
-  window.dispatchEvent(new Event(READER_DISPLAY_CHANGED_EVENT));
+  // Defer event dispatch to next macrotask to avoid React setState-in-render
+  // warning when called from a Settings onChange handler that synchronously
+  // wakes Layout's event listener which calls setReaderUi().
+  setTimeout(() => {
+    window.dispatchEvent(new Event(READER_DISPLAY_CHANGED_EVENT));
+  }, 0);
 }

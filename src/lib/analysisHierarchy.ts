@@ -46,13 +46,15 @@ function classifyCanonicalToGroup(canonical: string): AnalysisModuleGroupId {
   if (canonical === '原句') {
     return 'other';
   }
-  if (canonical === '句子主干' || canonical === '句子核心意思' || canonical === '精准语境翻译') {
+  if (canonical === '句子主干' || canonical === '精准语境翻译') {
     return 'core_understanding';
   }
   if (
+    canonical === '句子核心意思' ||
     canonical === '细节拆解与语法分析' ||
     canonical === '语法结构剖析' ||
     canonical === '长难句分层' ||
+    canonical === '意群拆分' ||
     canonical === '逻辑关系' ||
     canonical === '关键词与短语精讲' ||
     canonical === '简化英文' ||

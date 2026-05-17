@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent';
-import type { AnalysisPurpose, CloseReadingDetailLevel, CloseReadingMode, OutputDepth, SentenceAnalysis, WritingPracticeReview } from '../types';
+import type { AnalysisPurpose, CloseReadingDetailLevel, CloseReadingMode, OutputDepth, SentenceAnalysis, SenseGroup, SentenceStructure, SentenceStructureStatus, StepwiseSectionData, StepwiseStatus, StepwiseErrors, WritingPracticeReview } from '../types';
 import { groupAnalysisViewSections } from '../lib/analysisHierarchy';
 import type { AnalysisModuleGroupId } from '../lib/analysisHierarchy';
 import {
@@ -39,6 +39,17 @@ import { legacyDetailLevelToOutputDepth, legacyModeToAnalysisPurpose } from '../
 import { APP_VERSION } from '../lib/version';
 import { reviewWritingPractice } from '../lib/ai';
 import { storage } from '../lib/storage';
+import {
+  classifyStepwiseSection,
+  cleanStepwiseFieldContent,
+  parseStepwiseCoreMeaning,
+  parseStepwiseDetailBreakdown,
+  parseStepwiseIeltsReading,
+  parseStepwiseSynonymCards,
+  parseStepwiseWritingExpressions,
+  parseStepwiseTemplates,
+  parseStepwiseWritingDemos,
+} from '../lib/stepwiseParsers';
 
 type AnalysisSection = {
   key: string;
@@ -85,6 +96,16 @@ interface DeepReadAnalysisCardProps {
   onSaveAnalysisEdit?: (analysis: string) => void;
   onClearCurrentAnalysis?: () => void;
   onStructureHighlight?: (spans: Array<{ text: string; kind: string }>) => void;
+  sentenceStructure?: SentenceStructure | null;
+  sentenceStructureStatus?: SentenceStructureStatus;
+  sentenceStructureError?: string;
+  onRetrySentenceStructure?: () => void;
+  stepwiseSections?: StepwiseSectionData;
+  stepwiseStatus?: StepwiseStatus;
+  stepwiseErrors?: StepwiseErrors;
+  onRetrySenseCoreGrammar?: () => void;
+  onRetryIeltsSynonym?: () => void;
+  onRetryWritingTransfer?: () => void;
   children?: ReactNode;
   className?: string;
   defaultExpanded?: boolean;
@@ -138,6 +159,7 @@ const outputDepthLabels: Record<OutputDepth, string> = {
   standard: '标准',
   deep: '深入',
   full: '完整',
+  stepwise: '超深度分步',
 };
 
 function toViewSections(markdown?: string): AnalysisSection[] {
@@ -145,8 +167,15 @@ function toViewSections(markdown?: string): AnalysisSection[] {
     return [];
   }
 
-  const rawParsed = parseRawAnalysisToViewSections(markdown);
-  const prepped = normalizeInput(normalizeRawAnalysisForParsing(markdown));
+  // Strip stepwise internal markers and standalone --- separators before parsing
+  const cleaned = markdown
+    .replace(/<!--\s*stepwise:\w+\s*-->\s*/g, '')
+    .replace(/^\s*---\s*$/gm, '')
+    .trim();
+  if (!cleaned) return [];
+
+  const rawParsed = parseRawAnalysisToViewSections(cleaned);
+  const prepped = normalizeInput(normalizeRawAnalysisForParsing(cleaned));
   const source: Array<{ key: string; index: number; title: string; content: string }> =
     rawParsed.length > 0 ? rawParsed : splitMarkdownSectionsInDocumentOrder(prepped);
 
@@ -330,6 +359,10 @@ function parseStructureParts(content: string): StructurePart[] {
   }
 
   return parts;
+}
+
+function isSenseGroupSection(title: string) {
+  return /意群拆分/i.test(title);
 }
 
 function isStructureSection(title: string) {
@@ -583,10 +616,26 @@ export function DeepReadAnalysisCard({
   onSaveAnalysisEdit,
   onClearCurrentAnalysis,
   onStructureHighlight,
+  sentenceStructure: _sentenceStructure,
+  sentenceStructureStatus: _sentenceStructureStatus,
+  sentenceStructureError: _sentenceStructureError,
+  onRetrySentenceStructure: _onRetrySentenceStructure,
+  stepwiseSections: propStepwiseSections,
+  stepwiseStatus: propStepwiseStatus,
+  stepwiseErrors: propStepwiseErrors,
+  onRetrySenseCoreGrammar: _onRetrySenseCoreGrammar,
+  onRetryIeltsSynonym: _onRetryIeltsSynonym,
+  onRetryWritingTransfer: _onRetryWritingTransfer,
   children,
   className = '',
   defaultExpanded = false,
 }: DeepReadAnalysisCardProps) {
+  const stepwiseSections = propStepwiseSections ?? data?.stepwiseSections;
+  const stepwiseStatus = propStepwiseStatus ?? data?.stepwiseStatus;
+  const stepwiseErrors = propStepwiseErrors ?? data?.stepwiseErrors;
+  void stepwiseSections; void stepwiseStatus; void stepwiseErrors;
+  void _sentenceStructure; void _sentenceStructureStatus; void _sentenceStructureError;
+  void _onRetrySentenceStructure; void _onRetrySenseCoreGrammar; void _onRetryIeltsSynonym; void _onRetryWritingTransfer;
   const cardSentence = sentence ?? data?.text ?? '';
   const cardTranslation = translation ?? data?.translation;
   const cardAnalysis = analysis ?? buildStructuredAnalysis(data);
@@ -766,7 +815,7 @@ export function DeepReadAnalysisCard({
     <section
       data-interactive="true"
       onClick={handleCardClick}
-      className={`rounded-[20px] border border-white/70 bg-white/80 p-4 shadow-[0_16px_42px_rgba(15,23,42,0.07)] backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/60 dark:shadow-black/20 ${onSelect ? 'cursor-pointer' : ''} ${className}`}
+      className={`liquid-glass-card p-4 ${onSelect ? 'cursor-pointer' : ''} ${className}`}
     >
       <div className="mb-3 flex flex-col gap-2">
         <div className="flex min-w-0 items-center gap-2">
@@ -803,7 +852,7 @@ export function DeepReadAnalysisCard({
       )}
 
       {isEditing && (
-        <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+        <div className="squircle rounded-2xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
           <textarea
             value={draftAnalysis}
             onChange={(event) => setDraftAnalysis(event.target.value)}
@@ -836,7 +885,7 @@ export function DeepReadAnalysisCard({
       )}
 
       {!isEditing && isLoading && (
-        <div className="rounded-2xl border border-sky-200/70 bg-sky-50/70 p-4 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/24 dark:text-sky-200">
+        <div className="squircle rounded-2xl border border-sky-200/70 bg-sky-50/70 p-4 text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/24 dark:text-sky-200">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Loader2 className="h-4 w-4 animate-spin" />
             {loadingText}
@@ -851,7 +900,7 @@ export function DeepReadAnalysisCard({
       )}
 
       {!isEditing && !isLoading && errorText && (
-        <div className="rounded-2xl border border-rose-200/80 bg-rose-50/70 p-4 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/24 dark:text-rose-200">
+        <div className="squircle rounded-2xl border border-rose-200/80 bg-rose-50/70 p-4 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/24 dark:text-rose-200">
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
@@ -869,7 +918,7 @@ export function DeepReadAnalysisCard({
       )}
 
       {!isEditing && !isLoading && !errorText && !hasAnalysis && !cardTranslation && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-white/15 dark:bg-white/[0.035]">
+        <div className="squircle rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 dark:border-white/15 dark:bg-white/[0.035]">
           <p className="text-sm leading-6 text-slate-500 dark:text-slate-400">
             暂无精读内容。点击“AI 精读”后，这里会按 section 展示分析卡片。
           </p>
@@ -882,7 +931,7 @@ export function DeepReadAnalysisCard({
       )}
 
       {!isEditing && !isLoading && !errorText && sections.length > 0 && (
-        <div className="rounded-[18px] border border-slate-200/50 bg-white/60 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="squircle rounded-[18px] border border-slate-200/50 bg-white/60 p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/10 dark:bg-white/[0.03]">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex flex-wrap gap-2">
               {onSaveAnalysisEdit && hasAnalysis && !isLoading ? (
@@ -942,6 +991,7 @@ export function DeepReadAnalysisCard({
                               sentenceId={sentenceId ?? data?.id}
                               sourceSentence={cardSentence}
                               onStructureHighlight={onStructureHighlight}
+                              senseGroups={isSenseGroupSection(section.title) ? stepwiseSections?.senseGroups : undefined}
                             />
                           </div>
                         </div>
@@ -1031,13 +1081,65 @@ const structurePartClasses: Record<StructurePart['kind'], string> = {
 };
 
 function buildPracticePrompt(content: string) {
-  const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const rawLines = content.split(/\r?\n/);
 
-  // Extract template: try [...] brackets first, then colon-split inline format
+  // Step 1: detect stepwise format
+  // Handle both: **Task**：inline content  AND  ### Task (beautified) followed by next-line content
+  const taskHeaderRe = /^(?:###\s+)?(?:\*{1,2})?Task(?:\*{1,2})?\s*[：:]?\s*$/i;
+  const templateHeaderRe = /^(?:###\s+)?(?:\*{1,2})?Template(?:\*{1,2})?\s*[：:]?\s*$/i;
+  const taskInlineRe = /^(?:###\s+)?(?:\*{1,2})Task(?:\*{1,2})?\s*[：:]\s*(.+)$/i;
+  const templateInlineRe = /^(?:###\s+)?(?:\*{1,2})Template(?:\*{1,2})?\s*[：:]\s*(.+)$/i;
+
+  let stepwiseTask = '';
+  let stepwiseTemplate = '';
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const t = rawLines[i]!.trim();
+    if (!t) continue;
+
+    // Try inline match first
+    const ti = t.match(taskInlineRe);
+    if (ti) { stepwiseTask = ti[1]!.trim(); continue; }
+    const pi = t.match(templateInlineRe);
+    if (pi) { stepwiseTemplate = pi[1]!.trim(); continue; }
+
+    // Try header match (content on next non-empty line)
+    if (taskHeaderRe.test(t) && i + 1 < rawLines.length) {
+      const next = rawLines[i + 1]?.trim() || '';
+      if (next && !taskHeaderRe.test(next) && !templateHeaderRe.test(next)) {
+        stepwiseTask = next.replace(/^[：:]\s*/, '').trim();
+        i++;
+        continue;
+      }
+    }
+    if (templateHeaderRe.test(t) && i + 1 < rawLines.length) {
+      const next = rawLines[i + 1]?.trim() || '';
+      if (next && !taskHeaderRe.test(next) && !templateHeaderRe.test(next)) {
+        stepwiseTemplate = next.replace(/^[：:]\s*/, '').trim();
+        i++;
+        continue;
+      }
+    }
+  }
+
+  if (stepwiseTask || stepwiseTemplate) {
+    // Strip any residual bold / heading markers
+    const clean = (s: string) => s
+      .replace(/^\*{1,2}/, '').replace(/\*{1,2}$/, '')
+      .replace(/^###\s+/, '')
+      .trim();
+    const prompt = stepwiseTask
+      ? clean(stepwiseTask).replace(/[。：:]$/, '').trim()
+      : '请使用这个模板写 1 个 IELTS Task 2 句子。';
+    const template = clean(stepwiseTemplate) || undefined;
+    return { template, prompt };
+  }
+
+  // Fallback: legacy format parsing
+  const lines = rawLines.map((line) => line.trim()).filter(Boolean);
   const bracketRe = /\[([A-Z][^\]]{3,200})\]/;
   let extractedTemplate: string | undefined;
 
-  // Find the instruction line
   const promptLine = lines.find((line) => {
     const hasInstruction = /(请|尝试|仿写|写\s*1\s*个|write|practice)/i.test(line);
     if (!hasInstruction || line.startsWith('- {"')) return false;
@@ -1046,19 +1148,16 @@ function buildPracticePrompt(content: string) {
     return true;
   });
 
-  // If no bracketed template, try colon-split: "句子：English template here..."
   if (!extractedTemplate && promptLine) {
     const colonIdx = Math.max(promptLine.lastIndexOf('：'), promptLine.lastIndexOf(':'));
     if (colonIdx > 0) {
       const afterColon = promptLine.slice(colonIdx + 1).trim();
-      // Heuristic: if the text after colon looks like English (starts with letter / bracket / capital)
       if (/^[A-Z[(]/.test(afterColon) || /^(?:Looking|It\s|The\s|There\s|One\s|Rather|Not\s|Instead|Sb\.|Sth\.|This\s)/i.test(afterColon)) {
         extractedTemplate = afterColon;
       }
     }
   }
 
-  // Fallback: find standalone template line (English-heavy, not instruction)
   const isInstruction = (s: string) =>
     /^(请你|请用|尝试|写\s*\d+\s*个|IELTS\s*Task|仿写\s*(句子|任务)|轮到你)/i.test(s) || s.length > 200;
   const templateLine = !extractedTemplate
@@ -1077,7 +1176,6 @@ function buildPracticePrompt(content: string) {
     ?.replace(/[*_]{1,2}$/, '')
     ?.trim()) || undefined;
 
-  // Clean prompt: remove bracketed template, colon-extracted template, and trailing noise
   let prompt = promptLine
     ?.replace(/^[-*#\s]+/, '')
     ?.replace(bracketRe, '')
@@ -1085,7 +1183,6 @@ function buildPracticePrompt(content: string) {
     ?.replace(/\s+$/g, '')
     ?.trim() || '请使用这个模板写 1 个 IELTS Task 2 句子。';
 
-  // Also remove extracted template from prompt if it's embedded after colon
   if (extractedTemplate && promptLine) {
     const idx = prompt.indexOf(extractedTemplate);
     if (idx > 0) {
@@ -1093,7 +1190,6 @@ function buildPracticePrompt(content: string) {
     }
   }
 
-  // Remove trailing "。" or "：" for cleaner display
   prompt = prompt.replace(/[。：:]$/, '');
 
   return { template, prompt };
@@ -1274,24 +1370,28 @@ function WritingPracticeBlock({
   };
 
   return (
-    <div className="rounded-xl border border-amber-200/70 bg-amber-50/30 px-3 py-3 dark:border-amber-800/30 dark:bg-amber-950/15">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">Writing Practice</p>
-      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-        <MarkdownContent content={prompt} />
-      </p>
-      {template ? (
-        <div className="mt-2 rounded-lg border border-violet-200/50 bg-violet-50/40 px-2.5 py-2 text-xs text-slate-700 dark:border-violet-800/30 dark:bg-violet-950/15 dark:text-slate-300">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-violet-600 dark:text-violet-300">Template</span>
-          <div className="mt-1 font-medium">
-            <MarkdownContent content={template} />
-          </div>
+    <div className="rounded-xl border border-amber-200/50 bg-amber-50/20 px-4 py-3 dark:border-amber-800/30 dark:bg-amber-950/15">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white dark:bg-amber-600">W</span>
+        <span className="text-sm font-bold text-amber-700 dark:text-amber-300">Writing Practice</span>
+      </div>
+      <div className="space-y-2">
+        <div className="rounded-lg border border-slate-200/40 bg-white/60 px-3 py-2 dark:border-white/10 dark:bg-slate-900/40">
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Task</p>
+          <p className="mt-0.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">{prompt}</p>
         </div>
-      ) : null}
+        {template ? (
+          <div className="rounded-md border border-slate-200/40 bg-white/60 px-3 py-2 font-mono text-sm leading-relaxed text-slate-800 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-200">
+            <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 mb-0.5">Template</span>
+            {template}
+          </div>
+        ) : null}
+      </div>
       <textarea
         value={answer}
         onChange={(event) => setAnswer(event.target.value)}
         rows={3}
-        className="form-control mt-2.5 resize-y bg-white/80 text-sm leading-6"
+        className="form-control mt-2 resize-y bg-white/80 text-sm leading-relaxed"
         placeholder="在这里写你的仿写句子……"
       />
       {error ? <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-300">{error}</p> : null}
@@ -1361,14 +1461,17 @@ function SectionContent({
   sentenceId,
   sourceSentence,
   onStructureHighlight,
+  senseGroups,
 }: {
   section: AnalysisSection;
   articleId?: string;
   sentenceId?: string;
   sourceSentence: string;
   onStructureHighlight?: (spans: Array<{ text: string; kind: string }>) => void;
+  senseGroups?: SenseGroup[];
 }) {
   const beautified = beautifySubheadingsInContent(section.content);
+  const stepwiseKind = classifyStepwiseSection(section.title);
   const structureParts = useMemo(
     () => (isStructureSection(section.title) ? parseStructureParts(beautified) : []),
     [beautified, section.title],
@@ -1380,6 +1483,67 @@ function SectionContent({
     }
     return () => { onStructureHighlight?.([]); };
   }, [beautified, onStructureHighlight, structureParts]);
+
+  if (isSenseGroupSection(section.title)) {
+    if (senseGroups && senseGroups.length > 0) {
+      return (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            按阅读理解的自然意群拆分，共 {senseGroups.length} 个意群
+          </p>
+          {senseGroups.map((sg, idx) => {
+            const englishFragment = cleanStepwiseFieldContent(sg.englishFragment);
+            const chineseMeaning = cleanStepwiseFieldContent(sg.chineseMeaning);
+            const functionText = cleanStepwiseFieldContent(sg.function);
+            const logicRelation = cleanStepwiseFieldContent(sg.logicRelation ?? '');
+            const readingTip = cleanStepwiseFieldContent(sg.readingTip);
+
+            return (
+              <div
+                key={`sg-${idx}`}
+              className="rounded-xl border border-teal-200/50 bg-teal-50/20 px-4 py-3 dark:border-teal-800/30 dark:bg-teal-950/15"
+            >
+              <div className="mb-2 flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-teal-500 text-xs font-bold text-white dark:bg-teal-600">
+                  {idx + 1}
+                </span>
+                <span className="text-sm font-bold text-teal-700 dark:text-teal-300">{functionText}</span>
+              </div>
+              <div className="rounded-md border border-slate-200/40 bg-white/60 px-3 py-2 font-mono text-sm leading-relaxed text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100">
+                {englishFragment}
+              </div>
+              <div className="mt-1.5 text-xs leading-relaxed">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">中文意思：</span>
+                <span className="text-slate-600 dark:text-slate-400">{chineseMeaning}</span>
+              </div>
+              {logicRelation ? (
+                logicRelation.length > 25 ? (
+                  <div className="mt-1.5 rounded-md border border-teal-200/30 bg-white/50 px-2.5 py-1.5 text-xs leading-relaxed dark:border-teal-800/20 dark:bg-slate-900/30">
+                    <span className="font-semibold text-teal-600 dark:text-teal-400">逻辑关系：</span>
+                    <span className="text-slate-600 dark:text-slate-400">{logicRelation}</span>
+                  </div>
+                ) : (
+                  <div className="mt-1.5 text-xs leading-relaxed">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">逻辑关系：</span>
+                    <span className="text-slate-600 dark:text-slate-400">{logicRelation}</span>
+                  </div>
+                )
+              ) : null}
+              {readingTip ? (
+                <div className="mt-1.5 border-t border-teal-200/30 pt-1.5 text-xs leading-relaxed text-slate-600 dark:border-teal-800/20 dark:text-slate-400">
+                  <span className="font-semibold text-teal-600 dark:text-teal-400">阅读提示：</span>
+                  {readingTip}
+                </div>
+              ) : null}
+            </div>
+            );
+          })}
+        </div>
+      );
+    }
+    // Fallback: render as markdown when no parsed sense groups
+    return <MarkdownContent content={boldGrammarTerms(promoteBoldHeadingsInMarkdown(beautified))} />;
+  }
 
   if (isPracticeSection(section.title)) {
     return (
@@ -1394,6 +1558,48 @@ function SectionContent({
   }
 
   if (isSynonymSection(section.title)) {
+    // Stepwise: try structured synonym cards first
+    if (stepwiseKind === 'synonymReplacements') {
+      const cards = parseStepwiseSynonymCards(beautified);
+      if (cards && cards.length > 0) {
+        return (
+          <div className="stepwise-synonym-grid">
+            {cards.map((card, idx) => (
+              <div
+                key={`syn-${idx}`}
+                className="rounded-xl border border-sky-200/50 bg-sky-50/20 px-4 py-3 dark:border-sky-800/30 dark:bg-sky-950/15"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-sky-500 text-xs font-bold text-white dark:bg-sky-600">
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-bold text-sky-700 dark:text-sky-300">同义替换</span>
+                  {card.highFreq ? (
+                    <span className="stepwise-freq-badge bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                      高频
+                    </span>
+                  ) : null}
+                </div>
+                <div className="rounded-md border border-slate-200/40 bg-white/60 px-3 py-2 font-mono text-sm leading-relaxed text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100">
+                  {card.original}
+                </div>
+                <div className="mt-1 text-sm text-sky-700 dark:text-sky-300">
+                  <span className="font-semibold">→ </span>
+                  <span className="font-mono">{card.replacement}</span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  <span>{card.meaningCn}</span>
+                  {card.ieltsRole ? (
+                    <span className="text-sky-600 dark:text-sky-400">{card.ieltsRole}</span>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+    }
+    // Fallback: existing table parser
     const rows = parseSynonymRows(beautified);
     if (rows?.length) {
       return (
@@ -1424,6 +1630,69 @@ function SectionContent({
   }
 
   if (isSummarySection(section.title)) {
+    // Stepwise: try structured core meaning card first
+    if (stepwiseKind === 'coreMeaning') {
+      const parsed = parseStepwiseCoreMeaning(beautified);
+      if (parsed) {
+        // Deduplicate: only show novel content in the collapsible section.
+        // Compare against the combined mainSummary + logicRelation to avoid
+        // showing expansion when it merely restates what's already visible.
+        let novelExplanation: string | null = null;
+        if (parsed.fullExplanation && parsed.fullExplanation !== parsed.mainSummary && parsed.fullExplanation !== parsed.logicRelation) {
+          const idx = parsed.fullExplanation.indexOf(parsed.mainSummary);
+          if (idx >= 0) {
+            const before = parsed.fullExplanation.slice(0, idx).trim();
+            const after = parsed.fullExplanation.slice(idx + parsed.mainSummary.length).trim();
+            const novel = [before, after].filter(Boolean).join('\n\n').trim();
+            if (novel.length > 20) novelExplanation = novel;
+          } else {
+            // Build word sets from the visible summary content
+            const visibleText = [parsed.mainSummary, parsed.logicRelation].filter(Boolean).join(' ');
+            const summaryWords = new Set(
+              visibleText.replace(/[，。、；：,.!?;:\s]+/g, ' ').split(/\s+/).filter(w => w.length > 1)
+            );
+            const explWords = parsed.fullExplanation.replace(/[，。、；：,.!?;:\s]+/g, ' ').split(/\s+/).filter(w => w.length > 1);
+            const overlap = explWords.filter(w => summaryWords.has(w)).length;
+            // Only show if less than 60% of explanation words overlap with visible summary
+            if (explWords.length > 10 && overlap / explWords.length < 0.6) {
+              novelExplanation = parsed.fullExplanation;
+            }
+          }
+        }
+        return (
+          <div className="space-y-2">
+            <div className="rounded-xl border border-emerald-200/50 bg-emerald-50/20 px-4 py-3 dark:border-emerald-800/30 dark:bg-emerald-950/15">
+              <div className="mb-2 flex items-center gap-2">
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-xs font-bold text-white dark:bg-emerald-600">1</span>
+                <span className="text-sm font-bold text-emerald-700 dark:text-emerald-300">核心意思</span>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                {parsed.mainSummary}
+              </p>
+              {parsed.logicRelation ? (
+                <div className="mt-2 flex items-center gap-2 border-t border-emerald-200/30 pt-2 dark:border-emerald-800/20">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">逻辑关系</span>
+                  <span className="inline-flex items-center rounded-full border border-emerald-200/60 bg-white/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-emerald-300">
+                    {parsed.logicRelation}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+            {novelExplanation ? (
+              <details className="group">
+                <summary className="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 select-none">
+                  展开详细说明
+                </summary>
+                <div className="mt-2 rounded-lg border border-slate-200/40 bg-white/60 px-3 py-2 text-sm leading-relaxed text-slate-700 dark:border-white/10 dark:bg-slate-900/40 dark:text-slate-300">
+                  <MarkdownContent content={boldGrammarTerms(novelExplanation)} />
+                </div>
+              </details>
+            ) : null}
+          </div>
+        );
+      }
+    }
+    // Fallback: existing markdown card
     return (
       <div className="close-read-summary-card">
         <MarkdownContent content={boldGrammarTerms(beautified)} />
@@ -1432,6 +1701,48 @@ function SectionContent({
   }
 
   if (isIeltsReadingSection(section.title)) {
+    // Stepwise: try structured IELTS reading cards first
+    if (stepwiseKind === 'ieltsReadingFocus') {
+      const fields = parseStepwiseIeltsReading(beautified);
+      if (fields) {
+        const ieltsItems: Array<{ label: string; content: string; color: string; badgeColor: string; kind: 'chips' | 'card' }> = [];
+        if (fields.positioningWords) ieltsItems.push({ label: '定位词', content: fields.positioningWords, color: 'border-indigo-200/50 bg-indigo-50/20 dark:border-indigo-800/30 dark:bg-indigo-950/15', badgeColor: 'bg-indigo-500 dark:bg-indigo-600', kind: 'chips' });
+        if (fields.synonymHints) ieltsItems.push({ label: '可能同义替换', content: fields.synonymHints, color: 'border-indigo-200/50 bg-indigo-50/20 dark:border-indigo-800/30 dark:bg-indigo-950/15', badgeColor: 'bg-indigo-500 dark:bg-indigo-600', kind: 'card' });
+        if (fields.easyMistakes) ieltsItems.push({ label: '容易误读点', content: fields.easyMistakes, color: 'border-amber-300/60 bg-amber-50/30 dark:border-amber-800/40 dark:bg-amber-950/15', badgeColor: 'bg-amber-500 dark:bg-amber-600', kind: 'card' });
+        if (fields.questionTypes) ieltsItems.push({ label: '可能对应题型', content: fields.questionTypes, color: 'border-slate-200/50 bg-white/60 dark:border-white/10 dark:bg-slate-900/20', badgeColor: 'bg-slate-500 dark:bg-slate-600', kind: 'chips' });
+        if (fields.traps) ieltsItems.push({ label: '判断陷阱', content: fields.traps, color: 'border-red-200/50 bg-red-50/20 dark:border-red-800/30 dark:bg-red-950/15', badgeColor: 'bg-red-500 dark:bg-red-600', kind: 'card' });
+        if (fields.examinerApproach) ieltsItems.push({ label: '出题人可能怎么考', content: fields.examinerApproach, color: 'border-slate-200/50 bg-white/60 dark:border-white/10 dark:bg-slate-900/20', badgeColor: 'bg-slate-500 dark:bg-slate-600', kind: 'card' });
+
+        return (
+          <div className="space-y-2">
+            {ieltsItems.map((item, idx) => (
+              <div key={item.label} className={`rounded-xl border px-4 py-3 ${item.color}`}>
+                <div className="mb-2 flex items-center gap-2">
+                  <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white ${item.badgeColor}`}>
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{item.label}</span>
+                </div>
+                {item.kind === 'chips' ? (
+                  <div className="stepwise-ielts-chips">
+                    {item.content.split(/[,，、;；/]\s*/).map((w, i) => (
+                      <span key={i} className="inline-flex items-center rounded-full border border-slate-200/60 bg-white/60 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300">
+                        {w.trim()}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    <MarkdownContent content={boldGrammarTerms(item.content)} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      }
+    }
+    // Fallback: existing labeled blocks parser
     const ieltsBlocks = parseIeltsLabeledBlocks(beautified);
     if (ieltsBlocks) {
       return (
@@ -1454,6 +1765,165 @@ function SectionContent({
   }
 
   if (isWritingStyleSection(section.title)) {
+    // Stepwise: writing transfer expression cards
+    if (stepwiseKind === 'writingTransfer') {
+      const cards = parseStepwiseWritingExpressions(beautified);
+      if (cards && cards.length > 0) {
+        return (
+          <div className="space-y-2">
+            {cards.map((card, idx) => (
+              <div
+                key={`wx-${idx}`}
+                className="w-full rounded-xl border border-rose-200/50 bg-rose-50/20 px-4 py-3 dark:border-rose-800/30 dark:bg-rose-950/15"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-xs font-bold text-white dark:bg-rose-600">
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-bold text-rose-700 dark:text-rose-300 truncate">
+                    {card.transferable || card.expression?.slice(0, 60) || `表达 ${idx + 1}`}
+                  </span>
+                </div>
+                {card.expression ? (
+                  <div className="rounded-md border border-slate-200/40 bg-white/60 px-3 py-2 font-mono text-sm leading-relaxed text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100">
+                    <span className="block text-xs font-semibold text-slate-400 dark:text-slate-500 mb-0.5">原文表达</span>
+                    {card.expression}
+                  </div>
+                ) : null}
+                <div className="mt-2 space-y-1.5">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+                    {card.meaningCn ? (
+                      <span className="text-slate-600 dark:text-slate-400">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">中文含义：</span>
+                        {card.meaningCn}
+                      </span>
+                    ) : null}
+                    {card.task ? (
+                      <span className="text-slate-600 dark:text-slate-400">
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">适合 Task：</span>
+                        {card.task}
+                      </span>
+                    ) : null}
+                  </div>
+                  {card.topics.length > 0 ? (
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">适合话题：</span>
+                      <div className="flex flex-wrap gap-1">
+                        {card.topics.map((t, i) => (
+                          <span key={i} className="inline-flex items-center rounded-full border border-rose-200/50 bg-rose-50/40 px-2 py-0.5 text-xs font-medium text-rose-700 dark:border-rose-800/30 dark:bg-rose-950/20 dark:text-rose-300">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {card.func ? (
+                    <div className="text-xs leading-relaxed">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">表达功能：</span>
+                      <span className="text-slate-600 dark:text-slate-400">{card.func}</span>
+                    </div>
+                  ) : null}
+                  {card.transferable ? (
+                    <div className="mt-1.5 rounded-md border border-rose-200/40 bg-white/70 px-3 py-2 font-mono text-sm leading-relaxed text-slate-800 dark:border-rose-800/25 dark:bg-slate-900/50 dark:text-slate-200">
+                      <span className="block text-xs font-semibold text-rose-600 dark:text-rose-400 mb-0.5">可迁移写法</span>
+                      {card.transferable}
+                    </div>
+                  ) : null}
+                  {card.example ? (
+                    <div className="text-xs leading-relaxed italic text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold not-italic text-slate-600 dark:text-slate-300">IELTS 写作例句：</span>
+                      {card.example}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+    }
+
+    // Stepwise: sentence template code-like cards
+    if (stepwiseKind === 'sentenceTemplates') {
+      const tmpls = parseStepwiseTemplates(beautified);
+      if (tmpls && tmpls.length > 0) {
+        return (
+          <div className="space-y-2">
+            {tmpls.map((t, idx) => (
+              <div
+                key={`st-${idx}`}
+                className="w-full rounded-xl border border-slate-300/60 bg-slate-50/40 px-4 py-3 dark:border-slate-700/40 dark:bg-slate-900/25"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-500 text-xs font-bold text-white dark:bg-slate-600">
+                    {idx + 1}
+                  </span>
+                  <span className="text-sm font-bold text-slate-700 dark:text-slate-300">句式模板</span>
+                </div>
+                {t.template ? (
+                  <div className="rounded-md border border-slate-300/50 bg-slate-100/70 px-3 py-2 font-mono text-sm leading-relaxed text-slate-900 dark:border-slate-600/30 dark:bg-slate-800/50 dark:text-slate-100">
+                    {t.template}
+                  </div>
+                ) : null}
+                <div className="mt-2 space-y-1 text-xs">
+                  {t.func ? (
+                    <div className="leading-relaxed">
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">功能说明：</span>
+                      <span className="text-slate-600 dark:text-slate-400">{t.func}</span>
+                    </div>
+                  ) : null}
+                  {t.example ? (
+                    <div className="leading-relaxed italic text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold not-italic text-slate-600 dark:text-slate-300">例句：</span>
+                      {t.example}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }
+    }
+
+    // Stepwise: writing demonstrations by topic
+    if (stepwiseKind === 'writingDemonstrations') {
+      const demos = parseStepwiseWritingDemos(beautified);
+      if (demos && demos.length > 0) {
+        return (
+          <div className="space-y-2">
+            {demos.map((d, idx) => (
+              <div
+                key={`wd-${idx}`}
+                className="w-full rounded-xl border border-amber-200/50 bg-amber-50/20 px-4 py-3 dark:border-amber-800/30 dark:bg-amber-950/15"
+              >
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white dark:bg-amber-600">
+                    {idx + 1}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-amber-200/50 bg-amber-100/50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800/30 dark:bg-amber-950/30 dark:text-amber-300">
+                    {d.topic || '写作示范'}
+                  </span>
+                </div>
+                {d.sentence ? (
+                  <div className="rounded-md border border-slate-200/40 bg-white/60 px-3 py-2 font-mono text-sm leading-relaxed text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100">
+                    {d.sentence}
+                  </div>
+                ) : null}
+                {d.context ? (
+                  <div className="mt-1.5 text-xs leading-relaxed">
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">适用场景：</span>
+                    <span className="text-slate-500 dark:text-slate-400">{d.context}</span>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        );
+      }
+    }
+
+    // Fallback: original parsers
     const exprBlocks = parseWritingExpressionBlocks(beautified);
     if (exprBlocks?.length) {
       return (
@@ -1573,6 +2043,140 @@ function SectionContent({
   }
 
   if (isDetailBreakdownSection(section.title)) {
+    // Stepwise: try structured grammar breakdown sub-cards first
+    if (stepwiseKind === 'grammarBreakdown') {
+      const subs = parseStepwiseDetailBreakdown(beautified);
+      if (subs && subs.length >= 2) {
+        const badgeColors: Record<string, string> = {
+          '关键词组': 'bg-violet-500 dark:bg-violet-600',
+          '语法结构': 'bg-blue-500 dark:bg-blue-600',
+          '修饰关系': 'bg-purple-500 dark:bg-purple-600',
+          '指代关系': 'bg-cyan-500 dark:bg-cyan-600',
+          '逻辑关系': 'bg-orange-500 dark:bg-orange-600',
+          '容易误读点': 'bg-red-500 dark:bg-red-600',
+          '阅读处理建议': 'bg-emerald-500 dark:bg-emerald-600',
+        };
+        return (
+          <div className="space-y-2">
+            {subs.map((sub, idx) => {
+              const badge = badgeColors[sub.category] || 'bg-slate-500 dark:bg-slate-600';
+              const lines = sub.content.split(/\r?\n/).filter((l) => l.trim());
+
+              // Parse fields: split on label：value patterns
+              const fields: Array<{ label: string; value: string; isEnglish: boolean }> = [];
+              let currentLabel = '';
+              let currentValue: string[] = [];
+              const labelRe = /^(?:[-*]\s*)?(?:\*{1,2})?([^：:]{1,30})(?:\*{1,2})?\s*[：:]\s*(.*)$/;
+
+              for (const line of lines) {
+                const m = line.trim().match(labelRe);
+                if (m && !/^(?:https?|ftp):/i.test(line.trim())) {
+                  if (currentLabel) {
+                    fields.push({ label: currentLabel, value: currentValue.join('\n').trim(), isEnglish: /^[A-Za-z]/.test(currentValue.join('').trim()) });
+                  }
+                  currentLabel = m[1]!.replace(/\*{1,2}/g, '').trim();
+                  currentValue = m[2]!.trim() ? [m[2]!.trim()] : [];
+                } else if (currentLabel) {
+                  currentValue.push(line);
+                }
+              }
+              if (currentLabel && currentValue.join('\n').trim()) {
+                fields.push({ label: currentLabel, value: currentValue.join('\n').trim(), isEnglish: /^[A-Za-z]/.test(currentValue.join('').trim()) });
+              }
+
+              // Special rendering for 阅读处理建议: step cards
+              if (sub.category === '阅读处理建议') {
+                const steps: Array<{ num: string; title: string; detail: string }> = [];
+                const stepRe = /^(?:[-*]\s*)?(\d+)[.)、．]\s*(.+)$/;
+                for (const line of lines) {
+                  const sm = line.trim().match(stepRe);
+                  if (sm) {
+                    const num = sm[1]!;
+                    const rest = sm[2]!.trim();
+                    // Split title from detail on first Chinese punctuation or colon
+                    const detailSplit = rest.split(/[：:，。；]/, 2);
+                    const title = detailSplit[0]?.trim() || rest;
+                    const detail = detailSplit.length > 1 ? rest.slice(detailSplit[0]!.length).replace(/^[：:，。；]\s*/, '').trim() : '';
+                    steps.push({ num, title, detail });
+                  } else if (steps.length > 0 && line.trim()) {
+                    // Append to last step's detail
+                    const last = steps[steps.length - 1]!;
+                    last.detail = last.detail ? last.detail + '；' + line.trim() : line.trim();
+                  }
+                }
+                if (steps.length > 0) {
+                  return (
+                    <div
+                      key={`grammar-${idx}`}
+                      className={`w-full rounded-xl border px-4 py-3 ${sub.colorClass}`}
+                    >
+                      <div className="mb-2 flex items-center gap-2">
+                        <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white ${badge}`}>
+                          {idx + 1}
+                        </span>
+                        <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{sub.category}</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {steps.map((step) => (
+                          <div key={step.num} className="flex gap-2 text-sm leading-relaxed">
+                            <span className="shrink-0 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/70 text-[11px] font-bold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                              {step.num}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="font-semibold text-slate-700 dark:text-slate-300">{step.title}</span>
+                              {step.detail ? (
+                                <span className="text-slate-500 dark:text-slate-400"> — {step.detail}</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+              }
+
+              return (
+                <div
+                  key={`grammar-${idx}`}
+                  className={`w-full rounded-xl border px-4 py-3 ${sub.colorClass}`}
+                >
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white ${badge}`}>
+                      {idx + 1}
+                    </span>
+                    <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{sub.category}</span>
+                  </div>
+                  {fields.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {fields.map((f, fi) => (
+                        <div key={fi} className="text-sm leading-relaxed">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300">{f.label}：</span>
+                          {f.isEnglish ? (
+                            <span className="inline rounded bg-white/60 px-1.5 py-0.5 font-mono text-xs text-slate-800 dark:bg-slate-900/60 dark:text-slate-200">
+                              {f.value}
+                            </span>
+                          ) : (
+                            <span className="text-slate-600 dark:text-slate-400">
+                              <MarkdownContent content={boldGrammarTerms(f.value)} />
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      <MarkdownContent content={boldGrammarTerms(sub.content)} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      }
+    }
+    // Fallback: existing structure parts parser
     const detailItems = parseStructureParts(beautified);
     if (detailItems.length > 0) {
       return (

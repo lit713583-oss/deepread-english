@@ -605,3 +605,15 @@
 
 ### 新发现的问题
 - 
+
+## v0.4.2-r30 Stepwise Ultra-Deep Close Reading（超深度分步精读）
+
+- **原因**：当前 full 深度一大 prompt 一次性输出所有精读内容时，结构不稳定、意群缺失、分析层级不清。
+- **处理**：
+  - 新增 `stepwise` OutputDepth 选项（超深度分步精读 / token 最高）。
+  - 分 4 步独立生成：①句子主干 JSON（复用现有 API）②意群+核心意思+语法拆解 ③雅思阅读+同义替换 ④写作迁移+模板+仿写。
+  - 每个模块独立 prompt，失败不阻塞其他模块。
+  - 意群拆分新增卡片式 UI：英文片段 / 中文意思 / 功能 / 阅读提示 / 逻辑关系。
+  - 分步精读进度条显示各模块状态（绿/黄/红圆点 + 重试按钮）。
+  - 其他 depth（quick/standard/deep/full）保持不变。
+- **保留**：所有现有 depth 模式行为不变；所有现有 Section Hashing / 折叠 / SectionRenderer / Parsing 逻辑不变。

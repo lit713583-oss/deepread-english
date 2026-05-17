@@ -106,7 +106,7 @@ export function DeepReadSentenceToolbar({
         className={`fixed bottom-0 left-0 right-0 z-40 translate-y-0 opacity-100 transition-all duration-300 ${className}`}
       >
         <div className="mx-auto max-w-[1120px] px-4 pb-4">
-          <div className="rounded-2xl border border-slate-300/20 bg-white/70 shadow-2xl backdrop-blur-xl dark:border-slate-600/20 dark:bg-slate-900/70">
+          <div className="squircle rounded-2xl border border-slate-300/20 bg-white/70 shadow-2xl backdrop-blur-xl dark:border-slate-600/20 dark:bg-slate-900/70">
             {/* Selected text preview */}
             {selectedText && (
               <div className="border-b border-slate-200/40 px-4 py-3 dark:border-slate-700/40">

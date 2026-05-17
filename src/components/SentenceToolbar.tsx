@@ -46,7 +46,7 @@ export function SentenceToolbar({
         className={`fixed bottom-0 left-0 right-0 z-40 translate-y-0 opacity-100 transition-all duration-300 ${className}`}
       >
         <div className="mx-auto max-w-[1120px] p-4">
-          <div className="rounded-2xl border border-white/30 bg-gradient-to-r from-white/90 via-white/95 to-slate-50/90 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:from-slate-800/90 dark:via-slate-800/95 dark:to-slate-900/90">
+          <div className="squircle rounded-2xl border border-white/30 bg-gradient-to-r from-white/90 via-white/95 to-slate-50/90 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:from-slate-800/90 dark:via-slate-800/95 dark:to-slate-900/90">
             {/* Selected text preview */}
             {selectedText && (
               <div className="border-b border-white/20 px-6 py-4 dark:border-white/10">

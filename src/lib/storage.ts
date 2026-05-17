@@ -8,6 +8,7 @@ import type {
   ReaderLayoutSettings,
   ReaderNote,
   SentenceNote,
+  StepwiseModuleStatus,
   WordContext,
   Settings,
   TermAnnotation,
@@ -335,6 +336,21 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
   };
 }
 
+function isStepwiseModuleStatus(value: unknown): value is StepwiseModuleStatus {
+  return value === 'idle' || value === 'loading' || value === 'success' || value === 'failed';
+}
+
+function normalizeStepwiseStatus(raw: unknown): SentenceNote['stepwiseStatus'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  return {
+    sentenceStructure: isStepwiseModuleStatus(obj.sentenceStructure) ? obj.sentenceStructure : 'idle',
+    senseCoreGrammar: isStepwiseModuleStatus(obj.senseCoreGrammar) ? obj.senseCoreGrammar : 'idle',
+    ieltsSynonym: isStepwiseModuleStatus(obj.ieltsSynonym) ? obj.ieltsSynonym : 'idle',
+    writingTransferPractice: isStepwiseModuleStatus(obj.writingTransferPractice) ? obj.writingTransferPractice : 'idle',
+  };
+}
+
 function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
   const status =
     note.status === 'mastered' ||
@@ -382,7 +398,8 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
       note.outputDepth === 'quick' ||
       note.outputDepth === 'standard' ||
       note.outputDepth === 'deep' ||
-      note.outputDepth === 'full'
+      note.outputDepth === 'full' ||
+      note.outputDepth === 'stepwise'
         ? note.outputDepth
         : undefined,
     analysisVersion: typeof note.analysisVersion === 'string' ? note.analysisVersion : undefined,
@@ -391,6 +408,20 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
     analysisEditedManually: note.analysisEditedManually === true,
     analysisModel: note.analysisModel,
     analysisProvider: note.analysisProvider,
+    sentenceStructure: note.sentenceStructure,
+    sentenceStructureStatus:
+      note.sentenceStructureStatus === 'loading' ||
+      note.sentenceStructureStatus === 'success' ||
+      note.sentenceStructureStatus === 'failed' ||
+      note.sentenceStructureStatus === 'idle'
+        ? note.sentenceStructureStatus
+        : note.sentenceStructure
+          ? 'success'
+          : undefined,
+    sentenceStructureError: typeof note.sentenceStructureError === 'string' ? note.sentenceStructureError : undefined,
+    stepwiseSections: note.stepwiseSections && typeof note.stepwiseSections === 'object' ? note.stepwiseSections : undefined,
+    stepwiseStatus: normalizeStepwiseStatus(note.stepwiseStatus),
+    stepwiseErrors: note.stepwiseErrors && typeof note.stepwiseErrors === 'object' ? note.stepwiseErrors as SentenceNote['stepwiseErrors'] : undefined,
     sourceArticleId: note.sourceArticleId ?? '',
     sourceArticleTitle: note.sourceArticleTitle ?? 'Unknown article',
     createdAt: note.createdAt ?? new Date().toISOString(),
@@ -505,7 +536,8 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
     settings?.outputDepth === 'quick' ||
     settings?.outputDepth === 'standard' ||
     settings?.outputDepth === 'deep' ||
-    settings?.outputDepth === 'full'
+    settings?.outputDepth === 'full' ||
+    settings?.outputDepth === 'stepwise'
       ? settings.outputDepth
       : legacyDetailLevelToOutputDepth(closeReadingDetailLevel);
 

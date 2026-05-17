@@ -115,7 +115,8 @@ export type AnalysisPurpose =
   | 'ielts_reading_writing_coach'
   | 'custom_note';
 
-export type OutputDepth = 'quick' | 'standard' | 'deep' | 'full';
+export type OutputDepth = 'quick' | 'standard' | 'deep' | 'full' | 'stepwise';
+export type SentenceStructureStatus = 'idle' | 'loading' | 'success' | 'failed';
 
 /** 全局 UI 字号（html rem 基准）；正文另见 fontSize */
 export type GlobalFontSize = 'small' | 'medium' | 'large' | 'extraLarge';
@@ -180,6 +181,14 @@ export type SentenceNote = {
   analysisEditedManually?: boolean;
   analysisModel?: string;
   analysisProvider?: string;
+  /** AI 输出的 sentenceStructure JSON — 优先于 markdown regex fallback */
+  sentenceStructure?: SentenceStructure;
+  sentenceStructureStatus?: SentenceStructureStatus;
+  sentenceStructureError?: string;
+  /** 超深度分步精读模块数据 */
+  stepwiseSections?: StepwiseSectionData;
+  stepwiseStatus?: StepwiseStatus;
+  stepwiseErrors?: StepwiseErrors;
   translation?: string;
   localTranslationHint?: string;
   sourceArticleId: string;
@@ -255,6 +264,92 @@ export interface VocabItem {
   example?: string;
 }
 
+/** Single part within a sentence-structure analysis (AI JSON output). */
+export interface SentenceStructurePart {
+  label: string;
+  kind: 'subject' | 'verb' | 'object' | 'complement' | 'clause' | 'modifier' | 'adverbial' | 'attributive' | 'other';
+  text: string;
+}
+
+export interface SentenceStructureClause {
+  type: string;
+  text: string;
+  function: string;
+}
+
+export interface SentenceStructureModifier {
+  type: string;
+  text: string;
+  function: string;
+}
+
+/** AI sentence-structure JSON block — preferred rendering source for 句子主干. */
+export interface SentenceStructure {
+  fullCore: string;
+  subject?: string;
+  predicate?: string;
+  object?: string;
+  predicative?: string;
+  complement?: string;
+  realSubject?: string;
+  clauses?: SentenceStructureClause[];
+  modifiers?: SentenceStructureModifier[];
+  /** Legacy r24-r26 fenced JSON shape. Kept for old saved notes and pasted analysis. */
+  parts?: SentenceStructurePart[];
+  notes?: string;
+}
+
+// ==================== Stepwise Close Reading Types ====================
+
+export type StepwiseModuleKey =
+  | 'senseGroups'
+  | 'coreMeaning'
+  | 'grammarBreakdown'
+  | 'ieltsReadingFocus'
+  | 'synonymReplacements'
+  | 'writingTransfer'
+  | 'sentenceTemplates'
+  | 'writingDemonstrations'
+  | 'practiceTask';
+
+export type StepwiseModuleStatus = 'idle' | 'loading' | 'success' | 'failed';
+
+export interface SenseGroup {
+  englishFragment: string;
+  chineseMeaning: string;
+  function: string;
+  readingTip: string;
+  logicRelation?: string;
+}
+
+export interface StepwiseSectionData {
+  /** Raw markdown for each module. Sense groups also have parsed structured form. */
+  senseGroupsMarkdown?: string;
+  senseGroups?: SenseGroup[];
+  coreMeaningMarkdown?: string;
+  grammarBreakdownMarkdown?: string;
+  ieltsReadingFocusMarkdown?: string;
+  synonymReplacementsMarkdown?: string;
+  writingTransferMarkdown?: string;
+  sentenceTemplatesMarkdown?: string;
+  writingDemonstrationsMarkdown?: string;
+  practiceTaskMarkdown?: string;
+}
+
+export interface StepwiseStatus {
+  sentenceStructure: StepwiseModuleStatus;
+  senseCoreGrammar: StepwiseModuleStatus;
+  ieltsSynonym: StepwiseModuleStatus;
+  writingTransferPractice: StepwiseModuleStatus;
+}
+
+export interface StepwiseErrors {
+  sentenceStructure?: string;
+  senseCoreGrammar?: string;
+  ieltsSynonym?: string;
+  writingTransferPractice?: string;
+}
+
 export interface SentenceAnalysis {
   // Basic info
   id: string;
@@ -277,6 +372,15 @@ export interface SentenceAnalysis {
   collocation?: string; // 短语固定搭配
   logic?: string; // 句间逻辑
   examTips?: string; // 阅读应试点/考试提示
+  /** AI 输出的 sentenceStructure JSON — preferred over regex parsing */
+  sentenceStructure?: SentenceStructure;
+  sentenceStructureStatus?: SentenceStructureStatus;
+  sentenceStructureError?: string;
+
+  // Stepwise sections
+  stepwiseSections?: StepwiseSectionData;
+  stepwiseStatus?: StepwiseStatus;
+  stepwiseErrors?: StepwiseErrors;
 
   // AI metadata
   analysisPurpose?: AnalysisPurpose;

@@ -1648,3 +1648,442 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 结论：通过
 - 是否建议打 tag：建议
 - 备注：Current Sentence 文内标注（Bold + 四色高亮）完整可用，渲染路径与正文同步。数据结构 noteType/styleType/highlightColor 统一。
+
+## v0.4.2-r22 Highlight Inline Style Hotfix（手动测试）
+
+### 高亮视觉渲染
+- [x] 黄色高亮显示
+  - 结果：通过
+  - 问题：无
+- [x] 绿色高亮显示
+  - 结果：通过
+  - 问题：无
+- [x] 粉色高亮显示
+  - 结果：通过
+  - 问题：无
+- [x] 蓝色高亮显示
+  - 结果：通过
+  - 问题：无
+
+### 高亮同步
+- [x] Current Sentence 高亮同步
+  - 结果：通过
+  - 问题：无
+- [x] 中间正文高亮同步
+  - 结果：通过
+  - 问题：无
+- [x] 短语高亮同步
+  - 结果：通过
+  - 问题：无
+
+### 高亮交互
+- [x] 同色高亮 toggle 删除
+  - 结果：通过
+  - 问题：无
+- [x] Bold + Highlight 共存
+  - 结果：通过
+  - 问题：无
+- [x] 取消 Bold 不影响 Highlight
+  - 结果：通过
+  - 问题：无
+- [x] 取消 Highlight 不影响 Bold
+  - 结果：通过
+  - 问题：无
+- [x] 同一个词不同位置可分别标注
+  - 结果：通过
+  - 问题：无
+
+### 持久化与跨句子
+- [x] 非 active 句子高亮仍显示
+  - 结果：通过
+  - 问题：无
+- [x] 切换文章后高亮保留
+  - 结果：通过
+  - 问题：无
+- [x] 刷新后高亮保留
+  - 结果：通过
+  - 问题：无
+
+### 回归
+- [x] Console debug log 是否清理
+  - 结果：通过
+  - 问题：无
+- [x] 切换句子关闭旧 popover
+  - 结果：通过
+  - 问题：无
+- [x] AI 后台生成
+  - 结果：通过
+  - 问题：无
+- [x] 句子操作条单行
+  - 结果：通过
+  - 问题：无
+- [x] 本地查词
+  - 结果：通过
+  - 问题：无
+
+### v0.4.2-r22 验收结论
+- 结论：通过
+- 是否建议打 tag：不建议
+- 下一步：继续处理 AI 句子主干结构化准确性、Reader Tools 字号/可调节性
+- 备注：本轮修复了 Highlight inline style 渲染路径，创建统一 getTokenVisualProps helper，对 highlight note 存在的 token span 直接施加 inline style（backgroundColor / borderRadius / paddingInline）作为渲染保证，Current Sentence 与正文共用同一 helper。Bold 保持 CSS class，Highlight 使用 inline style，两者可共存。全部 19 项测试通过。
+
+## v0.4.2-r23 AI 句子主干组件化 + Close Reading 内容层级（手动测试）
+
+### Reader Tools 字号调节
+- [x] 右侧面板字号随阅读区字号设置放大
+  - 结果：通过
+  - 问题：extraLarge 字号明显变大。
+- [x] 字号变大后右侧布局基本正常
+  - 结果：通过
+  - 问题：无
+
+### 回归
+- [x] 手动高亮同步
+  - 结果：通过
+  - 问题：无
+- [x] 切换句子关闭旧 popover
+  - 结果：通过
+  - 问题：无
+- [x] AI 后台生成
+  - 结果：通过
+  - 问题：无
+- [x] 本地查词
+  - 结果：通过
+  - 问题：无
+- [x] 句子操作条单行
+  - 结果：通过
+  - 问题：无
+
+### 未通过
+- [x] 完整主干只显示一次
+  - 结果：通过
+  - 问题：无
+- [~] 宾语进入结构框
+  - 结果：部分通过
+  - 问题：宾语有时能进入结构框。
+- [ ] 谓语进入结构框
+  - 结果：未通过
+  - 问题：谓语仍退化成普通 markdown 文本。
+- [ ] 补语/表语等进入结构框
+  - 结果：未通过
+  - 问题：补语/表语/从句/修饰成分等仍退化成普通 markdown 文本。
+- [ ] Close Reading 正文阅读层级
+  - 结果：未通过
+  - 问题：全部文字还是差不多粗细，重点看不出来，段落偏挤，strong/bold 几乎没有视觉差异。
+- [ ] 写作迁移卡片视觉
+  - 结果：未通过
+  - 问题：紫色大框太大像海报，内容居中、字号偏大、留白过多，表达功能/适用话题/写作表达没有拆成清楚字段。
+
+### v0.4.2-r23 验收结论
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 下一步：修复 remainingContent 过滤逻辑（使用分号展开行过滤）、补充缺失标签（补语/修饰成分/predicative）、加强 CSS 层级（strong/p/li）、重新设计写作迁移表达卡片
+- 备注：完整主干去重通过。宾语部分通过。谓语/补语/表语/从句仍退化成 markdown，remainingContent 过滤逻辑有结构缺陷。Close Reading 层级和写作卡片仍未达标。
+
+## v0.4.2-r24 Sentence Structure JSON Schema v1 强化（手动测试）
+
+### AI 输出 JSON 稳定性
+- [ ] 重新生成 AI 精读后，`## 2. 句子主干` 下方稳定输出 \`\`\`sentenceStructure JSON 代码块
+  - 结果：未通过
+  - 问题：AI 仍输出 markdown 格式 `主语：xxx`，说明 prompt 约束不够强，AI 未稳定产出 JSON block
+- [ ] 旧 AI 结果（无 JSON block）fallback 正常
+  - 结果：部分通过
+  - 问题：旧结果 fallback 中出现 `谓语：xxx` 等 markdown 文本，无 JSON 可接受但结构行仍显示为普通 markdown
+
+### 前端 JSON 提取与渲染
+- [ ] `extractSentenceStructure()` 成功从 AI 输出中提取 JSON 并解析
+  - 结果：未验证（AI 未稳定输出 JSON，无法测试提取路径）
+- [ ] JSON 提取后，markdown 中同类结构行不再重复显示
+  - 结果：未验证
+- [ ] 主语/谓语/宾语/表语/补语/从句/修饰成分全部渲染为统一结构框
+  - 结果：未验证
+- [ ] fullCore 只显示一次
+  - 结果：未验证
+
+### v0.4.2-r24 本轮修复内容
+1. **AI prompt 强化**：在 `## 2. 句子主干` 节增加禁止格式示例（`主语：xxx`、`主语：xxx；谓语：xxx`），明确 JSON 为唯一允许格式
+2. **extractSentenceStructure() 鲁棒性提升**：
+   - 处理 fence 前空格变体（\`\`\` sentenceStructure）
+   - 修复 JSON 尾逗号（AI 常见错误）
+   - 去除 `boldGrammarTerms` 可能注入的 `**` 标记
+3. **remainingContent 激进过滤**：过滤前先 strip `**` 标记，防止 `**修饰成分**：xxx` 泄漏为 markdown
+4. **parseStructureParts fallback**：匹配前先 strip `**` 标记，确保 fallback 路径也能识别被 `boldGrammarTerms` 加粗的标签
+
+### v0.4.2-r24 验收结论
+- 结论：未通过（代码层面修复完成，AI prompt 强化后等待人工重新生成验证）
+- 是否建议打 tag：不建议
+- 下一步：人工重新生成 AI 精读，验证 AI 是否稳定输出 \`\`\`sentenceStructure JSON 代码块
+- 备注：如果 AI 仍不稳定输出 JSON，可能需要进一步强化 prompt（如 few-shot 示例、更激进的禁止措辞）或在非 JSON 路径也强化结构行屏蔽
+
+## v0.4.2-r25 Sentence Structure JSON Schema v1 第二轮修复（手动测试）
+
+### 第一轮 r24 回顾
+
+r24 修复了 prompt 强化、extractSentenceStructure 鲁棒性、remainingContent 过滤和 parseStructureParts fallback。人工重新生成后测试结果：
+
+### 通过 / 部分通过
+- [x] JSON 不直接暴露给用户
+  - 结果：通过
+  - 问题：JSON 代码块没有被渲染为用户可见文本
+- [x] 完整主干只显示一次
+  - 结果：通过
+  - 问题：fullCore 只在结构区域顶部显示一次
+- [~] 谓语 / 宾语 / 表语进入结构框
+  - 结果：部分通过
+  - 问题：部分成分进入结构框，但不是全部稳定拆分
+- [~] 旧结果 fallback 不崩溃
+  - 结果：通过或待复测
+  - 问题：无 JSON 的旧结果仍可正常渲染
+
+### 未通过
+- [ ] 新生成结果仍出现 markdown 结构行
+  - 结果：未通过
+  - 问题："主语：People" 等结构行仍泄漏到 UI，说明 remainingContent 过滤未生效
+- [ ] sentenceStructure JSON renderer 诊断日志缺失
+  - 结果：未通过 / 待补充
+  - 问题：控制台无任何 sentenceStructure 相关日志，无法确认 foundFence / parseOk / renderer / parts
+- [ ] 仿写区 React DOM nesting warning
+  - 结果：未通过
+  - 问题：WritingPracticeBlock 中 `<p>` 内嵌 `<MarkdownContent />`（输出 `<div>` + `<p>`），触发 "`<p>` cannot be a descendant of `<p>`" 和 "`<p>` cannot contain a nested `<div>`" warning
+
+### v0.4.2-r25 本轮修复内容
+1. **remainingContent 激进策略**：当 sentenceStructure JSON parse 成功时，不再逐行过滤 beautified markdown，改为只保留 notes + 解释行，其余 markdown 全部丢弃。从根源杜绝结构行泄漏。
+2. **DEV-only 诊断日志**：在 extractSentenceStructure() 和 SectionContent 中增加 `import.meta.env.DEV` 下 console.log，输出 foundFence / parseOk / renderer / parts / removedMarkdownStructureLines。
+3. **WritingPracticeBlock DOM 修复**：将承载 `<MarkdownContent />` 的 `<p>` 改为 `<div>`，消除 React DOM nesting warning。
+
+### v0.4.2-r25 验收结论
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+- 备注：代码层面 remainingContent 激进过滤 + DEV 日志已实现，但 AI 新生成结果 foundFence: false，renderer 仍走 markdown-fallback。根因在 AI prompt 未强制产出 JSON fence，或 fence 在 pipeline 中途丢失。
+
+### v0.4.2-r25 人工验收结果
+
+- [x] 完整主干只显示一次：通过
+- [x] JSON 不直接暴露给用户：通过
+- [x] 仿写区 DOM nesting warning 消失：通过
+- [x] 旧结果 fallback 不崩溃：通过
+- [~] 谓语 / 宾语 / 表语进入结构框：部分通过
+- [ ] 新生成 AI 精读 foundFence: false：未通过
+- [ ] renderer 仍是 markdown-fallback：未通过
+- [ ] 新生成结果仍出现 "主语：basic health / 谓语：is seen as" markdown 结构行：未通过
+- [ ] Sentence Structure JSON Schema v1 未真正接管：未通过
+- [ ] 仿写区层级划分消失：未通过
+
+结论：未通过。不建议打包。不建议打 tag。
+
+---
+
+## v0.4.2-r26 Sentence Structure 数据流重构 + 全链路诊断（手动测试）
+
+### r25 根因分析
+
+控制台日志 `[SentenceStructure] foundFence: false` 说明 AI 原始输出中根本没有 \`\`\`sentenceStructure JSON fenced code block。问题可能在三个环节：
+1. AI prompt 未强制产出 JSON fence
+2. analysisFormatter / section splitter 中途剥离了 fence
+3. DeepReadAnalysisCard 只在 section.content 中查找 JSON
+
+### r26 修复内容
+
+1. **全链路 DEV 诊断日志**：在 ai.ts raw 层、Reader.tsx sanitize 后、analysisFormatter toViewSections 后、DeepReadAnalysisCard SectionContent 中全部加入 DEV-only console.log
+2. **数据流重构**：将 extractSentenceStructure 提升到 ai.ts 原始响应层，提取成功后写入 SentenceNote / SentenceAnalysis.sentenceStructure 字段，前端不再仅依赖 section.content
+3. **DeepReadAnalysisCard 优先级调整**：`data.sentenceStructure` → section.content JSON → regex fallback
+4. **AI prompt 再次强化**：增加更严厉的 JSON fence 强制要求、X/Y problem 示范禁止
+5. **WritingPracticeBlock 层级恢复**：保持 div 包裹 MarkdownContent，增加视觉分区
+
+### v0.4.2-r26 验收结论
+- 结论：未通过
+- 是否建议打 tag：不建议
+- 是否建议打包：不建议
+
+### v0.4.2-r26 人工验收结果
+
+- [x] JSON 不直接暴露给用户：通过
+- [x] 仿写区 DOM nesting warning 消失：通过
+- [x] 旧结果 fallback 不崩：通过
+- [ ] AI raw hasSentenceStructureFence: false：未通过
+- [ ] sanitized hasSentenceStructureFence: false：未通过
+- [ ] formatted hasSentenceStructureFence: false：未通过
+- [ ] renderer: markdown-fallback：未通过
+- [ ] 新生成结果仍显示“主语：It / 谓语：is accepted”：未通过
+- [ ] Sentence Structure JSON Schema v1 未真正接管：未通过
+- [ ] 仿写区层级划分变弱：未通过
+
+结论：本轮不能标记通过。不建议打包。不建议打 tag。下一步不要继续修 fallback parser，应改为独立 Sentence Structure JSON API。
+
+---
+
+## v0.4.2-r27 独立 Sentence Structure JSON API v1（代码修复）
+
+### 修复方向
+
+不再要求普通 Close Reading markdown 同时输出 sentenceStructure fenced JSON。句子主干改为独立 API 请求，成功后写入 `SentenceNote.sentenceStructure`，`DeepReadAnalysisCard` 只在结构 section 使用该 prop 渲染。
+
+### 本轮修复内容
+
+1. **新增独立结构生成函数**：`generateSentenceStructure(sentence, articleContext)` 只请求 JSON-only 结果，不要 markdown / code fence / 解释文本。
+2. **新增 v1 JSON schema 解析**：支持 `fullCore / subject / predicate / object / predicative / complement / realSubject / clauses / modifiers / notes`，保留旧 `parts` 字段兼容旧数据。
+3. **Reader 两步生成**：先生成 sentence structure JSON，成功后再生成普通 Close Reading markdown，并把结构 JSON 保存到 `SentenceNote.sentenceStructure`。
+4. **普通 markdown 去结构化**：普通精读 prompt 不再内嵌 sentenceStructure fence 要求，也不再要求输出“主语：/谓语：”结构行。
+5. **渲染优先级修正**：结构 prop 只注入「句子主干」section；若普通 markdown 没有该 section，则自动插入一个合成「句子主干」section，避免结构卡消失或污染其他 section。
+6. **状态保存修复**：显示已保存精读、保存、编辑、清空正文后都保留 `sentenceStructure` 到面板状态。
+7. **仿写区层级恢复**：恢复 Writing Practice 外层 workspace、Task、Template、输入区的视觉分区，同时保持无 `<p>` nesting warning。
+
+### v0.4.2-r27 验收要求
+
+- [ ] 新生成结果不再出现“主语：xxx / 谓语：xxx”普通 markdown
+- [ ] 主语、谓语、宾语、表语、补语、真正主语、从句进入结构框
+- [ ] 完整主干只显示一次
+- [ ] JSON 不显示给用户
+- [ ] `[SentenceStructure] renderer: json`，且 source 为 standalone JSON API prop
+- [ ] 旧结果无 `sentenceStructure` 时才允许 `markdown-fallback`
+- [ ] 仿写区 Task / Template / 输入框层级清晰
+
+### v0.4.2-r27 GLM 空结构响应热修
+
+- 问题：GLM API 在独立 sentence structure 第一步返回 200 但 `message.content` 为空，导致整次 AI 精读直接失败，错误为“glm API 没有返回可用的句子主干结构内容”，后续普通精读和渲染诊断都没有执行。
+- 修复：
+  1. `callChatCompletion()` 兼容 string / content parts / object text 等更多 content 形态。
+  2. 空 content 时输出 DEV-only `[AI empty content]` 诊断，包含 provider / model / taskLabel / finishReason / messageKeys。
+  3. `generateSentenceStructure()` 首次 JSON-only prompt 失败后，自动使用更短的中文 JSON prompt 重试一次。
+  4. 两次结构 API 都失败时，Reader 不再终止整次 AI 精读，而是继续生成普通 Close Reading markdown，并输出 `[SentenceStructure API] failed; continuing close reading without structure JSON.`。
+- 验收重点：重新生成时不应再出现整张卡片“AI 精读失败”；若 GLM 仍不给结构 JSON，console 应出现结构 API warning，普通精读仍可显示。
+
+---
+
+## v0.4.2-r28 Sentence Structure 非阻塞与失败态卡片（代码修复）
+
+### 本轮人工反馈
+
+- GLM-4.6V 下 sentenceStructure 请求连续空响应，`finishReason: length`。
+- 普通 Close Reading 能生成，但句子主干区域完全消失。
+- 两次结构请求串行阻塞普通精读，生成耗时明显变长。
+
+### 修复内容
+
+1. **普通精读与结构生成并行**：`handleAnalyze()` 同时启动普通 Close Reading 和 sentenceStructure，普通精读完成后先显示首屏，不等待结构任务。
+2. **结构任务短超时**：sentenceStructure 使用独立 `AbortController`，10 秒超时，不再拖慢普通精读。
+3. **GLM V 模型兼容策略**：当 provider 为 `glm` 且 model 包含 `V` / vision / vl 时，直接跳过结构 JSON 请求并记录 warning，提示改用普通文本模型（GLM-4.6 / DeepSeek / OpenAI）。
+4. **状态持久化**：`SentenceNote` 增加并保存 `sentenceStructureStatus` 与 `sentenceStructureError`，`storage.normalizeSentenceNote()` 会保留这些字段。
+5. **失败态 UI**：`DeepReadAnalysisCard` 在结构失败时仍插入「句子主干」section，显示“句子主干暂不可用 / 重新生成句子主干”卡片，不显示 markdown 泄漏。
+6. **单独重试**：新增 `handleRetrySentenceStructure()`，只重新生成句子主干，不重新生成整篇 Close Reading。
+
+### v0.4.2-r28 验收要求
+
+- [ ] GLM-4.6V 下普通 AI 精读先生成，不被结构任务明显拖慢。
+- [ ] GLM-4.6V 下句子主干区域显示“暂不可用 / 重新生成句子主干”卡片。
+- [ ] 点击“重新生成句子主干”只调用结构任务，不重新生成普通精读。
+- [ ] 不出现“主语：xxx / 谓语：xxx”普通 markdown 泄漏。
+- [ ] Console 有 `[SentenceStructure API] skipped/failed` 诊断。
+- [ ] 换成普通文本模型后结构成功时仍走 `renderer: json / source: prop`。
+
+### v0.4.2-r28 人工验收结果
+
+**GLM-4.6V (Vision 模型)**
+- [x] 普通 AI 精读先生成，不被结构任务明显拖慢：通过（普通精读速度有改善）
+- [x] sentenceStructure 独立 JSON API 会超时（10 秒）：已知限制
+- [x] 点击"重新生成句子主干"也会失败：已知限制（[SentenceStructure API] retry failed）
+- [x] 结构失败时显示"句子主干暂不可用 / 重新生成句子主干"卡片：通过
+- [x] 无 markdown 结构行泄漏：通过
+
+**GLM-4 (普通文本模型)**
+- [x] sentenceStructure 能成功：通过
+- [x] 句子主干走 JSON / prop 渲染：通过（renderer: json, source: prop）
+- [x] 结构框能显示主语、谓语、真正主语、从句等：通过
+
+**结论**
+- 结构 JSON API 方向：通过
+- GLM-4.6V 容错：通过
+- 独立 JSON API 方向：通过
+- 后续推荐：结构任务不要使用 V/vision 模型，Settings 或 warning 里提示用户使用普通文本模型
+- 是否建议打 tag：建议（结构 JSON API 方向通过，功能完整）
+- 发现剩余问题：结构卡片 UI 密度过低、写作迁移卡片阅读不舒服、仿写区仍可再紧凑
+
+---
+
+## v0.4.2-r29 句子主干 / 写作迁移 / 仿写区 UI 密度优化
+
+### 修复内容
+
+1. **句子主干结构卡片密度提升**
+   - 结构网格 gap 从 `gap-3` 减小到 `gap-2`
+   - 结构卡片 padding 从 `px-3 py-3` 减小到 `px-2.5 py-2`
+   - 完整主干卡片 padding 从 `px-4 py-3` 减小到 `px-3 py-2`
+   - 卡片边框从 `border-2` 改为 `border`（更细）
+   - 文本 line-height 从 `leading-7` 改为 `leading-6`
+   - 卡片间距从 `space-y-4` 改为 `space-y-2.5`
+   - 解释区 `mt-2 pt-2` 改为 `mt-1.5 pt-1.5`
+
+2. **句子主干卡片颜色/视觉减负**
+   - 边框透明度从 `/70` 降低到 `/40`
+   - 背景透明度从 `/50` 降低到 `/20`
+   - 新增 `structureLabelClasses`：label 用颜色区分（sky/violet/emerald/cyan/amber/rose 等），卡片主体保持接近白色
+   - 细节拆解区同步应用同样密度和颜色规则
+
+3. **写作迁移表达卡片重排**
+   - 适合话题和表达功能拆成独立行（不再同一排）
+   - 话题解析为 chip tag 显示（逗号/分号/顿号分隔）
+   - 标签顺序：适合 Task → 适合话题 → 表达功能 → 可迁移表达
+   - 可迁移表达使用 code-like box 突出显示
+   - 卡片整体更紧凑（`px-3 py-2.5` 替代 `px-4 py-3.5`）
+
+4. **仿写区进一步紧凑**
+   - 外层 workspace padding/border 减淡
+   - Task 区和 Template 区垂直间距减小
+   - 输入框和按钮区间距从 `mt-2.5` 改为 `mt-2`
+   - 外层 amber 边框透明度降低
+
+5. **全局 subsection body 行距优化**
+   - `.close-read-subsection-body` lead 从 `leading-8` 改为 `leading-7`，字号从 `text-base` 改为 `text-sm`
+
+### v0.4.2-r29 验收要求
+
+- [ ] 结构卡片不再占满一屏，一屏内能看到更多结构信息
+- [ ] 边框颜色减弱但不同结构类型仍可区分
+- [ ] label 颜色区分有效，卡片主体接近白色
+- [ ] 写作迁移卡片：适合话题和表达功能在不同行
+- [ ] 话题显示为 chip 标签
+- [ ] 可迁移表达在 code-like box 中突出显示
+- [ ] 仿写区整体高度降低
+- [ ] lint / build / test / smoke 通过
+
+## v0.4.2-r30 Stepwise Ultra-Deep Close Reading（新增功能）
+
+### v0.4.2-r30 验收要求
+
+- [ ] Settings 的 Output Depth select 中有"超深度分步精读（token 最高）"选项
+- [ ] 选择 stepwise 深度后触发分步生成，loading 消息显示"第 1/4 步"到"第 4/4 步"
+- [ ] 句子主干结构仍能结构化展示（JSON API 独立请求）
+- [ ] 意群拆分模块出现，每个意群包含英文片段 / 中文意思 / 功能 / 阅读提示
+- [ ] 核心意思自然中文解释，先概括再展开
+- [ ] 语法拆解比旧版更详细，关键词组 / 语法结构 / 修饰关系 / 指代 / 逻辑逐项列出
+- [ ] 雅思阅读重点包含定位词 / 同义替换 / 题型 / 陷阱
+- [ ] 同义替换列表包含原文表达 / 可能替换 / 中文含义 / 作用 / 高频
+- [ ] 写作迁移卡片中适合话题和表达功能分开显示
+- [ ] 仿写区有 Task / Template / 输入框 / 批改按钮
+- [ ] 单个模块失败不影响整张卡片，失败模块显示错误信息 + 重试按钮
+- [ ] 分步精读进度条显示各模块状态（绿色/黄色/红色圆点）
+- [ ] 其他 depth 模式（quick/standard/deep/full）行为不变
+- [ ] 结果刷新后保留
+- [ ] lint / build / test / smoke 通过
+
+### v0.4.2-r30 人工验收结果
+
+- [x] lint / build / test / smoke 全部通过
+- [x] 意群 parser 修复：`extractField` 正则现在支持 list marker 前缀，所有 5 字段正确提取
+- [x] stepwise HTML comments 已过滤：`<!-- stepwise:... -->` 不在 UI 中显示
+- [x] 写仿区 Task/Template 正确解析：`buildPracticePrompt` 新增 stepwise 格式检测
+- [x] 空"其他/精读笔记"section 已过滤：stepwise marker 和 `---` 在 section 解析前清除
+- [x] 句子主干卡片密度已压缩：减小 padding/gap/font-size，去除大色块
+- [x] 其他 depth 模式不变
+- [ ] 留待人工：Settings → 选 stepwise → 触发精读 → 验证 4 模块进度显示 → 验证意群卡片完整 → 验证仿写区正确
+
+### v0.4.2-r30 修复说明
+
+修复了 5 个 P0 UI 问题：
+
+1. **意群字段丢失**：`extractField` 的 regex `(?=\n\*\*|$)` 无法匹配带 `- ` 前缀的字段（如 `- **中文意思**：...`）。改为 `(?=\n(?:[-*]\s*)?\*\*|$)`。
+2. **HTML comment 泄漏**：stepwise 模块 separator `<!-- stepwise:senseCoreGrammar -->` 未被过滤。在 `toViewSections` 增加 strip 步骤。
+3. **仿写区字段错位**：`buildPracticePrompt` 不识别 `**Task**：` / `**Template**：` 格式。新增 stepwise 格式优先检测分支。
+4. **空"其他"section**：`---` separator 行和 stepwise comments 被 section parser 误认为内容。同样在 `toViewSections` 中 strip。
+5. **结构卡密度过大**：精简 padding/gap/字号，去除 `shadow-sm`。

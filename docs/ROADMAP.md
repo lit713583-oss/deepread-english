@@ -1,6 +1,15 @@
 # Roadmap
 
-## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout（当前）
+## v0.4.2-r30 Stepwise Ultra-Deep Close Reading（当前）
+
+- **Stepwise depth 新增**：Settings Output Depth 增加"超深度分步精读（token 最高）"选项。
+- **分步生成**：4 个独立 AI 请求顺序执行：①句子主干 JSON ②意群+核心意思+语法 ③雅思阅读+同义替换 ④写作迁移+模板+仿写。
+- **意群拆分 UI**：新增 `SenseGroup` 卡片式渲染，每卡含英文片段 / 中文意思 / 功能 / 阅读提示 / 逻辑关系。
+- **模块失败容错**：任一模块失败不阻塞其他模块，分步进度条显示各模块状态，提供重试按钮。
+- **兼容性**：其他 depth（quick/standard/deep/full）完整保留，无破坏性变更。
+- **工程**：`APP_VERSION` = `0.4.2-r15-reader-stability`；`package.json` = `0.4.2-alpha.13`。
+
+## v0.4.2-r11 Reader Overlay Hard Non-overlap, Dictionary Popover Readability, Vocabulary Detail Subheader and Grid Layout（已完成）
 
 - **Reader overlay hard non-overlap**：`resolveDockPosition` / `resolveFloatingPosition` 使用 6px 硬 padding + `intersectsAny` 严格碰撞检测。dock 和 popover 互不遮挡正文，打开 popover 不触发 dock 跳动。
 - **Dictionary popover readability**：新增文本清洗函数 `stripLiteralSlashN` / `splitDictionaryLines` / `normalizeDefinitionLines` / `getPrimaryMeaningCn` / `getPrimaryMeaningEn`。主释义卡只显示 1-2 行核心释义，中英释义/定义分区显示，英文定义可折叠。

@@ -95,7 +95,7 @@ export function ComponentShowcase() {
       <PageSection className="pb-32">
         <div className="space-y-8">
           {/* Component Description */}
-          <div className="rounded-2xl border border-white/40 bg-gradient-to-br from-blue-50/50 to-purple-50/50 p-6 dark:border-white/10 dark:from-blue-900/20 dark:to-purple-900/20">
+          <div className="squircle rounded-2xl border border-white/40 bg-gradient-to-br from-blue-50/50 to-purple-50/50 p-6 dark:border-white/10 dark:from-blue-900/20 dark:to-purple-900/20">
             <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white">
               Features Demonstrated
             </h2>
@@ -171,7 +171,7 @@ export function ComponentShowcase() {
           </div>
 
           {/* Notes */}
-          <div className="rounded-2xl border border-white/40 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-6 dark:border-white/10 dark:from-amber-900/20 dark:to-orange-900/20">
+          <div className="squircle rounded-2xl border border-white/40 bg-gradient-to-br from-amber-50/50 to-orange-50/50 p-6 dark:border-white/10 dark:from-amber-900/20 dark:to-orange-900/20">
             <h2 className="mb-3 text-lg font-bold text-slate-900 dark:text-white">
               Implementation Notes
             </h2>

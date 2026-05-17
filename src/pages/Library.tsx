@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Plus, Search, Trash2 } from 'lucide-react';
-import { PageHeader, PageShell } from '../components/PageLayout';
+import { PageHeader, PageShell, SectionPill } from '../components/PageLayout';
 import { DOCUMENT_CATEGORY_LABEL } from '../lib/articleStats';
 import { storage } from '../lib/storage';
 import { mockDocuments } from '../mocks/data';
@@ -122,7 +122,7 @@ export function Library() {
       <PageHeader
         eyebrow="Library"
         title="文档库"
-        description="搜索、筛选并管理本地文章，继续阅读或打开 Reader。"
+        description="搜索、筛选并管理本地文章。主操作只保留一个，卡片底部的重复入口会被降权或移除。"
         action={
           <Link to="/import" className="btn-primary inline-flex items-center gap-2">
             <Plus className="h-4 w-4" />
@@ -131,8 +131,8 @@ export function Library() {
         }
       />
 
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="relative max-w-xl flex-1">
+      <section className="filter-bar lg:grid-cols-[minmax(0,1.5fr)_minmax(140px,0.55fr)_minmax(140px,0.55fr)_minmax(180px,0.7fr)]">
+        <div className="relative min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
@@ -142,42 +142,40 @@ export function Library() {
             className="form-control pl-10"
           />
         </div>
-        <div className="flex flex-wrap gap-3">
-          <select
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value as DocumentCategory | 'all')}
-            className="form-control w-auto min-w-[140px]"
-          >
-            <option value="all">全部分类</option>
-            {(Object.keys(DOCUMENT_CATEGORY_LABEL) as DocumentCategory[]).map((key) => (
-              <option key={key} value={key}>
-                {DOCUMENT_CATEGORY_LABEL[key]}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={tagFilter}
-            onChange={(event) => setTagFilter(event.target.value)}
-            placeholder="标签筛选"
-            className="form-control w-auto min-w-[140px]"
-          />
-          <select
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as LibrarySort)}
-            className="form-control w-auto min-w-[180px]"
-          >
-            <option value="opened">最近打开</option>
-            <option value="added">最近添加</option>
-            <option value="title">标题</option>
-            <option value="progress">阅读进度</option>
-          </select>
-        </div>
-      </div>
+        <select
+          value={categoryFilter}
+          onChange={(event) => setCategoryFilter(event.target.value as DocumentCategory | 'all')}
+          className="form-control min-w-0"
+        >
+          <option value="all">全部分类</option>
+          {(Object.keys(DOCUMENT_CATEGORY_LABEL) as DocumentCategory[]).map((key) => (
+            <option key={key} value={key}>
+              {DOCUMENT_CATEGORY_LABEL[key]}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          value={tagFilter}
+          onChange={(event) => setTagFilter(event.target.value)}
+          placeholder="标签筛选"
+          className="form-control min-w-0"
+        />
+        <select
+          value={sortBy}
+          onChange={(event) => setSortBy(event.target.value as LibrarySort)}
+          className="form-control min-w-0"
+        >
+          <option value="opened">最近打开</option>
+          <option value="added">最近添加</option>
+          <option value="title">标题</option>
+          <option value="progress">阅读进度</option>
+        </select>
+      </section>
 
       {sorted.length === 0 ? (
         <div className="surface-card py-16 text-center text-slate-600 dark:text-slate-300">
-          <p className="mb-4 text-lg font-medium text-slate-900 dark:text-slate-50">暂无符合条件的文档</p>
+          <p className="mb-4 text-lg font-medium text-slate-950 dark:text-slate-50">暂无符合条件的文档</p>
           <p className="mb-6 text-sm">去导入一篇英文文章，或调整筛选条件。</p>
           <Link to="/import" className="btn-primary inline-flex items-center gap-2">
             <Plus className="h-4 w-4" />
@@ -185,7 +183,7 @@ export function Library() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {sorted.map((article) => {
             const cat = normalizeCategoryValue(article.category);
             const progress = article.readingProgress ?? 0;
@@ -193,16 +191,10 @@ export function Library() {
             return (
               <div key={article.id} className="surface-card flex flex-col p-5">
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-lg font-semibold text-slate-900 dark:text-slate-50">{article.title}</h3>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="subtle-badge mr-2">{DOCUMENT_CATEGORY_LABEL[cat]}</span>
-                    {article.tags && article.tags.length > 0 ? (
-                      <span>{article.tags.join(' · ')}</span>
-                    ) : (
-                      <span>无标签</span>
-                    )}
-                  </p>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                  <SectionPill>{DOCUMENT_CATEGORY_LABEL[cat]}</SectionPill>
+                  <h3 className="mt-3 truncate text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">{article.title}</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300 line-clamp-2">{article.preview}</p>
+                  <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-slate-600 dark:text-slate-300">
                     <div>
                       <dt className="text-slate-400 dark:text-slate-500">词数</dt>
                       <dd>{article.wordCount ?? '—'}</dd>
@@ -219,23 +211,19 @@ export function Library() {
                       <dt className="text-slate-400 dark:text-slate-500">最近打开</dt>
                       <dd>{article.lastOpenedAt ? new Date(article.lastOpenedAt).toLocaleString('zh-CN') : '—'}</dd>
                     </div>
-                    <div className="col-span-2">
-                      <dt className="text-slate-400 dark:text-slate-500">创建时间</dt>
-                      <dd>{article.createdAt ? new Date(article.createdAt).toLocaleString('zh-CN') : '—'}</dd>
-                    </div>
                   </dl>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-200/80 pt-4 dark:border-white/10">
+                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-4 dark:border-white/10">
                   <button type="button" onClick={() => continueReading(article)} className="btn-primary flex-1 py-2 text-sm">
                     继续阅读
                   </button>
                   <button
                     type="button"
                     onClick={() => openReader(article.id)}
-                    className="btn-secondary inline-flex flex-1 items-center justify-center gap-1 py-2 text-sm"
+                    className="btn-ghost inline-flex items-center gap-1 py-2 text-sm"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
-                    Reader
+                    打开 Reader
                   </button>
                   <button
                     type="button"
