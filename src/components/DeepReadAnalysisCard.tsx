@@ -27,6 +27,7 @@ import { groupAnalysisViewSections } from '../lib/analysisHierarchy';
 import type { AnalysisModuleGroupId } from '../lib/analysisHierarchy';
 import {
   beautifySubheadingsInContent,
+  boldGrammarTerms,
   formatAnalysisMarkdown,
   normalizeInput,
   normalizeRawAnalysisForParsing,
@@ -332,7 +333,7 @@ function parseStructureParts(content: string): StructurePart[] {
 }
 
 function isStructureSection(title: string) {
-  return /句子主干|主谓宾|句子结构|语法结构|语法结构剖析|长难句分层|细节拆解|修饰成分|从句|非谓语|定语|状语|同位语|补足语|表语|宾语|谓语|主语/i.test(
+  return /句子主干|主谓宾|句子结构|语法结构|语法结构剖析|长难句分层|修饰成分|从句|非谓语|定语|状语|同位语|补足语|表语|宾语|谓语|主语/i.test(
     title,
   );
 }
@@ -464,25 +465,49 @@ function parseWritingExpressionBlocks(content: string): Array<{
     /^(?:[-*]\s*)?(表达功能|适合\s*Task\s*\d*|适合话题|表达)\s*[:：]\s*(.+)$/i;
 
   const flush = () => {
-    if (cur.func || cur.expression) {
+    if (cur.func || cur.expression || cur.misc.length > 0) {
       blocks.push({ ...cur, misc: cur.misc.join('\n').trim() });
     }
     cur = { func: '', task: '', topic: '', expression: '', misc: [] };
   };
 
+  const preambleLines: string[] = [];
+
   for (const line of content.split(/\r?\n/)) {
     const t = line.trim();
-    if (!t) { flush(); continue; }
     const m = t.match(re);
-    if (!m) { cur.misc.push(line); continue; }
-    const label = m[1]!.trim();
-    const body = m[2]!.trim();
-    if (/表达功能/i.test(label)) { if (cur.func || cur.expression) flush(); cur.func = body; }
-    else if (/适合\s*Task/i.test(label)) cur.task = body;
-    else if (/适合话题/i.test(label)) cur.topic = body;
-    else if (/表达/i.test(label)) cur.expression = body;
+    if (m) {
+      const label = m[1]!.trim();
+      const body = m[2]!.trim();
+      if (/表达功能/i.test(label)) {
+        if (cur.func || cur.expression || cur.misc.length > 0) flush();
+        cur.func = body;
+      } else if (/适合\s*Task/i.test(label)) {
+        cur.task = body;
+      } else if (/适合话题/i.test(label)) {
+        cur.topic = body;
+      } else if (/表达/i.test(label)) {
+        cur.expression = body;
+      }
+    } else if (!t) {
+      flush();
+    } else {
+      if (blocks.length === 0 && !cur.func && !cur.expression) {
+        preambleLines.push(line);
+      } else {
+        cur.misc.push(line);
+      }
+    }
   }
   flush();
+
+  // Attach preamble lines to first block as misc
+  if (preambleLines.length > 0) {
+    const preamble = preambleLines.join('\n').trim();
+    if (blocks.length > 0) {
+      blocks[0] = { ...blocks[0], misc: [preamble, blocks[0].misc].filter(Boolean).join('\n') };
+    }
+  }
   return blocks.length > 0 ? blocks : null;
 }
 
@@ -1401,7 +1426,7 @@ function SectionContent({
   if (isSummarySection(section.title)) {
     return (
       <div className="close-read-summary-card">
-        <MarkdownContent content={beautified} />
+        <MarkdownContent content={boldGrammarTerms(beautified)} />
       </div>
     );
   }
@@ -1425,35 +1450,40 @@ function SectionContent({
         </div>
       );
     }
-    return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
+    return <MarkdownContent content={boldGrammarTerms(promoteBoldHeadingsInMarkdown(beautified))} />;
   }
 
   if (isWritingStyleSection(section.title)) {
     const exprBlocks = parseWritingExpressionBlocks(beautified);
     if (exprBlocks?.length) {
       return (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {exprBlocks.map((block, idx) => (
-            <div key={`expr-${idx}`} className="rounded-xl border border-violet-200/60 bg-violet-50/30 px-3 py-3 dark:border-violet-800/30 dark:bg-violet-950/15">
-              {block.func ? (
-                <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">
-                  功能：{block.func}
-                </p>
-              ) : null}
-              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                {block.task ? <span>{block.task}</span> : null}
-                {block.topic ? <span>话题：{block.topic}</span> : null}
+            <div key={`expr-${idx}`} className="flex items-start gap-3 rounded-xl border-2 border-violet-200/70 bg-violet-50/30 shadow-sm px-3 py-2.5 dark:border-violet-800/30 dark:bg-violet-950/15">
+              <span className="shrink-0 mt-0.5 text-xs font-bold uppercase tracking-[0.1em] text-violet-600 dark:text-violet-400">
+                {block.func ? '表达功能' : '表达'}
+              </span>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                {block.func ? (
+                  <span className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+                    <MarkdownContent content={boldGrammarTerms(block.func)} />
+                  </span>
+                ) : null}
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {block.task ? <span><MarkdownContent content={boldGrammarTerms(block.task)} /></span> : null}
+                  {block.topic ? <span><MarkdownContent content={boldGrammarTerms(block.topic)} /></span> : null}
+                </div>
+                {block.expression ? (
+                  <div className="mt-1 text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-100">
+                    <MarkdownContent content={boldGrammarTerms(block.expression)} />
+                  </div>
+                ) : null}
+                {block.misc ? (
+                  <div className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    <MarkdownContent content={boldGrammarTerms(block.misc)} />
+                  </div>
+                ) : null}
               </div>
-              {block.expression ? (
-                <div className="mt-2 rounded-lg border border-violet-200/50 bg-white/70 px-2.5 py-2 text-sm font-medium leading-relaxed text-slate-800 dark:border-violet-800/40 dark:bg-white/[0.05] dark:text-slate-100">
-                  <MarkdownContent content={block.expression} />
-                </div>
-              ) : null}
-              {block.misc ? (
-                <div className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  <MarkdownContent content={block.misc} />
-                </div>
-              ) : null}
             </div>
           ))}
         </div>
@@ -1466,7 +1496,7 @@ function SectionContent({
         <div className="writing-demo-stack">
           {demos.map((chunk, idx) => (
             <div key={`demo-${idx}-${chunk.slice(0, 12)}`} className="writing-demo-card">
-              <MarkdownContent content={chunk} />
+              <MarkdownContent content={boldGrammarTerms(chunk)} />
             </div>
           ))}
         </div>
@@ -1482,7 +1512,7 @@ function SectionContent({
               <span className="mr-2 inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded bg-violet-100 text-[10px] font-bold text-violet-800 dark:bg-violet-900/50 dark:text-violet-100">
                 {idx + 1}
               </span>
-              <span className="min-w-0 flex-1"><MarkdownContent content={item} /></span>
+              <span className="min-w-0 flex-1"><MarkdownContent content={boldGrammarTerms(item)} /></span>
             </div>
           ))}
         </div>
@@ -1490,7 +1520,7 @@ function SectionContent({
     }
     return (
       <div className="writing-migration-shell">
-        <MarkdownContent content={beautified} />
+        <MarkdownContent content={boldGrammarTerms(beautified)} />
       </div>
     );
   }
@@ -1525,7 +1555,7 @@ function SectionContent({
         ) : null}
         <div className="grid grid-cols-1 gap-3 min-[560px]:grid-cols-2">
           {structureParts.map((part, index) => (
-            <div key={`${part.label}-${index}`} className={`rounded-xl border px-3 py-3 ${structurePartClasses[part.kind]}`}>
+            <div key={`${part.label}-${index}`} className={`rounded-xl border-2 shadow-sm px-3 py-3 ${structurePartClasses[part.kind]}`}>
               <div className="text-xs font-semibold uppercase tracking-[0.12em] opacity-80">{part.label}</div>
               <div className="mt-2 text-sm font-semibold leading-7"><MarkdownContent content={part.content} /></div>
               {part.note ? (
@@ -1537,7 +1567,7 @@ function SectionContent({
             </div>
           ))}
         </div>
-        {remainingContent ? <MarkdownContent content={remainingContent} /> : null}
+        {remainingContent ? <MarkdownContent content={boldGrammarTerms(remainingContent)} /> : null}
       </div>
     );
   }
@@ -1548,7 +1578,7 @@ function SectionContent({
       return (
         <div className="space-y-2">
           {detailItems.map((part, idx) => (
-            <div key={`${part.label}-${idx}`} className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${structurePartClasses[part.kind]}`}>
+            <div key={`${part.label}-${idx}`} className={`flex items-start gap-3 rounded-xl border-2 shadow-sm px-4 py-3 ${structurePartClasses[part.kind]}`}>
               <span className="shrink-0 text-xs font-bold uppercase tracking-[0.1em] opacity-70 mt-0.5">{part.label}</span>
               <div className="min-w-0 flex-1 text-sm leading-relaxed">
                 <MarkdownContent content={part.content} />
@@ -1558,9 +1588,8 @@ function SectionContent({
         </div>
       );
     }
-    return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
+    return <MarkdownContent content={boldGrammarTerms(promoteBoldHeadingsInMarkdown(beautified))} />;
   }
 
-  // Apply bold heading promotion for better visual hierarchy on unknown section types
-  return <MarkdownContent content={promoteBoldHeadingsInMarkdown(beautified)} />;
+  return <MarkdownContent content={boldGrammarTerms(promoteBoldHeadingsInMarkdown(beautified))} />;
 }

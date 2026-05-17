@@ -1596,3 +1596,55 @@ r12 的格式化和布局改动拆分到 v0.4.2-r12-safe 中安全实现。
 - 是否建议打包：不建议
 - 下一步：优先修 popover 第三、第四象限初次打开时的避让；AI 句子主干结构化完整性；原文高亮联动。
 - 备注：本轮 r20 增加了 popover 水平偏移候选、gap 20→24、禁止原句 prompt、demote 原句 group。popover 上半区域已通过，下半区域仍需修复。
+
+## v0.4.2-r21 Current Sentence Highlight Sync（手动测试）
+
+### Current Sentence 高亮同步
+- [x] 在 Current Sentence 中选中一个词，点击黄色高亮，Current Sentence 中该词变黄。
+  - 结果：通过
+  - 问题：无
+- [x] 绿色 / 粉色 / 蓝色高亮同样可见。
+  - 结果：通过
+  - 问题：无
+- [x] 再次点击同色高亮可取消高亮。
+  - 结果：通过
+  - 问题：无
+
+### 正文高亮同步
+- [x] Current Sentence 高亮同步到中间正文对应词。
+  - 结果：通过
+  - 问题：无
+- [x] 非 active sentence 的高亮仍然显示在正文里。
+  - 结果：通过
+  - 问题：无
+
+### 短语高亮同步
+- [x] 拖选短语后高亮可同步到 Current Sentence 和正文。
+  - 结果：通过
+  - 问题：无
+
+### Bold + Highlight 共存
+- [x] 同一词可以同时加粗和高亮。
+  - 结果：通过
+  - 问题：无
+- [x] 取消 Bold 不影响 Highlight。
+  - 结果：通过
+  - 问题：无
+- [x] 取消 Highlight 不影响 Bold。
+  - 结果：通过
+  - 问题：无
+
+### 高亮 toggle 删除
+- [x] 再次点击同色高亮可取消，Current Sentence 和正文同步取消。
+  - 结果：通过
+  - 问题：无
+
+### Debug log 清理
+- [x] 生产构建无 debug console.log 残留。
+  - 结果：通过
+  - 问题：无
+
+### v0.4.2-r21 验收结论
+- 结论：通过
+- 是否建议打 tag：建议
+- 备注：Current Sentence 文内标注（Bold + 四色高亮）完整可用，渲染路径与正文同步。数据结构 noteType/styleType/highlightColor 统一。

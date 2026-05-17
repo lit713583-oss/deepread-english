@@ -400,7 +400,10 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
 }
 
 function normalizeReaderNote(note: Partial<ReaderNote>): ReaderNote {
-  const styleType = note.styleType === 'note' || note.noteType === 'note' ? 'note' : 'bold';
+  const styleType: ReaderNote['styleType'] =
+    note.styleType === 'note' || note.noteType === 'note' ? 'note'
+    : note.styleType === 'highlight' || note.noteType === 'highlight' ? 'highlight'
+    : 'bold';
   const text = note.selectedText ?? note.text ?? '';
 
   return {
@@ -412,6 +415,7 @@ function normalizeReaderNote(note: Partial<ReaderNote>): ReaderNote {
     note: note.note ?? '',
     noteType: styleType,
     styleType,
+    highlightColor: note.highlightColor,
     startOffset: typeof note.startOffset === 'number' ? note.startOffset : undefined,
     endOffset: typeof note.endOffset === 'number' ? note.endOffset : undefined,
     createdAt: note.createdAt ?? new Date().toISOString(),
@@ -799,12 +803,27 @@ export const storage = {
 
   saveReaderNote(note: ReaderNote): void {
     const existingNotes = storage.getReaderNotes();
+    const hasPosition = typeof note.startOffset === 'number' && typeof note.endOffset === 'number';
+
     const hasDuplicate = existingNotes.some((existingNote) => {
+      if (existingNote.articleId !== note.articleId) return false;
+      if (existingNote.sentenceId !== note.sentenceId) return false;
+
+      if (
+        hasPosition &&
+        typeof existingNote.startOffset === 'number' &&
+        typeof existingNote.endOffset === 'number'
+      ) {
+        return (
+          existingNote.startOffset === note.startOffset &&
+          existingNote.endOffset === note.endOffset &&
+          existingNote.noteType === note.noteType
+        );
+      }
+
       return (
-        existingNote.articleId === note.articleId &&
-        existingNote.sentenceId === note.sentenceId &&
         existingNote.text.trim().toLowerCase() === note.text.trim().toLowerCase() &&
-        existingNote.styleType === note.styleType
+        existingNote.noteType === note.noteType
       );
     });
 

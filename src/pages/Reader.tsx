@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
@@ -487,6 +487,7 @@ function createReaderNote(params: {
   noteType: ReaderNote['noteType'];
   range?: TextRange;
   note?: string;
+  highlightColor?: ReaderNote['highlightColor'];
 }): ReaderNote {
   const now = new Date().toISOString();
 
@@ -498,13 +499,27 @@ function createReaderNote(params: {
     selectedText: params.text,
     note: params.note,
     noteType: params.noteType,
-    styleType: params.noteType === 'note' ? 'note' : 'bold',
+    styleType: params.noteType === 'note' ? 'note' : params.noteType === 'highlight' ? 'highlight' : 'bold',
     startOffset: params.range?.start,
     endOffset: params.range?.end,
+    highlightColor: params.highlightColor,
     createdAt: now,
     updatedAt: now,
   };
 }
+
+const NOTE_TYPE_LABELS: Record<ReaderNote['noteType'], string> = {
+  bold: '重点',
+  highlight: '高亮',
+  note: '笔记',
+};
+
+const HIGHLIGHT_COLORS = [
+  { color: 'yellow', btnClass: 'inline-flex items-center rounded-md border border-amber-200/70 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800/40 dark:bg-amber-950/20 dark:text-amber-200 dark:hover:bg-amber-950/40', iconClass: 'text-amber-500', title: '黄色荧光笔' },
+  { color: 'green', btnClass: 'inline-flex items-center rounded-md border border-emerald-200/70 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/40 dark:bg-emerald-950/20 dark:text-emerald-200 dark:hover:bg-emerald-950/40', iconClass: 'text-emerald-500', title: '绿色荧光笔' },
+  { color: 'pink', btnClass: 'inline-flex items-center rounded-md border border-rose-200/70 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-100 dark:border-rose-800/40 dark:bg-rose-950/20 dark:text-rose-200 dark:hover:bg-rose-950/40', iconClass: 'text-rose-500', title: '粉色荧光笔' },
+  { color: 'blue', btnClass: 'inline-flex items-center rounded-md border border-sky-200/70 bg-sky-50 px-2 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800/40 dark:bg-sky-950/20 dark:text-sky-200 dark:hover:bg-sky-950/40', iconClass: 'text-sky-500', title: '蓝色荧光笔' },
+] as const;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1286,6 +1301,13 @@ export function Reader() {
   const [isTranslating, setIsTranslating] = useState(false);
   const [costConfirmDepth, setCostConfirmDepth] = useState<OutputDepth | null>(null);
   const [currentSentenceCollapsed, setCurrentSentenceCollapsed] = useState(false);
+  const [currentSentenceSelection, setCurrentSentenceSelection] = useState<{ range: TextRange; text: string } | null>(null);
+  const [currentSentenceShowToolbar, setCurrentSentenceShowToolbar] = useState(false);
+  const currentSentenceSelectionAnchorRef = useRef<number | null>(null);
+  const currentSentenceSelectionEndRef = useRef<number | null>(null);
+  const isSelectingCurrentSentenceRef = useRef(false);
+  const lastCurrentSentenceTokenRef = useRef<string | null>(null);
+  const currentSentenceContainerRef = useRef<HTMLDivElement | null>(null);
   const [isExplainingTerm, setIsExplainingTerm] = useState(false);
   const [readerSettings, setReaderSettings] = useState<Settings>(() => storage.getReaderSettings());
   const [layout, setLayout] = useState<ReaderLayoutSettings>(() => storage.getReaderLayout());
@@ -1513,7 +1535,8 @@ export function Reader() {
       return [];
     }
 
-    return getReaderNoteRanges(activeSentence.text, readerNotesBySentenceId.get(activeSentence.id) ?? []);
+    const notes = readerNotesBySentenceId.get(activeSentence.id) ?? [];
+    return getReaderNoteRanges(activeSentence.text, notes);
   }, [activeSentence, readerNotesBySentenceId]);
 
   const activeReaderNotes = useMemo(() => {
@@ -2959,6 +2982,118 @@ export function Reader() {
     setVocabRev((n) => n + 1);
   }, [activeSentence, selectedDoc, selectedTermText, termExplanation, termPopover]);
 
+  const handleCurrentSentencePointerDown = useCallback((
+    sentence: SentenceItem,
+    token: SentenceToken,
+    event: ReactPointerEvent<HTMLSpanElement>,
+  ) => {
+    if (token.type !== 'word') return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    window.getSelection()?.removeAllRanges();
+    currentSentenceSelectionAnchorRef.current = token.start;
+    currentSentenceSelectionEndRef.current = token.end;
+    isSelectingCurrentSentenceRef.current = true;
+    lastCurrentSentenceTokenRef.current = `${token.start}-${token.end}`;
+    setCurrentSentenceSelection({
+      range: { start: token.start, end: token.end },
+      text: sentence.text.slice(token.start, token.end),
+    });
+    setCurrentSentenceShowToolbar(false);
+  }, []);
+
+  const lastPointerMoveTimeRef = useRef(0);
+
+  const handleCurrentSentencePointerMove = useCallback((
+    sentence: SentenceItem,
+    event: ReactPointerEvent<HTMLSpanElement>,
+  ) => {
+    const anchor = currentSentenceSelectionAnchorRef.current;
+    if (!isSelectingCurrentSentenceRef.current || anchor === null) return;
+
+    const now = Date.now();
+    if (now - lastPointerMoveTimeRef.current < 50) return;
+    lastPointerMoveTimeRef.current = now;
+
+    const target = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+    const tokenEl = target?.closest('[data-cs-token="word"]') as HTMLElement | null;
+    if (!tokenEl) return;
+
+    const tokenStart = Number(tokenEl.dataset.start);
+    const tokenEnd = Number(tokenEl.dataset.end);
+    const tokenKey = `${tokenStart}-${tokenEnd}`;
+
+    if (!Number.isFinite(tokenStart) || !Number.isFinite(tokenEnd) || lastCurrentSentenceTokenRef.current === tokenKey) return;
+
+    lastCurrentSentenceTokenRef.current = tokenKey;
+
+    const range = tokenStart < anchor
+      ? { start: tokenStart, end: anchor }
+      : { start: anchor, end: tokenEnd };
+
+    setCurrentSentenceSelection({
+      range,
+      text: sentence.text.slice(range.start, range.end),
+    });
+  }, []);
+
+  const handleCurrentSentencePointerUp = useCallback(() => {
+    isSelectingCurrentSentenceRef.current = false;
+    lastCurrentSentenceTokenRef.current = null;
+
+    const sel = currentSentenceSelectionAnchorRef.current !== null
+      ? { anchor: currentSentenceSelectionAnchorRef.current, end: currentSentenceSelectionEndRef.current }
+      : null;
+
+    if (sel && sel.anchor !== sel.end) {
+      // Multi-word selection, toolbar will be shown
+    }
+    setCurrentSentenceShowToolbar(true);
+  }, []);
+
+  const annotateCurrentSentence = useCallback((
+    noteType: ReaderNote['noteType'],
+    highlightColor?: ReaderNote['highlightColor'],
+  ) => {
+    if (!activeSentence || !selectedDoc || !currentSentenceSelection) return;
+
+    const { range, text } = currentSentenceSelection;
+    if (!text.trim() || !range) return;
+
+    const existingNotes = storage.getReaderNotes();
+    const duplicate = existingNotes.find(n =>
+      n.articleId === selectedDoc.id &&
+      n.sentenceId === activeSentence.id &&
+      n.startOffset === range.start &&
+      n.endOffset === range.end &&
+      n.noteType === noteType,
+    );
+    const label = NOTE_TYPE_LABELS[noteType];
+    if (duplicate) {
+      storage.deleteReaderNote(duplicate.id);
+      setReaderNotes(storage.getReaderNotes());
+      setCurrentSentenceShowToolbar(false);
+      setCurrentSentenceSelection(null);
+      showNotice(`已取消${label}标记`);
+      return;
+    }
+
+    storage.saveReaderNote(createReaderNote({
+      articleId: selectedDoc.id,
+      sentenceId: activeSentence.id,
+      text,
+      noteType,
+      range,
+      highlightColor,
+    }));
+    setReaderNotes(storage.getReaderNotes());
+    setCurrentSentenceShowToolbar(false);
+    setCurrentSentenceSelection(null);
+
+    showNotice(`已添加${label}标记`);
+  }, [activeSentence, selectedDoc, currentSentenceSelection]);
+
   const handleMarkImportant = useCallback(() => {
     if (!activeSentence || !selectedDoc) {
       return;
@@ -3213,7 +3348,7 @@ export function Reader() {
     if (lastAutoLookupKeyRef.current === popoverKey) return;
     if (lastTermPopoverKeyRef.current === popoverKey) return;
 
-    // eslint-disable-next-line react-hooks/immutability -- ref mutation is the intended pattern for dedup
+    // eslint-disable-next-line react-hooks/immutability
     lastAutoLookupKeyRef.current = popoverKey;
     void handleLocalLookupTerm();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- activeSentence object identity changes on render
@@ -3561,18 +3696,25 @@ export function Reader() {
       },
       {
         id: 'analysis',
-        label: isAnalyzing ? '取消精读' : 'AI 精读',
+        label: costConfirmDepth ? '继续' : isAnalyzing ? '取消精读' : 'AI 精读',
         icon: <Sparkles className="h-4 w-4" />,
-        onClick: () => {
+        onClick: costConfirmDepth ? handleConfirmCost : () => {
           if (isAnalyzing) {
             handleCancelAnalyze();
             return;
           }
           void handleAnalyze();
         },
-        disabled: isTranslating,
+        disabled: costConfirmDepth ? false : isTranslating,
         color: 'purple',
       },
+      ...(costConfirmDepth ? [{
+        id: 'cancel-cost' as const,
+        label: '取消',
+        icon: <X className="h-4 w-4" />,
+        onClick: handleCancelCostConfirm,
+        color: 'rose' as const,
+      }] : []),
       {
         id: 'save-sentence',
         variant: saveVariant,
@@ -3594,8 +3736,11 @@ export function Reader() {
     ];
   }, [
     activeSentence,
+    costConfirmDepth,
     handleAnalyze,
     handleCancelAnalyze,
+    handleCancelCostConfirm,
+    handleConfirmCost,
     handleSaveSentenceNote,
     handleTranslate,
     hasCurrentSentenceContent,
@@ -3887,12 +4032,14 @@ export function Reader() {
                       : noteDraft?.range && isActive
                         ? noteDraft.range
                         : null;
-                    const noteRanges = isActive ? activeSentenceNoteRanges : [];
+                    const noteRanges = isActive
+                      ? activeSentenceNoteRanges
+                      : getReaderNoteRanges(sentence.text, sentenceReaderNotes);
                     const sentenceTermAnnotationRanges = getTermAnnotationRanges(
                       sentence.text,
                       termAnnotationsBySentenceId.get(sentence.id) ?? [],
                     );
-                    const sentenceTokens = isActive || sentenceTermAnnotationRanges.length > 0
+                    const sentenceTokens = isActive || sentenceTermAnnotationRanges.length > 0 || sentenceReaderNotes.length > 0
                       ? isActive
                         ? activeSentenceTokens
                         : tokenizeSentence(sentence.text)
@@ -3942,10 +4089,11 @@ export function Reader() {
                             .filter(({ range }) => rangesOverlap(tokenRange, range))
                             .map(({ note }) => note);
                           const matchingAnnotation = sentenceTermAnnotationRanges.find(({ range }) => rangesOverlap(tokenRange, range))?.annotation;
-                          const boldNote = matchingNotes.find((note) => note.styleType === 'bold');
-                          const userNote = matchingNotes.find((note) => note.styleType === 'note');
+                          const boldNote = matchingNotes.find((note) => note.noteType === 'bold');
+                          const highlightNote = matchingNotes.find((note) => note.noteType === 'highlight');
+                          const userNote = matchingNotes.find((note) => note.noteType === 'note');
                           const isSelectedTerm = Boolean(selectedRange && rangesOverlap(tokenRange, selectedRange));
-                          const noteId = userNote?.id ?? boldNote?.id;
+                          const noteId = userNote?.id ?? boldNote?.id ?? highlightNote?.id;
                           // AI structure highlighting: check if token falls within a highlighted span
                           const aiMatch = isActive && aiHighlightSpans.length > 0
                             ? aiHighlightSpans.find((s) => {
@@ -3962,11 +4110,13 @@ export function Reader() {
                                 return false;
                               })
                             : undefined;
+                          const highlightColor = highlightNote?.highlightColor || 'yellow';
                           const tokenClassName = [
                             'reader-token',
                             token.type === 'word' ? 'reader-token-word' : '',
                             matchingAnnotation ? 'reader-inline-term-annotation' : '',
                             boldNote ? 'reader-inline-note' : '',
+                            highlightNote ? `reader-highlight-${highlightColor}` : '',
                             userNote ? 'reader-inline-user-note' : '',
                             isSelectedTerm ? 'reader-inline-selected-term' : '',
                             aiMatch ? `reader-ai-structure reader-ai-structure--${aiMatch.kind}` : '',
@@ -4083,11 +4233,11 @@ export function Reader() {
         ref={readerRightPanelRef}
         data-interactive="true"
         data-reader-close-reading-panel="true"
-        className="workspace-pane calm-scrollbar shrink-0 overflow-y-auto border-l"
+        className="workspace-pane shrink-0 border-l flex flex-col overflow-hidden"
         style={{ width: layout.rightWidth }}
       >
-        <div style={{ fontSize: `${sidePanelFontSizePx}px`, lineHeight: 1.7 }}>
-          <div data-reader-tools-header="true" className="reader-tools-header">
+        <div style={{ fontSize: `${sidePanelFontSizePx}px`, lineHeight: 1.7 }} className="flex flex-col min-h-0 flex-1">
+          <div data-reader-tools-header="true" className="reader-tools-header shrink-0">
             <h3 className="mb-2 font-semibold text-slate-900 dark:text-slate-50">
               Reader Tools
             </h3>
@@ -4095,16 +4245,15 @@ export function Reader() {
               T 翻译 · A 精读 · S 保存到句子库 · B 标重点 · N 笔记 · W 解释词 · V 加入生词本 · Esc 取消
             </p>
           </div>
-          <div className="space-y-5 p-5">
 
           {notice && (
-            <div className="message-info px-3 py-2">
+            <div className="message-info shrink-0 mx-5 mt-3 px-3 py-2">
               {notice}
             </div>
           )}
 
           {activeSentence ? (
-            <div className="sticky top-0 z-10 -mx-5 bg-[#eef3f8]/95 px-5 pt-4 pb-3 backdrop-blur-sm dark:bg-[#111827]/95">
+            <div className="shrink-0 px-5 pt-4 pb-3 bg-[#eef3f8]/95 backdrop-blur-sm dark:bg-[#111827]/95">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                   Current Sentence
@@ -4112,20 +4261,115 @@ export function Reader() {
                 <button
                   type="button"
                   onClick={() => setCurrentSentenceCollapsed((v) => !v)}
-                  className="shrink-0 inline-flex items-center gap-1 rounded-md border border-slate-200/70 bg-white/70 px-2 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-slate-200/70 bg-white/70 px-2.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-white dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400"
                 >
                   {currentSentenceCollapsed ? (
-                    <><ChevronDown className="h-3 w-3" />展开</>
+                    <><ChevronDown className="h-3.5 w-3.5" />展开</>
                   ) : (
-                    <><ChevronUp className="h-3 w-3" />收起</>
+                    <><ChevronUp className="h-3.5 w-3.5" />收起</>
                   )}
                 </button>
               </div>
-              {!currentSentenceCollapsed && (
+              {currentSentenceCollapsed ? (
+                <div
+                  className="rounded-xl border border-white/60 bg-white/50 px-3 py-2 text-xs text-slate-500 truncate cursor-pointer dark:border-white/10 dark:bg-white/[0.04]"
+                  onClick={() => setCurrentSentenceCollapsed(false)}
+                >
+                  {activeSentence.text}
+                </div>
+              ) : (
                 <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.05]">
-                  <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">
-                    {activeSentence.text}
-                  </p>
+                  <div
+                    ref={currentSentenceContainerRef}
+                    className="text-sm leading-relaxed text-slate-800 dark:text-slate-100 select-none"
+                    onPointerUp={() => {
+                      if (!isSelectingCurrentSentenceRef.current) return;
+                      isSelectingCurrentSentenceRef.current = false;
+                      lastCurrentSentenceTokenRef.current = null;
+                      setCurrentSentenceShowToolbar(true);
+                    }}
+                  >
+                    {activeSentenceTokens.map((token, ti) => {
+                      const tokenRange = { start: token.start, end: token.end };
+                      const matchingNotes = activeSentenceNoteRanges
+                        .filter(({ range }) => rangesOverlap(tokenRange, range))
+                        .map(({ note }) => note);
+                      const boldNote = matchingNotes.find(n => n.noteType === 'bold');
+                      const highlightNote = matchingNotes.find(n => n.noteType === 'highlight');
+                      const userNote = matchingNotes.find(n => n.noteType === 'note');
+                      const isSelected = currentSentenceSelection
+                        ? rangesOverlap(tokenRange, currentSentenceSelection.range)
+                        : false;
+
+                      const highlightColor = highlightNote?.highlightColor || 'yellow';
+                      const csTokenClass = [
+                        'reader-token',
+                        token.type === 'word' ? 'reader-token-word' : '',
+                        boldNote ? 'reader-inline-note' : '',
+                        highlightNote ? `reader-highlight-${highlightColor}` : '',
+                        userNote ? 'reader-inline-user-note' : '',
+                        isSelected ? 'reader-inline-selected-term' : '',
+                      ].filter(Boolean).join(' ');
+
+                      return (
+                        <span
+                          key={`cs-${ti}-${token.start}-${token.end}`}
+                          data-start={token.start}
+                          data-end={token.end}
+                          data-cs-token={token.type}
+                          className={csTokenClass}
+                          onPointerDown={(event) => {
+                            if (token.type !== 'word') return;
+                            handleCurrentSentencePointerDown(activeSentence, token, event);
+                          }}
+                          onPointerMove={(event) => {
+                            handleCurrentSentencePointerMove(activeSentence, event);
+                          }}
+                          onPointerUp={() => {
+                            handleCurrentSentencePointerUp();
+                          }}
+                        >
+                          {token.text}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {currentSentenceShowToolbar && currentSentenceSelection && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/70 bg-white/90 px-2.5 py-2 shadow-sm dark:border-white/10 dark:bg-slate-900/90">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 mr-1">标注</span>
+                      <button
+                        type="button"
+                        onClick={() => annotateCurrentSentence('bold')}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200/70 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12] dark:hover:text-white"
+                        title="加粗重点"
+                      >
+                        <Bold className="h-3.5 w-3.5" />B
+                      </button>
+                      {HIGHLIGHT_COLORS.map((c) => (
+                        <button
+                          key={c.color}
+                          type="button"
+                          onClick={() => annotateCurrentSentence('highlight', c.color)}
+                          className={c.btnClass}
+                          title={c.title}
+                        >
+                          <Highlighter className={`h-3.5 w-3.5 ${c.iconClass}`} />
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCurrentSentenceShowToolbar(false);
+                          setCurrentSentenceSelection(null);
+                        }}
+                        className="ml-auto inline-flex items-center rounded-md px-1 py-1 text-[10px] text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+
                   {(activeSentence.savedNote?.translation || activeSentence.savedNote?.analysis) && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {activeSentence.savedNote?.translation && (
@@ -4140,12 +4384,15 @@ export function Reader() {
               )}
             </div>
           ) : (
-            <div className="text-center py-8">
+            <div className="shrink-0 text-center py-8">
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 Click a sentence to translate, analyze, or save it.
               </p>
             </div>
           )}
+
+          <div className="flex-1 min-h-0 overflow-y-auto calm-scrollbar">
+            <div className="space-y-5 p-5">
 
           {activeSentence && currentSentenceCollapsed && (
             <div className="space-y-2">
@@ -4214,23 +4461,6 @@ export function Reader() {
                       ))}
                     </select>
                   </div>
-                  {costConfirmDepth && (
-                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-xs dark:border-amber-800/40 dark:bg-amber-950/20">
-                      <p className="font-medium text-amber-900 dark:text-amber-100">
-                        {costConfirmDepth === 'deep'
-                          ? '「深入」模式会生成较长内容，可能消耗更多 token。'
-                          : '「完整」模式会生成更长内容，token 消耗更高。'}
-                      </p>
-                      <div className="mt-1.5 flex gap-2">
-                        <button type="button" onClick={handleConfirmCost} className="btn-primary px-3 py-1 text-[11px]">
-                          继续
-                        </button>
-                        <button type="button" onClick={handleCancelCostConfirm} className="btn-secondary px-3 py-1 text-[11px]">
-                          取消
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   <button
                     type="button"
                     onClick={() => void handleTranslate()}
@@ -4243,37 +4473,58 @@ export function Reader() {
                       {readerSettings.translationMode === 'ai' ? 'AI' : 'Local'}
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={isAnalyzing ? handleCancelAnalyze : () => void handleAnalyze()}
-                    disabled={isTranslating}
-                    className={`${isAnalyzing ? 'btn-danger' : 'btn-secondary'} w-full py-1.5`}
-                  >
-                    <Sparkles className="mr-2 h-4 w-4 opacity-70" />
-                    {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
-                    <span className="ml-2 text-xs opacity-70">
-                      {outputDepthUi.find((d) => d.value === readerSettings.outputDepth)?.label ?? readerSettings.outputDepth}
-                    </span>
-                  </button>
-                  {isAnalyzing && (
-                    <button
-                      type="button"
-                      onClick={handleCancelAnalyze}
-                      className="btn-danger w-full py-1.5"
-                    >
-                      取消生成
-                    </button>
-                  )}
-                  {activeSentence.savedNote?.analysis && (
-                    <button
-                      type="button"
-                      onClick={() => void handleAnalyze({ force: true })}
-                      disabled={isAnalyzing || isTranslating}
-                      className="btn-accent w-full py-1.5"
-                    >
-                      <Sparkles className="mr-2 h-4 w-4 opacity-70" />
-                      重新精读
-                    </button>
+                  {costConfirmDepth ? (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleConfirmCost}
+                        className="btn-primary w-full py-1.5 text-sm font-bold"
+                      >
+                        继续
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancelCostConfirm}
+                        className="btn-ghost shrink-0 px-2 py-1.5 text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={isAnalyzing ? handleCancelAnalyze : () => void handleAnalyze()}
+                        disabled={isTranslating}
+                        className={`${isAnalyzing ? 'btn-danger' : 'btn-secondary'} w-full py-1.5`}
+                      >
+                        <Sparkles className="mr-2 h-4 w-4 opacity-70" />
+                        {isAnalyzing ? '分析中...' : activeSentence.savedNote?.analysis ? '显示已保存精读' : 'AI 精读'}
+                        <span className="ml-2 text-xs opacity-70">
+                          {outputDepthUi.find((d) => d.value === readerSettings.outputDepth)?.label ?? readerSettings.outputDepth}
+                        </span>
+                      </button>
+                      {isAnalyzing && (
+                        <button
+                          type="button"
+                          onClick={handleCancelAnalyze}
+                          className="btn-danger w-full py-1.5"
+                        >
+                          取消生成
+                        </button>
+                      )}
+                      {activeSentence.savedNote?.analysis && (
+                        <button
+                          type="button"
+                          onClick={() => void handleAnalyze({ force: true })}
+                          disabled={isAnalyzing || isTranslating}
+                          className="btn-accent w-full py-1.5"
+                        >
+                          <Sparkles className="mr-2 h-4 w-4 opacity-70" />
+                          重新精读
+                        </button>
+                      )}
+                    </>
                   )}
                   <button
                     type="button"
@@ -4501,6 +4752,7 @@ export function Reader() {
               </p>
             </div>
           )}
+          </div>
           </div>
         </div>
       </div>

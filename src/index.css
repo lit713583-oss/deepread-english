@@ -198,6 +198,22 @@
     @apply rounded-md bg-sky-200/80 px-0.5 text-inherit shadow-[inset_0_0_0_1px_rgba(56,189,248,0.55)] dark:bg-violet-400/25 dark:shadow-[inset_0_0_0_1px_rgba(167,139,250,0.55)];
   }
 
+  .reader-highlight-yellow {
+    @apply rounded-md bg-yellow-200/60 px-0.5 text-inherit dark:bg-yellow-600/30;
+  }
+
+  .reader-highlight-green {
+    @apply rounded-md bg-emerald-200/50 px-0.5 text-inherit dark:bg-emerald-600/30;
+  }
+
+  .reader-highlight-pink {
+    @apply rounded-md bg-rose-200/50 px-0.5 text-inherit dark:bg-rose-600/30;
+  }
+
+  .reader-highlight-blue {
+    @apply rounded-md bg-sky-200/50 px-0.5 text-inherit dark:bg-sky-600/30;
+  }
+
   /* AI structure highlighting in original text (matches card colors) */
   .reader-ai-structure {
     @apply rounded-sm px-0.5;

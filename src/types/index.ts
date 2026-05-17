@@ -197,9 +197,10 @@ export type ReaderNote = {
   selectedText: string;
   note?: string;
   noteType: 'bold' | 'highlight' | 'note';
-  styleType: 'bold' | 'note';
+  styleType: 'bold' | 'highlight' | 'note';
   startOffset?: number;
   endOffset?: number;
+  highlightColor?: 'yellow' | 'green' | 'pink' | 'blue';
   createdAt: string;
   updatedAt?: string;
 };
