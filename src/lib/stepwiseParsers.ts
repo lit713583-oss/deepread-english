@@ -61,7 +61,7 @@ function normalizeForComparison(text: string): string {
     .replace(/\*\*/g, '')
     .replace(/(?:句子)?核心意思[是为]?[：:]?/g, '')
     .replace(/(?:完整解释|详细说明|句子逻辑展开|补充解释)[：:]?/g, '')
-    .replace(/[，。、；：,.!?！？;:\s"'“”‘’（）()【】\[\]-]/g, '')
+    .replace(/[，。、；：,.!?！？;:\s"'“”‘’（）()【】[\]-]/g, '')
     .trim();
 }
 
@@ -172,6 +172,15 @@ export type DetailBreakdownSub = {
   colorClass: string;
 };
 
+function stripStepwiseLineChrome(line: string): string {
+  return line
+    .trim()
+    .replace(/^#{1,6}\s*/, '')
+    .replace(/^\d+[.)、．]?\s+/, '')
+    .replace(/^\*{1,2}(.+?)\*{1,2}$/, '$1')
+    .trim();
+}
+
 export function parseStepwiseDetailBreakdown(content: string): DetailBreakdownSub[] | null {
   const subs: DetailBreakdownSub[] = [];
   const categoryColors: Record<string, string> = {
@@ -185,15 +194,16 @@ export function parseStepwiseDetailBreakdown(content: string): DetailBreakdownSu
   };
 
   const catNames = Object.keys(categoryColors).join('|');
-  // Match: **Category**：content  |  ### Category  |  - Category：content  |  Category（content
+  // Match: **Category**：content  |  ### Category  |  - Category：content  |  1 Category  |  Category（content
   const altHeaderRe = new RegExp(
-    `^(?:###\\s+|[-*]\\s*)?(?:\\*{1,2})?(${catNames})(?:\\*{1,2})?\\s*(?:[：:]|$|[（(])`,
+    `^(?:###\\s+|[-*]\\s*|\\d+[.)、．]?\\s*)?(?:\\*{1,2})?(${catNames})(?:\\*{1,2})?\\s*(?:[：:]|$|[（(])`,
     'i',
   );
 
   const lines = content.split(/\r?\n/);
   let currentCategory = '';
   let currentLines: string[] = [];
+  let pendingNumberOnly = false;
 
   const flush = () => {
     if (currentCategory && currentLines.length > 0) {
@@ -211,17 +221,25 @@ export function parseStepwiseDetailBreakdown(content: string): DetailBreakdownSu
 
   for (const line of lines) {
     const t = line.trim();
-    const m = t.match(altHeaderRe);
+    const cleanLine = stripStepwiseLineChrome(t);
+    if (/^\d+[.)、．]?$/.test(cleanLine)) {
+      pendingNumberOnly = true;
+      continue;
+    }
+    const m = (pendingNumberOnly ? cleanLine : t).match(altHeaderRe);
     if (m) {
       flush();
       currentCategory = m[1]!;
       // Extract content after the match
-      const after = t.slice(m.index! + m[0].length).replace(/^[：:]\s*/, '').trim();
+      const matchedSource = pendingNumberOnly ? cleanLine : t;
+      const after = matchedSource.slice(m.index! + m[0].length).replace(/^[：:]\s*/, '').trim();
       if (after) currentLines.push(after);
-    } else if (currentCategory && t) {
+      pendingNumberOnly = false;
+    } else if (currentCategory) {
+      pendingNumberOnly = false;
       currentLines.push(line);
-    } else if (!t) {
-      flush();
+    } else {
+      pendingNumberOnly = false;
     }
   }
   flush();
@@ -250,13 +268,13 @@ export function parseStepwiseIeltsReading(content: string): IeltsReadingFields |
     examinerApproach: '',
   };
 
-  const labelMap: Array<{ key: keyof IeltsReadingFields; re: RegExp }> = [
-    { key: 'positioningWords', re: /定位词/ },
-    { key: 'synonymHints', re: /可能同义替换/ },
-    { key: 'easyMistakes', re: /容易误读点|理解误区/ },
-    { key: 'questionTypes', re: /可能对应题型|题型/ },
-    { key: 'traps', re: /判断陷阱|陷阱/ },
-    { key: 'examinerApproach', re: /出题人可能怎么考|出题方式/ },
+  const labelMap: Array<{ key: keyof IeltsReadingFields; label: string; re: RegExp }> = [
+    { key: 'positioningWords', label: '定位词', re: /定位词/ },
+    { key: 'synonymHints', label: '可能同义替换', re: /可能同义替换/ },
+    { key: 'easyMistakes', label: '容易误读点', re: /容易误读点|理解误区/ },
+    { key: 'questionTypes', label: '可能对应题型', re: /可能对应题型|题型/ },
+    { key: 'traps', label: '判断陷阱', re: /判断陷阱|陷阱/ },
+    { key: 'examinerApproach', label: '出题人可能怎么考', re: /出题人可能怎么考|出题方式/ },
   ];
 
   let currentKey: keyof IeltsReadingFields | null = null;
@@ -272,13 +290,17 @@ export function parseStepwiseIeltsReading(content: string): IeltsReadingFields |
 
   for (const line of content.split(/\r?\n/)) {
     const t = line.trim();
-    if (!t) { flush(); continue; }
+    if (!t) continue;
+    const cleanLine = stripStepwiseLineChrome(t);
+    if (/^\d+[.)、．]?$/.test(cleanLine)) continue;
     let matched = false;
-    for (const { key, re } of labelMap) {
-      if (re.test(t)) {
+    for (const { key, label, re } of labelMap) {
+      if (re.test(cleanLine)) {
         flush();
         currentKey = key;
-        const after = t.replace(/^[*-]*\s*\*{1,2}[^*]+\*{1,2}\s*[：:]\s*/, '').trim();
+        const after = cleanLine
+          .replace(new RegExp(`^${label}\\s*[：:]?\\s*`), '')
+          .trim();
         if (after) currentLines.push(after);
         matched = true;
         break;
@@ -340,8 +362,9 @@ export type WritingExpressionCard = {
 export function parseStepwiseWritingExpressions(content: string): WritingExpressionCard[] | null {
   const cards: WritingExpressionCard[] = [];
   let cur: Partial<WritingExpressionCard> & { misc: string[] } = { misc: [] };
+  let currentField: Exclude<keyof WritingExpressionCard, 'topics'> | null = null;
 
-  const labelRe = /^(?:[-*]\s*)?(?:\*{1,2})(原文表达|适合\s*Task|适合话题|表达功能|中文含义|可迁移写法|IELTS\s*写作例句|IELTS 写作例句)(?:\*{1,2})\s*[：:]\s*(.*)$/i;
+  const labelRe = /^(?:#{1,6}\s*)?(?:[-*]\s*)?(?:\*{1,2})?(原文表达|适合\s*Task|适合话题|表达功能|中文含义|可迁移写法|IELTS\s*写作例句|IELTS 写作例句)(?:\*{1,2})?\s*[：:]?\s*(.*)$/i;
 
   const flush = () => {
     if (cur.expression || cur.func || cur.transferable) {
@@ -356,6 +379,14 @@ export function parseStepwiseWritingExpressions(content: string): WritingExpress
       });
     }
     cur = { misc: [] };
+    currentField = null;
+  };
+
+  const appendToCurrentField = (line: string) => {
+    if (!currentField) return;
+    const previous = cur[currentField];
+    if (Array.isArray(previous)) return;
+    cur[currentField] = previous ? `${previous}\n${line}` : line;
   };
 
   for (const line of content.split(/\r?\n/)) {
@@ -365,23 +396,30 @@ export function parseStepwiseWritingExpressions(content: string): WritingExpress
       const label = m[1]!.trim();
       const body = m[2]!.trim();
       if (/原文表达/i.test(label)) {
-        flush();
+        if (cur.expression || cur.func || cur.transferable) flush();
         cur.expression = body;
+        currentField = 'expression';
       } else if (/适合\s*Task/i.test(label)) {
         cur.task = body;
+        currentField = 'task';
       } else if (/适合话题/i.test(label)) {
         cur.topics = body.split(/[,，、;；/]\s*/).map((s) => s.trim()).filter(Boolean);
+        currentField = null;
       } else if (/表达功能/i.test(label)) {
         cur.func = body;
+        currentField = 'func';
       } else if (/中文含义/i.test(label)) {
         cur.meaningCn = body;
+        currentField = 'meaningCn';
       } else if (/可迁移写法/i.test(label)) {
         cur.transferable = body;
+        currentField = 'transferable';
       } else if (/IELTS\s*写作例句/i.test(label)) {
         cur.example = body;
+        currentField = 'example';
       }
-    } else if (!t) {
-      flush();
+    } else if (t) {
+      appendToCurrentField(t);
     }
   }
   flush();
@@ -400,7 +438,8 @@ export type TemplateCard = {
 export function parseStepwiseTemplates(content: string): TemplateCard[] | null {
   const cards: TemplateCard[] = [];
   let cur: Partial<TemplateCard> = {};
-  const labelRe = /^(?:[-*]\s*)?(?:\*{1,2})(模板|功能说明|例句)(?:\*{1,2})\s*[：:]\s*(.*)$/i;
+  let currentField: keyof TemplateCard | null = null;
+  const labelRe = /^(?:#{1,6}\s*)?(?:[-*]\s*)?(?:\*{1,2})?(模板|功能说明|例句)(?:\*{1,2})?\s*[：:]?\s*(.*)$/i;
 
   const flush = () => {
     if (cur.template) {
@@ -411,6 +450,13 @@ export function parseStepwiseTemplates(content: string): TemplateCard[] | null {
       });
     }
     cur = {};
+    currentField = null;
+  };
+
+  const appendToCurrentField = (line: string) => {
+    if (!currentField) return;
+    const previous = cur[currentField];
+    cur[currentField] = previous ? `${previous}\n${line}` : line;
   };
 
   for (const line of content.split(/\r?\n/)) {
@@ -420,13 +466,18 @@ export function parseStepwiseTemplates(content: string): TemplateCard[] | null {
       const label = m[1]!.trim();
       const body = m[2]!.trim();
       if (/模板/i.test(label)) {
-        flush();
+        if (cur.template) flush();
         cur.template = body;
+        currentField = 'template';
       } else if (/功能说明/i.test(label)) {
         cur.func = body;
+        currentField = 'func';
       } else if (/例句/i.test(label)) {
         cur.example = body;
+        currentField = 'example';
       }
+    } else if (t) {
+      appendToCurrentField(t);
     }
   }
   flush();

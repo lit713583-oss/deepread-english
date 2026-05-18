@@ -102,6 +102,14 @@ export type WordEntry = {
   contexts?: WordContext[];
   /** 状态变更等更新时间，旧数据可无 */
   updatedAt?: string | Date;
+  /** 复习次数，Review Center 轻量 SRS 使用 */
+  reviewCount?: number;
+  /** 连续答对次数，Review Center 轻量 SRS 使用 */
+  reviewStreak?: number;
+  /** 最近一次复习时间 */
+  lastReviewedAt?: string;
+  /** 下一次到期复习时间 */
+  nextReviewAt?: string;
   /** 预留：未来朗读/发音链接；无则不展示图标 */
   audioUrl?: string;
   status?: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
@@ -136,7 +144,7 @@ export type Settings = {
   interfaceDensity: InterfaceDensity;
   /** 非 Reader 页与阅读区左右留白 */
   pageMargin: PageMarginPreset;
-  /** 查词时自动朗读单词 */
+  /** 查词时自动朗读音标；无音标时回退到单词 */
   autoPronounceOnLookup: boolean;
   /** TTS 语音语言偏好 */
   speechVoiceLang: 'en-US' | 'en-GB' | 'default';
@@ -152,6 +160,8 @@ export type Settings = {
   /** 兼容旧版：由 analysisPurpose 映射 */
   closeReadingMode: 'close_reading' | 'deep_sentence' | 'ielts_reading' | 'writing_transfer' | 'ielts_reading_writing_coach';
   wordsPerPage: number;
+  /** VoiceRSS API Key（用于句子朗读，500次/天免费） */
+  voiceRssApiKey?: string;
 };
 
 export type CloseReadingDetailLevel = Settings['closeReadingDetailLevel'];
@@ -194,6 +204,10 @@ export type SentenceNote = {
   sourceArticleId: string;
   sourceArticleTitle: string;
   createdAt: string;
+  reviewCount?: number;
+  reviewStreak?: number;
+  lastReviewedAt?: string;
+  nextReviewAt?: string;
   tags: string[];
   status: 'new' | 'learning' | 'mastered' | 'needs_review' | 'ignored';
 };

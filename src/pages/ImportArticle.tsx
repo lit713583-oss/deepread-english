@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, PageShell } from '../components/PageLayout';
+import { SelectControl } from '../components/SelectControl';
 import {
   computeDocumentStats,
   deriveTitleFromFirstLine,
@@ -21,6 +22,11 @@ function computeContentHash(content: string): string {
 }
 
 const categories: DocumentCategory[] = ['ielts', 'article', 'novel', 'academic', 'custom'];
+
+const fileTypeOptions: Array<{ value: DocumentFileType; label: string }> = [
+  { value: 'text', label: 'Plain text' },
+  { value: 'markdown', label: 'Markdown' },
+];
 
 function createArticleId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -171,14 +177,12 @@ export function ImportArticle() {
         <div className="space-y-4">
           <div>
             <label className="form-label">正文格式</label>
-            <select
+            <SelectControl
               value={fileType}
-              onChange={(event) => setFileType(event.target.value as DocumentFileType)}
-              className="form-control"
-            >
-              <option value="text">Plain text</option>
-              <option value="markdown">Markdown</option>
-            </select>
+              onChange={setFileType}
+              options={fileTypeOptions}
+              ariaLabel="Import text format"
+            />
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Markdown 仍以句子精读为主，复杂排版可能在 Reader 中按纯文本分句显示。
             </p>
@@ -211,17 +215,15 @@ export function ImportArticle() {
 
           <div>
             <label className="form-label">分类</label>
-            <select
+            <SelectControl
               value={category}
-              onChange={(event) => setCategory(event.target.value as DocumentCategory)}
-              className="form-control"
-            >
-              {categories.map((categoryOption) => (
-                <option key={categoryOption} value={categoryOption}>
-                  {DOCUMENT_CATEGORY_LABEL[categoryOption]}
-                </option>
-              ))}
-            </select>
+              onChange={setCategory}
+              options={categories.map((categoryOption) => ({
+                value: categoryOption,
+                label: DOCUMENT_CATEGORY_LABEL[categoryOption],
+              }))}
+              ariaLabel="Import article category"
+            />
           </div>
 
           <div>

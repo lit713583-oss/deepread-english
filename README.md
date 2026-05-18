@@ -1,6 +1,6 @@
 # DeepRead English
 
-DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.13` (`APP_VERSION` in `src/lib/version.ts` is `0.4.2-r30-stepwise`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
+DeepRead English is a local-first English reading and intensive reading MVP for desktop web use. **Current web version:** `0.4.2-alpha.15` (`APP_VERSION` in `src/lib/version.ts`). It helps learners import English articles, manage a local **Library**, track **reading progress**, use local dictionary lookup first (including ECDICT 770k+ entries), use AI close reading when requested, save vocabulary and sentence notes, review saved material, and back up local learning data.
 
 > **Important**: This project uses `localStorage` and `IndexedDB` for local data storage. Data is isolated by origin — `http://localhost:5173` and `http://127.0.0.1:5173` are different origins and their data is NOT shared. For consistent testing, always use `http://localhost:5173`.
 

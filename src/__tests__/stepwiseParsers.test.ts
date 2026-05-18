@@ -5,6 +5,8 @@ import {
   parseStepwiseDetailBreakdown,
   parseStepwiseIeltsReading,
   parseStepwiseSynonymCards,
+  parseStepwiseTemplates,
+  parseStepwiseWritingExpressions,
 } from '../lib/stepwiseParsers';
 import { parseSenseGroupsFromRaw } from '../lib/ai';
 
@@ -156,6 +158,40 @@ describe('parseStepwiseDetailBreakdown', () => {
   it('returns null for empty input', () => {
     expect(parseStepwiseDetailBreakdown('')).toBeNull();
   });
+
+  it('keeps bullet-list content inside one category instead of splitting on blank lines', () => {
+    const input = `- **关键词组**
+  - **"Similarly"**：
+    副词，表示"同样地"
+
+  - **"in the financial sector"**：
+    介词短语，作地点状语
+
+- **语法结构**
+  - 主句：AI algorithms are being used`;
+    const result = parseStepwiseDetailBreakdown(input);
+    expect(result).not.toBeNull();
+    expect(result!.filter((sub) => sub.category === '关键词组')).toHaveLength(1);
+    expect(result!.find((sub) => sub.category === '关键词组')!.content).toContain('in the financial sector');
+  });
+
+  it('parses number-only heading lines followed by category names', () => {
+    const input = `1
+关键词组
+built from...but from...
+对比结构，表示不是物质而是抽象概念
+
+2
+语法结构
+主句：
+The first city on Europa was not built from steel, glass, or ice, but from ethics`;
+    const result = parseStepwiseDetailBreakdown(input);
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(2);
+    expect(result![0]!.category).toBe('关键词组');
+    expect(result![0]!.content).toContain('built from');
+    expect(result![1]!.category).toBe('语法结构');
+  });
 });
 
 // ── parseStepwiseIeltsReading ──
@@ -197,6 +233,38 @@ describe('parseStepwiseIeltsReading', () => {
   it('returns null for empty input', () => {
     expect(parseStepwiseIeltsReading('')).toBeNull();
   });
+
+  it('preserves bullet lists with blank lines between IELTS labels', () => {
+    const input = `- **定位词**：
+  - "financial sector"
+  - "AI algorithms"
+
+- **可能对应题型**：
+  - True/False/Not Given
+  - Matching Information`;
+    const result = parseStepwiseIeltsReading(input);
+    expect(result).not.toBeNull();
+    expect(result!.positioningWords).toContain('financial sector');
+    expect(result!.questionTypes).toContain('True/False/Not Given');
+    expect(result!.questionTypes).toContain('Matching Information');
+  });
+
+  it('parses IELTS number-only heading lines followed by labels', () => {
+    const input = `1
+定位词
+first city on Europa
+built from ethics
+
+2
+可能同义替换
+built from → constructed with
+ethics → moral principles`;
+    const result = parseStepwiseIeltsReading(input);
+    expect(result).not.toBeNull();
+    expect(result!.positioningWords).toContain('first city on Europa');
+    expect(result!.positioningWords).not.toContain('定位词');
+    expect(result!.synonymHints).toContain('constructed with');
+  });
 });
 
 // ── parseStepwiseSynonymCards ──
@@ -232,6 +300,93 @@ describe('parseStepwiseSynonymCards', () => {
 
   it('returns null for non-table content', () => {
     expect(parseStepwiseSynonymCards('这是普通的文本，不是表格。')).toBeNull();
+  });
+});
+
+// ── parseStepwiseWritingExpressions ──
+
+describe('parseStepwiseWritingExpressions', () => {
+  it('keeps one expression card across blank lines between labels', () => {
+    const input = `**原文表达**：Similarly, in the financial sector, AI algorithms are being used to detect fraud.
+
+**适合 Task**：Task 2
+
+**适合话题**：technology, education, society
+
+**表达功能**：用于举例说明，展示某一现象在不同领域的应用。
+
+**中文含义**：同样地，在金融领域，人工智能算法正被用于检测欺诈。
+
+**可迁移写法**：Similarly, in [特定领域], [某技术] is being used to [应用].
+
+**IELTS 写作例句**：Similarly, in the education sector, digital platforms are being used to personalize learning.`;
+    const result = parseStepwiseWritingExpressions(input);
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
+    expect(result![0]!.task).toBe('Task 2');
+    expect(result![0]!.topics).toContain('technology');
+    expect(result![0]!.transferable).toContain('Similarly');
+  });
+
+  it('parses heading-promoted labels without leaking them into expression text', () => {
+    const input = `**原文表达**：Similarly, in the financial sector, AI algorithms are being used to detect fraud.
+
+### 适合 Task
+Task 2
+
+### 适合话题
+technology, education
+
+### 表达功能
+用于举例说明。
+
+### 中文含义
+同样地，在金融领域，人工智能算法正被用于检测欺诈。
+
+### 可迁移写法
+Similarly, in [特定领域], [某技术] is being used to [应用].
+
+### IELTS 写作例句
+Similarly, in the education sector, digital platforms are being used to personalize learning.`;
+    const result = parseStepwiseWritingExpressions(input);
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
+    expect(result![0]!.expression).not.toContain('适合 Task');
+    expect(result![0]!.task).toBe('Task 2');
+    expect(result![0]!.meaningCn).toContain('金融领域');
+  });
+});
+
+// ── parseStepwiseTemplates ──
+
+describe('parseStepwiseTemplates', () => {
+  it('keeps template, function, and example in the same card across blank lines', () => {
+    const input = `**模板**：Similarly, in [特定领域], [某技术] is being used to [应用].
+
+**功能说明**：这个模板适合扩展论证。
+
+**例句**：Similarly, in the transportation sector, electric vehicles are being used to reduce pollution.`;
+    const result = parseStepwiseTemplates(input);
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
+    expect(result![0]!.func).toContain('扩展论证');
+    expect(result![0]!.example).toContain('transportation');
+  });
+
+  it('parses heading-promoted template labels', () => {
+    const input = `### 模板
+Similarly, in [特定领域], [某技术] is being used to [应用].
+
+### 功能说明
+这个模板适合扩展论证。
+
+### 例句
+Similarly, in the transportation sector, electric vehicles are being used to reduce pollution.`;
+    const result = parseStepwiseTemplates(input);
+    expect(result).not.toBeNull();
+    expect(result).toHaveLength(1);
+    expect(result![0]!.template).toContain('Similarly');
+    expect(result![0]!.func).toContain('扩展论证');
   });
 });
 

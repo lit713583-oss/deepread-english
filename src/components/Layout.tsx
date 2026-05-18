@@ -51,37 +51,68 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen flex-col bg-stone-100 text-slate-900 dark:bg-[#151718] dark:text-slate-100">
-      <header data-app-topbar="true" className="border-b border-white/60 bg-stone-50/70 backdrop-blur-xl dark:border-white/10 dark:bg-[#191c1f]/75">
-        <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-6 px-6 py-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
-              DeepRead English
-            </h1>
-            <p className="hidden rounded-full border border-white/70 bg-white/50 px-2.5 py-1 text-xs text-slate-500 shadow-sm shadow-slate-200/40 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400 dark:shadow-none md:block">
-              Close reading workspace
-            </p>
+      <header data-app-topbar="true" className="w-full">
+        <div className="app-topbar-shell">
+          <div className="flex items-center gap-3">
+            <nav className="hidden min-w-0 flex-1 lg:flex">
+              <div className="flex w-full items-center justify-start gap-2 rounded-full border border-slate-200/60 bg-white/72 px-3 py-2 shadow-sm backdrop-blur-xl dark:border-white/8 dark:bg-slate-800/60 dark:shadow-none">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.to);
+                  const isLowFreq = item.to === '/sentences' || item.to === '/backup';
+
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className={`inline-flex min-h-[34px] items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium transition-all ${
+                        active
+                          ? 'bg-white/80 text-slate-900 shadow-sm dark:bg-white/[0.10] dark:text-slate-50'
+                          : isLowFreq
+                            ? 'text-slate-400 hover:bg-white/50 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-white/[0.06] dark:hover:text-slate-300'
+                            : 'text-slate-500 hover:bg-white/50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-200'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 opacity-70" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* Right: Close workspace (lightweight) */}
+            <div className="hidden items-center lg:flex">
+              <Link
+                to="/"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-200/70 bg-white/60 px-5 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-white/80 hover:text-slate-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-400 dark:hover:bg-white/[0.10] dark:hover:text-slate-200"
+              >
+                Close workspace
+              </Link>
+            </div>
           </div>
-          <nav className="min-w-0">
-            <div className="flex gap-1 overflow-x-auto">
+
+          {/* Mobile: Horizontal scroll nav */}
+          <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
             {navItems.map((item) => {
               const Icon = item.icon;
+              const active = isActive(item.to);
 
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-medium transition-colors ${
-                    isActive(item.to)
-                      ? 'bg-white text-slate-950 shadow-sm shadow-slate-200/70 dark:bg-white/[0.12] dark:text-slate-50 dark:shadow-none'
-                      : 'text-slate-600 hover:bg-white/55 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/[0.07] dark:hover:text-slate-100'
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-white/[0.10] dark:text-slate-50'
+                      : 'text-slate-500 hover:bg-white/55 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-4 w-4 opacity-65" />
+                  <Icon className="h-3.5 w-3.5 opacity-60" />
                   {item.label}
                 </Link>
               );
             })}
-            </div>
           </nav>
         </div>
       </header>

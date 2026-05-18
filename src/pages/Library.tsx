@@ -1,13 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen, Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 import { PageHeader, PageShell, SectionPill } from '../components/PageLayout';
+import { SelectControl } from '../components/SelectControl';
 import { DOCUMENT_CATEGORY_LABEL } from '../lib/articleStats';
 import { storage } from '../lib/storage';
 import { mockDocuments } from '../mocks/data';
 import type { Document, DocumentCategory } from '../types';
 
 type LibrarySort = 'opened' | 'added' | 'title' | 'progress';
+
+const librarySortOptions: Array<{ value: LibrarySort; label: string }> = [
+  { value: 'opened', label: '最近打开' },
+  { value: 'added', label: '最近添加' },
+  { value: 'title', label: '标题' },
+  { value: 'progress', label: '阅读进度' },
+];
 
 function timeValue(iso?: string): number {
   if (!iso) {
@@ -107,11 +115,6 @@ export function Library() {
     setArticles(remaining);
   };
 
-  const openReader = (id: string) => {
-    storage.saveCurrentArticleId(id);
-    navigate(`/reader?doc=${encodeURIComponent(id)}`);
-  };
-
   const continueReading = (article: Document) => {
     storage.saveCurrentArticleId(article.id);
     navigate(`/reader?doc=${encodeURIComponent(article.id)}`);
@@ -142,18 +145,19 @@ export function Library() {
             className="form-control pl-10"
           />
         </div>
-        <select
+        <SelectControl
           value={categoryFilter}
-          onChange={(event) => setCategoryFilter(event.target.value as DocumentCategory | 'all')}
-          className="form-control min-w-0"
-        >
-          <option value="all">全部分类</option>
-          {(Object.keys(DOCUMENT_CATEGORY_LABEL) as DocumentCategory[]).map((key) => (
-            <option key={key} value={key}>
-              {DOCUMENT_CATEGORY_LABEL[key]}
-            </option>
-          ))}
-        </select>
+          onChange={setCategoryFilter}
+          className="min-w-0"
+          options={[
+            { value: 'all', label: '全部分类' },
+            ...(Object.keys(DOCUMENT_CATEGORY_LABEL) as DocumentCategory[]).map((key) => ({
+              value: key,
+              label: DOCUMENT_CATEGORY_LABEL[key],
+            })),
+          ]}
+          ariaLabel="Library category filter"
+        />
         <input
           type="text"
           value={tagFilter}
@@ -161,16 +165,13 @@ export function Library() {
           placeholder="标签筛选"
           className="form-control min-w-0"
         />
-        <select
+        <SelectControl
           value={sortBy}
-          onChange={(event) => setSortBy(event.target.value as LibrarySort)}
-          className="form-control min-w-0"
-        >
-          <option value="opened">最近打开</option>
-          <option value="added">最近添加</option>
-          <option value="title">标题</option>
-          <option value="progress">阅读进度</option>
-        </select>
+          onChange={setSortBy}
+          className="min-w-0"
+          options={librarySortOptions}
+          ariaLabel="Library sort order"
+        />
       </section>
 
       {sorted.length === 0 ? (
@@ -213,22 +214,14 @@ export function Library() {
                     </div>
                   </dl>
                 </div>
-                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-4 dark:border-white/10">
-                  <button type="button" onClick={() => continueReading(article)} className="btn-primary flex-1 py-2 text-sm">
+                <div className="mt-5 flex items-center gap-2 border-t border-slate-200/80 pt-4 dark:border-white/10">
+                  <button type="button" onClick={() => continueReading(article)} className="btn-primary min-h-[38px] flex-1 py-2 text-sm">
                     继续阅读
                   </button>
                   <button
                     type="button"
-                    onClick={() => openReader(article.id)}
-                    className="btn-ghost inline-flex items-center gap-1 py-2 text-sm"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    打开 Reader
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => handleDelete(article)}
-                    className="btn-ghost inline-flex items-center gap-1 py-2 text-rose-600 dark:text-rose-300"
+                    className="btn-ghost inline-flex min-h-[38px] w-10 items-center justify-center px-0 py-2 text-rose-600 dark:text-rose-300"
                     aria-label="删除"
                   >
                     <Trash2 className="h-4 w-4" />

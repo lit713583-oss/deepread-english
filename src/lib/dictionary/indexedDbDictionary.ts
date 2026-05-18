@@ -6,7 +6,7 @@ const ENTRIES_STORE = 'entries';
 const ALIASES_STORE = 'aliases';
 const META_STORE = 'meta';
 
-type DictionaryMeta = {
+export type DictionaryMeta = {
   id: string;
   source: string;
   license: string;

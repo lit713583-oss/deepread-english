@@ -4,6 +4,13 @@ export type DictionaryProviderType = 'local' | 'imported' | 'online';
 
 export type DictionaryMatchType = 'exact' | 'lemma' | 'phrase' | 'fuzzy' | 'none';
 
+/** Part-of-speech group with separated Chinese and English definitions */
+export type PosGroup = {
+  pos: string; // e.g., "n.", "adj.", "v."
+  chineseDefinitions: string[];
+  englishDefinitions: string[];
+};
+
 export type DictionaryEntry = {
   word: string;
   normalizedWord: string;
@@ -11,7 +18,10 @@ export type DictionaryEntry = {
   phonetic: string;
   ipa: string;
   pronunciation: string;
-  partOfSpeech: string;
+  audioUrl?: string;
+  partOfSpeech: string; // Keep for backward compatibility (primary POS)
+  /** New: grouped by part of speech for proper rendering */
+  posGroups?: PosGroup[];
   meaningCn: string;
   meaningEn: string;
   definitions: string[];

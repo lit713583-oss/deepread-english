@@ -1,4 +1,4 @@
-import type { DictionaryEntry, DictionaryLevel } from './types';
+import type { DictionaryEntry, DictionaryLevel, PosGroup } from './types';
 import { normalizeTerm } from './lookup';
 import { cleanLiteralNewlines } from './formatDictionaryDisplay';
 
@@ -30,6 +30,7 @@ export function parseEcdictTranslation(translation: string): {
   definitionsCn: string[];
   networkMeanings: string[];
   inferredPartOfSpeech: string[];
+  posGroups: Array<{ pos: string; chineseDefinitions: string[] }>;
 } {
   if (!translation || !translation.trim()) {
     return {
@@ -37,6 +38,7 @@ export function parseEcdictTranslation(translation: string): {
       definitionsCn: [],
       networkMeanings: [],
       inferredPartOfSpeech: [],
+      posGroups: [],
     };
   }
 
@@ -44,6 +46,9 @@ export function parseEcdictTranslation(translation: string): {
   const definitionsCn: string[] = [];
   const networkMeanings: string[] = [];
   const inferredPartOfSpeech: string[] = [];
+  const posGroupsMap = new Map<string, string[]>();
+
+  let currentPos: string | null = null;
 
   for (const line of lines) {
     // Check for [网络] tag
@@ -52,28 +57,58 @@ export function parseEcdictTranslation(translation: string): {
       continue;
     }
 
-    // Infer part of speech from line prefix
+    // Try to detect POS prefix
+    let matchedPos: string | null = null;
+    let matchedPattern: RegExp | null = null;
     for (const pattern of POS_PATTERNS) {
       const match = line.match(pattern);
       if (match) {
-        const pos = match[0].trim().toLowerCase();
-        if (!inferredPartOfSpeech.includes(pos)) {
-          inferredPartOfSpeech.push(pos);
-        }
+        matchedPos = match[0].trim().toLowerCase();
+        matchedPattern = pattern;
         break;
       }
     }
 
-    definitionsCn.push(line);
+    if (matchedPos && matchedPattern) {
+      currentPos = matchedPos;
+      if (!inferredPartOfSpeech.includes(matchedPos)) {
+        inferredPartOfSpeech.push(matchedPos);
+      }
+      
+      // Initialize POS group if not exists
+      if (!posGroupsMap.has(matchedPos)) {
+        posGroupsMap.set(matchedPos, []);
+      }
+      
+      // Add definition without the POS prefix
+      const cleanLine = line.replace(matchedPattern, '').trim();
+      if (cleanLine) {
+        posGroupsMap.get(matchedPos)!.push(cleanLine);
+      }
+    } else {
+      // No POS prefix - add to current POS group or general definitions
+      definitionsCn.push(line);
+      
+      if (currentPos && posGroupsMap.has(currentPos)) {
+        posGroupsMap.get(currentPos)!.push(line);
+      }
+    }
   }
 
   const meaningCn = definitionsCn.join('; ');
+  
+  // Convert map to array
+  const posGroups = Array.from(posGroupsMap.entries()).map(([pos, defs]) => ({
+    pos,
+    chineseDefinitions: defs,
+  }));
 
   return {
     meaningCn,
     definitionsCn,
     networkMeanings,
     inferredPartOfSpeech,
+    posGroups,
   };
 }
 
@@ -81,11 +116,31 @@ export function parseEcdictDefinition(definition: string): string[] {
   if (!definition || !definition.trim()) {
     return [];
   }
-  // Split by semicolons or newlines
+  
+  // Filter out invalid placeholders and clean up
   return definition
     .split(/[;；]|\r?\n/)
     .map((d) => d.trim())
-    .filter(Boolean);
+    .filter((d) => {
+      if (!d) return false;
+      
+      // Remove common ECDICT placeholders and corrupted data
+      // Single letter + dot like "s.", "a.", "v." etc. (but not valid abbreviations)
+      if (/^[a-z]\.\s*$/.test(d)) return false;
+      
+      // Excel corruption markers
+      if (d === '#NAME?' || d === '#name?') return false;
+      
+      // Remove entries that are just punctuation or too short to be meaningful
+      if (d.length < 2) return false;
+      
+      // Filter out entries that start with obvious garbage patterns
+      if (/^(s|a|v|n|adj|adv)\.\s*$/.test(d.toLowerCase())) return false;
+      
+      return true;
+    })
+    // Deduplicate while preserving order
+    .filter((d, index, self) => self.findIndex(t => t === d) === index);
 }
 
 export function parseEcdictTags(
@@ -153,18 +208,35 @@ function isValidEcdictWord(s: string): boolean {
   return true;
 }
 
+/**
+ * Parse ECDICT exchange field with type labels
+ * Exchange format: p:past/d:present/i:infinitive/3:third/s:plural/r:comparative/t:superlative/0:lemma
+ */
 export function parseEcdictExchange(exchange: string): {
   lemma?: string;
   aliases: string[];
+  wordFamilyWithLabels: Array<{ type: string; label: string; word: string }>;
 } {
   if (!exchange || !exchange.trim()) {
-    return { aliases: [] };
+    return { aliases: [], wordFamilyWithLabels: [] };
   }
 
   const aliases: string[] = [];
+  const wordFamilyWithLabels: Array<{ type: string; label: string; word: string }> = [];
   let lemma: string | undefined;
 
-  // Exchange format: p:past/d:present/i:infinitive/3:third/s:plural/r:comparative/t:superlative/0:lemma
+  // Type code to label mapping
+  const typeLabels: Record<string, string> = {
+    'p': '过去式',
+    'd': '现在分词',
+    'i': '不定式',
+    '3': '第三人称单数',
+    's': '复数',
+    'r': '比较级',
+    't': '最高级',
+    '0': '原形',
+  };
+
   const parts = exchange.split('/');
   for (const part of parts) {
     const colonIndex = part.indexOf(':');
@@ -174,6 +246,10 @@ export function parseEcdictExchange(exchange: string): {
       if (isValidEcdictWord(word)) {
         aliases.push(word);
 
+        // Add labeled word family entry
+        const label = typeLabels[type] || type;
+        wordFamilyWithLabels.push({ type, label, word });
+
         // Type '0' indicates the lemma
         if (type === '0') {
           lemma = word;
@@ -182,7 +258,7 @@ export function parseEcdictExchange(exchange: string): {
     }
   }
 
-  return { lemma, aliases };
+  return { lemma, aliases, wordFamilyWithLabels };
 }
 
 export function normalizeEcdictPhonetic(phonetic: string): string {
@@ -190,6 +266,16 @@ export function normalizeEcdictPhonetic(phonetic: string): string {
     return '';
   }
   const trimmed = phonetic.trim();
+  
+  // Filter out invalid phonetic data (URLs, license text, etc.)
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('github.com') || lower.includes('http://') || lower.includes('https://')) {
+    return '';
+  }
+  if (lower.includes('license') || lower.includes('mit') || lower.includes('ecdict')) {
+    return '';
+  }
+  
   // Don't double-wrap with slashes
   if (trimmed.startsWith('/') && trimmed.endsWith('/')) {
     return trimmed;
@@ -211,6 +297,7 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
 
   const rawPhonetic = (row.phonetic || '').trim();
   const phonetic = normalizeEcdictPhonetic(rawPhonetic);
+  const audioUrl = (row.audio || '').trim() || undefined;
 
   const translation = cleanLiteralNewlines(row.translation || '');
   const definition = cleanLiteralNewlines(row.definition || '');
@@ -224,13 +311,16 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
     row.frq || '0'
   );
   
-  const { lemma, aliases } = parseEcdictExchange(row.exchange || '');
-  const wordFamily = aliases.filter((a) => a !== word);
+  const { lemma, wordFamilyWithLabels } = parseEcdictExchange(row.exchange || '');
+  // Use labeled word family, filter out the current word itself
+  const wordFamily = wordFamilyWithLabels
+    .filter(item => item.word.toLowerCase() !== word.toLowerCase())
+    .map(item => `${item.label}：${item.word}`);
 
   // Parse translation
-  const { meaningCn, definitionsCn, networkMeanings, inferredPartOfSpeech } = parseEcdictTranslation(translation);
+  const { meaningCn, definitionsCn, networkMeanings, inferredPartOfSpeech, posGroups: cnPosGroups } = parseEcdictTranslation(translation);
   
-  // Parse definition
+  // Parse definition (filtered and deduplicated)
   const definitionsEn = parseEcdictDefinition(definition);
 
   // Determine part of speech
@@ -263,6 +353,59 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
     }
   }
 
+  // Build English POS groups from definitions
+  // Try to match English definitions with Chinese POS groups by analyzing the definition content
+  const enPosGroups: Array<{ pos: string; englishDefinitions: string[] }> = [];
+  
+  if (definitionsEn.length > 0) {
+    // If we have Chinese POS groups, distribute English definitions accordingly
+    if (cnPosGroups.length > 0) {
+      // For now, assign all English definitions to the first/main POS group
+      // In future, could use NLP to better match definitions to POS
+      enPosGroups.push({
+        pos: cnPosGroups[0].pos,
+        englishDefinitions: definitionsEn,
+      });
+    } else {
+      // No Chinese POS groups, use primary POS
+      enPosGroups.push({
+        pos: partOfSpeech || 'unknown',
+        englishDefinitions: definitionsEn,
+      });
+    }
+  }
+
+  // Merge Chinese and English POS groups
+  const mergedPosGroups: PosGroup[] = [];
+  
+  // Add Chinese POS groups first
+  for (const cnGroup of cnPosGroups) {
+    const existing = mergedPosGroups.find(g => g.pos === cnGroup.pos);
+    if (existing) {
+      existing.chineseDefinitions.push(...cnGroup.chineseDefinitions);
+    } else {
+      mergedPosGroups.push({
+        pos: cnGroup.pos,
+        chineseDefinitions: cnGroup.chineseDefinitions,
+        englishDefinitions: [],
+      });
+    }
+  }
+  
+  // Add English POS groups
+  for (const enGroup of enPosGroups) {
+    const existing = mergedPosGroups.find(g => g.pos === enGroup.pos);
+    if (existing) {
+      existing.englishDefinitions.push(...enGroup.englishDefinitions);
+    } else {
+      mergedPosGroups.push({
+        pos: enGroup.pos,
+        chineseDefinitions: [],
+        englishDefinitions: enGroup.englishDefinitions,
+      });
+    }
+  }
+
   return {
     word,
     normalizedWord,
@@ -270,7 +413,9 @@ export function parseEcdictCsvRow(row: EcdictRow): DictionaryEntry | null {
     phonetic,
     ipa: phonetic,
     pronunciation: phonetic,
+    audioUrl,
     partOfSpeech,
+    posGroups: mergedPosGroups.length > 0 ? mergedPosGroups : undefined,
     meaningCn,
     meaningEn,
     definitions: [...definitionsCn, ...definitionsEn],

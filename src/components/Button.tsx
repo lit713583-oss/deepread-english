@@ -5,7 +5,7 @@ const baseClassName =
 
 const variantClassNames = {
   primary:
-    'rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm text-white shadow-[0_10px_22px_rgba(15,23,42,0.14)] hover:-translate-y-[1px] hover:bg-slate-800 active:translate-y-[1px] dark:border-slate-100 dark:bg-slate-100 dark:text-slate-950 dark:shadow-none dark:hover:bg-white',
+    'rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm text-white shadow-[0_6px_14px_rgba(15,23,42,0.10)] hover:-translate-y-[1px] hover:bg-slate-800 active:translate-y-[1px] dark:border-slate-100 dark:bg-slate-100 dark:text-slate-950 dark:shadow-none dark:hover:bg-white',
   secondary:
     'rounded-xl border border-slate-200 bg-white/70 px-4 py-2 text-sm text-slate-800 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] hover:bg-slate-100 active:translate-y-[1px] dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:hover:bg-white/[0.1]',
   soft:

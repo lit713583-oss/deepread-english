@@ -6,6 +6,7 @@ export type WordLocalBundle = {
   lookup: ReturnType<typeof lookupLocalTermDetailed>;
   lemma?: string;
   phonetic?: string;
+  audioUrl?: string;
   partOfSpeech?: string;
   meaningCn?: string;
   meaningEn?: string;
@@ -26,6 +27,12 @@ export type WordLocalBundle = {
 export function buildWordLocalBundle(word: WordEntry): WordLocalBundle {
   const lookup = lookupLocalTermDetailed(word.word);
   const entry = lookup.entry;
+  const hasExplicitLocalSource =
+    word.sourceType === 'local_dictionary' ||
+    word.sourceType === 'imported' ||
+    (word.dictionaryProvider !== undefined && word.dictionaryProvider !== 'ai');
+  const hasAiContent = Boolean(word.contextualMeaning?.trim() || word.aiExplanation?.trim());
+  const canUseDefinitionAsLocalMeaning = hasExplicitLocalSource || !hasAiContent;
 
   const phonetic =
     sanitizePhoneticDisplay(word.phonetic) ||
@@ -38,8 +45,9 @@ export function buildWordLocalBundle(word: WordEntry): WordLocalBundle {
     lookup,
     lemma: word.lemma ?? entry?.lemma,
     phonetic: phonetic || undefined,
+    audioUrl: word.audioUrl ?? entry?.audioUrl,
     partOfSpeech: word.partOfSpeech ?? entry?.partOfSpeech,
-    meaningCn: cleanLiteralNewlines(word.meaningCn ?? entry?.meaningCn ?? word.definition ?? ''),
+    meaningCn: cleanLiteralNewlines(word.meaningCn ?? entry?.meaningCn ?? (canUseDefinitionAsLocalMeaning ? word.definition : '') ?? ''),
     meaningEn: cleanLiteralNewlines(word.meaningEn ?? entry?.meaningEn ?? ''),
     definitions: normalizeDefinitionLines(word.definitions ?? entry?.definitions ?? []),
     contextualHints: word.contextualHints ?? entry?.contextualHints ?? [],

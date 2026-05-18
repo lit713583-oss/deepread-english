@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnalysisWorkspace } from '../components/AnalysisCards';
 import { PageHeader, PageShell } from '../components/PageLayout';
 import { storage } from '../lib/storage';
@@ -42,6 +43,7 @@ export function SentenceBank() {
   const [sentenceNotes, setSentenceNotes] = useState<SentenceNote[]>(() => storage.getSentenceNotes());
   const [message, setMessage] = useState('');
   const [expandedNoteIds, setExpandedNoteIds] = useState<Set<string>>(() => new Set());
+  const [showDeepInfo, setShowDeepInfo] = useState(false);
 
   const sortedNotes = useMemo(() => {
     return [...sentenceNotes].sort(
@@ -83,16 +85,28 @@ export function SentenceBank() {
     setMessage(status === 'mastered' ? '句子已标记为掌握' : '句子已标记为继续学习');
   };
 
+  const reviewableSentenceCount = sentenceNotes.filter((note) => note.status !== 'mastered' && note.status !== 'ignored').length;
+
   return (
     <PageShell>
       <PageHeader
         eyebrow="Close-reading archive"
         title="Sentence Bank"
         description="Review saved sentences and AI close-reading notes"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary px-3 py-2 text-xs" onClick={() => setShowDeepInfo((v) => !v)}>
+              {showDeepInfo ? '收起深度信息' : '显示深度信息'}
+            </button>
+            <Link to="/review" className="btn-primary px-3 py-2 text-xs">
+              去复习
+            </Link>
+          </div>
+        }
       />
 
         <div className="text-sm text-slate-500 dark:text-slate-400">
-          Saved {sortedNotes.length} sentence{sortedNotes.length !== 1 ? 's' : ''}
+          Saved {sortedNotes.length} sentence{sortedNotes.length !== 1 ? 's' : ''} · Reviewable {reviewableSentenceCount}
         </div>
 
         {message && (
@@ -149,8 +163,12 @@ export function SentenceBank() {
                           <p className="text-sm leading-6 text-slate-700 dark:text-slate-300">{note.translation}</p>
                         </div>
                       )}
-                      <AnalysisMeta note={note} />
-                      <AnalysisWorkspace analysis={note.analysis ?? '暂无 AI 精读分析'} />
+                      {showDeepInfo ? (
+                        <>
+                          <AnalysisMeta note={note} />
+                          <AnalysisWorkspace analysis={note.analysis ?? '暂无 AI 精读分析'} />
+                        </>
+                      ) : null}
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <button type="button" onClick={() => updateSentenceStatus(note.id, 'mastered')} className="btn-success">已掌握</button>
                         <button type="button" onClick={() => updateSentenceStatus(note.id, 'learning')} className="btn-secondary">继续学习</button>

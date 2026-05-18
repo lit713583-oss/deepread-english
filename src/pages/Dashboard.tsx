@@ -89,7 +89,6 @@ export function Dashboard() {
               </Link>
             </div>
           }
-          alignAction="center"
         />
 
         <StatsGrid className="dashboard-stats-grid">

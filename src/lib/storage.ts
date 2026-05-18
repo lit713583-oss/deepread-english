@@ -79,6 +79,14 @@ const DEFAULT_READER_LAYOUT: ReaderLayoutSettings = {
   leftWidth: 256,
   rightWidth: 420,
 };
+const READER_RIGHT_PANEL_MIN_WIDTH = 340;
+const getReaderRightPanelMaxWidth = () => {
+  if (typeof window === 'undefined') {
+    return 960;
+  }
+
+  return Math.max(READER_RIGHT_PANEL_MIN_WIDTH, Math.floor(window.innerWidth * 0.5));
+};
 
 export const DEFAULT_AI_SETTINGS: Record<AiProvider, AiSettings> = {
   openai: {
@@ -310,6 +318,7 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
     lemma: entry.lemma ?? dictionaryPatch.lemma,
     pronunciation: entry.pronunciation ?? dictionaryPatch.pronunciation ?? entry.phonetic,
     phonetic: entry.phonetic ?? dictionaryPatch.phonetic ?? entry.pronunciation,
+    audioUrl: entry.audioUrl ?? dictionaryPatch.audioUrl,
     partOfSpeech: entry.partOfSpeech ?? dictionaryPatch.partOfSpeech,
     meaningCn: entry.meaningCn ?? dictionaryPatch.meaningCn,
     meaningEn: entry.meaningEn ?? dictionaryPatch.meaningEn,
@@ -332,6 +341,16 @@ function normalizeWordEntry(entry: Partial<WordEntry>): WordEntry {
     sourceArticleId: entry.sourceArticleId ?? entry.articleId,
     sourceSentence: entry.sourceSentence ?? entry.sourceText,
     selectedText: entry.selectedText ?? entry.word,
+    reviewCount:
+      typeof entry.reviewCount === 'number' && Number.isFinite(entry.reviewCount)
+        ? Math.max(0, Math.round(entry.reviewCount))
+        : undefined,
+    reviewStreak:
+      typeof entry.reviewStreak === 'number' && Number.isFinite(entry.reviewStreak)
+        ? Math.max(0, Math.round(entry.reviewStreak))
+        : undefined,
+    lastReviewedAt: typeof entry.lastReviewedAt === 'string' ? entry.lastReviewedAt : undefined,
+    nextReviewAt: typeof entry.nextReviewAt === 'string' ? entry.nextReviewAt : undefined,
     status,
   };
 }
@@ -425,6 +444,16 @@ function normalizeSentenceNote(note: Partial<SentenceNote>): SentenceNote {
     sourceArticleId: note.sourceArticleId ?? '',
     sourceArticleTitle: note.sourceArticleTitle ?? 'Unknown article',
     createdAt: note.createdAt ?? new Date().toISOString(),
+    reviewCount:
+      typeof note.reviewCount === 'number' && Number.isFinite(note.reviewCount)
+        ? Math.max(0, Math.round(note.reviewCount))
+        : undefined,
+    reviewStreak:
+      typeof note.reviewStreak === 'number' && Number.isFinite(note.reviewStreak)
+        ? Math.max(0, Math.round(note.reviewStreak))
+        : undefined,
+    lastReviewedAt: typeof note.lastReviewedAt === 'string' ? note.lastReviewedAt : undefined,
+    nextReviewAt: typeof note.nextReviewAt === 'string' ? note.nextReviewAt : undefined,
     tags: Array.isArray(note.tags) ? note.tags : [],
     status,
   };
@@ -601,7 +630,9 @@ function normalizeReaderSettings(settings: Partial<Settings> | null): Settings {
 function normalizeReaderLayout(layout: Partial<ReaderLayoutSettings> | null): ReaderLayoutSettings {
   return {
     leftWidth: typeof layout?.leftWidth === 'number' ? Math.min(Math.max(layout.leftWidth, 200), 420) : DEFAULT_READER_LAYOUT.leftWidth,
-    rightWidth: typeof layout?.rightWidth === 'number' ? Math.min(Math.max(layout.rightWidth, 340), 680) : DEFAULT_READER_LAYOUT.rightWidth,
+    rightWidth: typeof layout?.rightWidth === 'number'
+      ? Math.min(Math.max(layout.rightWidth, READER_RIGHT_PANEL_MIN_WIDTH), getReaderRightPanelMaxWidth())
+      : DEFAULT_READER_LAYOUT.rightWidth,
   };
 }
 
@@ -728,7 +759,7 @@ export const storage = {
     const existingIdx = vocabulary.findIndex((w) => w.word.trim().toLowerCase() === normalizedWord);
     if (existingIdx >= 0) {
       const existing = vocabulary[existingIdx];
-      const contexts = existing.contexts ?? [];
+      const contexts = [...(existing.contexts ?? [])];
 
       // Check if a context with the same sentence already exists
       // Match by: same sentenceId AND same selectedText (case-insensitive)
@@ -740,8 +771,18 @@ export const storage = {
       });
 
       if (sameContextIdx >= 0) {
-        // Update existing context (keep id, update timestamp)
-        contexts[sameContextIdx] = { ...contexts[sameContextIdx], ...newContext, id: contexts[sameContextIdx].id, updatedAt: new Date().toISOString() };
+        // Update existing context (keep id/createdAt, and never erase AI content with a later local lookup).
+        const previousContext = contexts[sameContextIdx];
+        contexts[sameContextIdx] = {
+          ...previousContext,
+          ...newContext,
+          id: previousContext.id,
+          sourceType: isAiContext ? 'ai_context' : previousContext.sourceType,
+          aiContextExplanation: isAiContext ? params.contextualMeaning : previousContext.aiContextExplanation,
+          aiContextMetadata: isAiContext ? (params.aiContextMetadata ?? previousContext.aiContextMetadata) : previousContext.aiContextMetadata,
+          createdAt: previousContext.createdAt,
+          updatedAt: new Date().toISOString(),
+        };
       } else {
         // Push new context — different sentence, keep both
         contexts.push(newContext);
@@ -752,7 +793,7 @@ export const storage = {
         ...dictionaryPatch,
         id: existing.id,
         word: existing.word,
-        definition: dictionaryPatch.definition ?? existing.definition,
+        definition: dictionaryPatch.definition ?? (!isAiContext ? params.definition : existing.definition),
         contextualMeaning: isAiContext ? params.contextualMeaning : existing.contextualMeaning,
         aiExplanation: isAiContext ? params.contextualMeaning : existing.aiExplanation,
         sourceType: isAiContext ? 'ai_context' : (existing.sourceType || 'local_dictionary'),
@@ -773,9 +814,9 @@ export const storage = {
       ...dictionaryPatch,
       id: `word_${Date.now()}`,
       word: params.word,
-      definition: dictionaryPatch.definition ?? params.definition,
+      definition: dictionaryPatch.definition ?? (isAiContext ? '' : params.definition),
       pronunciation: dictionaryPatch.pronunciation ?? '',
-      examples: dictionaryPatch.examples?.length ? dictionaryPatch.examples : [params.sourceText],
+      examples: dictionaryPatch.examples?.length ? dictionaryPatch.examples : (isAiContext ? [] : [params.sourceText]),
       difficulty: dictionaryPatch.difficulty ?? 'intermediate',
       addedAt: new Date(),
       articleId: params.articleId,

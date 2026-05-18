@@ -198,6 +198,7 @@ function buildPatchFromEntry(entry: DictionaryEntry, provider?: string): Partial
     pronunciation: pronunciation || phonetic || ipa || undefined,
     phonetic: phonetic || ipa || undefined,
     ipa: ipa || phonetic || undefined,
+    audioUrl: entry.audioUrl || undefined,
     partOfSpeech: entry.partOfSpeech,
     meaningCn: entry.meaningCn,
     meaningEn: entry.meaningEn,

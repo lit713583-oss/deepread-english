@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronUp, RefreshCw, Sparkles, Trash2, Volume2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, RefreshCw, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { PageShell } from '../components/PageLayout';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
-import { isSpeechSupported, speakWord } from '../lib/speech';
+import { isPronunciationPlaybackSupported, playWordPronunciation } from '../lib/speech';
 import { buildWordLocalBundle } from '../lib/vocabularyHelpers';
 import { sanitizePhoneticDisplay } from '../lib/localDictionary';
 import type { WordContext, WordEntry } from '../types';
@@ -96,75 +96,74 @@ function renderSourceBadges(word: WordEntry) {
   ));
 }
 
-function ContextAccordion({ contexts }: { contexts: WordContext[] }) {
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => {
-    // Default: expand the most recent one
-    if (contexts.length === 0) return new Set();
-    return new Set([contexts[contexts.length - 1]!.id]);
-  });
-
-  const toggle = (id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  };
+function AiContextSwitcher({ contexts }: { contexts: WordContext[] }) {
+  const [activeContextId, setActiveContextId] = useState(() => contexts[contexts.length - 1]?.id ?? '');
 
   if (contexts.length === 0) return null;
 
+  const requestedIndex = contexts.findIndex((ctx) => ctx.id === activeContextId);
+  const activeIndex = requestedIndex >= 0 ? requestedIndex : contexts.length - 1;
+  const activeContext = contexts[activeIndex] ?? contexts[contexts.length - 1]!;
+  const canGoPrev = activeIndex > 0;
+  const canGoNext = activeIndex < contexts.length - 1;
+  const goToIndex = (index: number) => {
+    const nextContext = contexts[index];
+    if (nextContext) setActiveContextId(nextContext.id);
+  };
+
   return (
-    <div className="space-y-2">
-      {contexts.map((ctx, idx) => {
-        const isExpanded = expandedIds.has(ctx.id);
-        const hasAi = !!(ctx.aiContextExplanation?.trim());
-        return (
-          <div key={ctx.id} className="rounded-lg border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-white/[0.04]">
-            <button
-              type="button"
-              onClick={() => toggle(ctx.id)}
-              className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50/80 dark:text-slate-200 dark:hover:bg-white/[0.04]"
-            >
-              <span className="min-w-0 truncate">
-                上下文 #{contexts.length - idx}
-                {ctx.sourceSentence ? ` — ${ctx.sourceSentence.slice(0, 48)}${ctx.sourceSentence.length > 48 ? '…' : ''}` : ''}
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500">
-                {hasAi ? <Sparkles className="h-3 w-3 text-purple-500" /> : null}
-                {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </span>
-            </button>
-            {isExpanded ? (
-              <div className="border-t border-slate-200/50 px-3 py-2.5 dark:border-white/10">
-                {ctx.sourceSentence ? (
-                  <div className="mb-2 rounded-md bg-slate-50/70 px-2.5 py-1.5 text-xs leading-5 text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">
-                    <span className="font-medium text-slate-500 dark:text-slate-400">原句：</span>
-                    {ctx.sourceSentence}
-                  </div>
-                ) : null}
-                {ctx.selectedText ? (
-                  <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
-                    选中词：<span className="font-semibold text-slate-700 dark:text-slate-200">{ctx.selectedText}</span>
-                  </p>
-                ) : null}
-                {hasAi ? (
-                  <div className="vocab-md-body max-w-none text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                    <MarkdownContent content={ctx.aiContextExplanation!} />
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-400 dark:text-slate-500">（本地词典查询，无 AI 解释）</p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400 dark:text-slate-500">
-                  {ctx.aiContextMetadata?.provider ? <span>{ctx.aiContextMetadata.provider}</span> : null}
-                  {ctx.aiContextMetadata?.model ? <span>{ctx.aiContextMetadata.model}</span> : null}
-                  {ctx.aiContextMetadata?.generatedAt ? <span>{new Date(ctx.aiContextMetadata.generatedAt).toLocaleString('zh-CN')}</span> : null}
-                  <span>{formatDate(ctx.createdAt)}</span>
-                </div>
-              </div>
-            ) : null}
+    <div className="vocab-ai-switcher">
+      <div className="vocab-ai-sentence-strip" aria-label="切换 AI 语境原文句子">
+        {contexts.map((ctx, idx) => (
+          <button
+            key={ctx.id}
+            type="button"
+            onClick={() => setActiveContextId(ctx.id)}
+            className={`vocab-ai-sentence-tab ${idx === activeIndex ? 'vocab-ai-sentence-tab--active' : ''}`}
+            title={ctx.sourceSentence}
+          >
+            <span className="vocab-ai-sentence-tab-index">#{idx + 1}</span>
+            <span className="vocab-ai-sentence-tab-text">
+              {ctx.sourceSentence || ctx.selectedText || '未记录原句'}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="vocab-ai-context-card">
+        <div className="vocab-ai-context-toolbar">
+          <button type="button" onClick={() => goToIndex(activeIndex - 1)} disabled={!canGoPrev} className="vocab-ai-nav-btn" aria-label="上一个 AI 语境">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {activeIndex + 1} / {contexts.length}
+          </span>
+          <button type="button" onClick={() => goToIndex(activeIndex + 1)} disabled={!canGoNext} className="vocab-ai-nav-btn" aria-label="下一个 AI 语境">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        {activeContext.sourceSentence ? (
+          <div className="vocab-detail-source-block">
+            <p className="font-medium">原文句子：</p>
+            <p className="mt-1">{activeContext.sourceSentence}</p>
           </div>
-        );
-      })}
+        ) : null}
+        {activeContext.selectedText ? (
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            选中词：<span className="font-semibold text-slate-700 dark:text-slate-200">{activeContext.selectedText}</span>
+          </p>
+        ) : null}
+        <div className="vocab-md-body max-w-none text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+          <MarkdownContent content={activeContext.aiContextExplanation ?? ''} />
+        </div>
+        <div className="vocab-detail-ai-meta">
+          {activeContext.aiContextMetadata?.provider ? <span>{activeContext.aiContextMetadata.provider}</span> : null}
+          {activeContext.aiContextMetadata?.model ? <span>{activeContext.aiContextMetadata.model}</span> : null}
+          {activeContext.aiContextMetadata?.generatedAt ? <span>{new Date(activeContext.aiContextMetadata.generatedAt).toLocaleString('zh-CN')}</span> : null}
+          <span>{formatDate(activeContext.updatedAt ?? activeContext.createdAt)}</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -265,8 +264,17 @@ export function VocabularyDetail() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <h1 className="vocab-detail-word">{word.word}</h1>
-            {isSpeechSupported() ? (
-              <button type="button" onClick={() => speakWord(word.word)} className="speaker-inline-btn" aria-label="朗读单词" title="朗读单词">
+            {isPronunciationPlaybackSupported() ? (
+              <button 
+                type="button" 
+                onClick={() => {
+                  const phonetic = localData?.phonetic || word.ipa || word.pronunciation;
+                  void playWordPronunciation(word.word, localData?.audioUrl || word.audioUrl, phonetic);
+                }} 
+                className="speaker-inline-btn" 
+                aria-label="播放发音"
+                title="播放发音"
+              >
                 <Volume2 className="h-4 w-4" />
               </button>
             ) : null}
@@ -353,9 +361,9 @@ export function VocabularyDetail() {
                 <div className="vocab-detail-section">
                   <p className="vocab-detail-section-title">
                     <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
-                    上下文记录（{aiContexts.length}）
+                    AI 语境解释（{aiContexts.length}）
                   </p>
-                  <ContextAccordion contexts={contexts} />
+                  <AiContextSwitcher contexts={aiContexts} />
                 </div>
               ) : null}
               {hasLegacyAi ? (
@@ -422,9 +430,9 @@ export function VocabularyDetail() {
               <div className="vocab-detail-section">
                 <p className="vocab-detail-section-title">
                   <Sparkles className="mr-1.5 h-4 w-4 text-purple-500" />
-                  上下文记录（{aiContexts.length}）
+                  AI 语境解释（{aiContexts.length}）
                 </p>
-                <ContextAccordion contexts={contexts} />
+                <AiContextSwitcher contexts={aiContexts} />
               </div>
             ) : null}
 

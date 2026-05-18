@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Volume2 } from 'lucide-react';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { FilterBar, PageHeader, PageShell } from '../components/PageLayout';
+import { SelectControl } from '../components/SelectControl';
+import { isPronunciationPlaybackSupported, playWordPronunciation } from '../lib/speech';
 import { buildWordLocalBundle } from '../lib/vocabularyHelpers';
 import { mockDocuments } from '../mocks/data';
 import { storage } from '../lib/storage';
@@ -12,6 +14,20 @@ type SortOption = 'newest' | 'oldest' | 'alphabetical' | 'difficulty';
 type DifficultyFilter = 'all' | 'basic' | 'intermediate' | 'advanced';
 
 const difficultyOrder = { basic: 0, intermediate: 1, advanced: 2 };
+
+const sortOptions: Array<{ value: SortOption; label: string }> = [
+  { value: 'newest', label: 'Newest First' },
+  { value: 'oldest', label: 'Oldest First' },
+  { value: 'alphabetical', label: 'Alphabetical' },
+  { value: 'difficulty', label: 'Difficulty' },
+];
+
+const difficultyOptions: Array<{ value: DifficultyFilter; label: string }> = [
+  { value: 'all', label: 'All Levels' },
+  { value: 'basic', label: 'Basic' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'advanced', label: 'Advanced' },
+];
 
 function formatDate(date: WordEntry['addedAt']): string {
   const parsedDate = new Date(date);
@@ -290,32 +306,24 @@ export function Vocabulary() {
               <label className="form-label">
                 Sort by
               </label>
-              <select
+              <SelectControl
                 value={sortBy}
-                onChange={(event) => setSortBy(event.target.value as SortOption)}
-                className="form-control"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="alphabetical">Alphabetical</option>
-                <option value="difficulty">Difficulty</option>
-              </select>
+                onChange={setSortBy}
+                options={sortOptions}
+                ariaLabel="Sort vocabulary"
+              />
             </div>
 
             <div>
               <label className="form-label">
                 Difficulty
               </label>
-              <select
+              <SelectControl
                 value={difficultyFilter}
-                onChange={(event) => setDifficultyFilter(event.target.value as DifficultyFilter)}
-                className="form-control"
-              >
-                <option value="all">All Levels</option>
-                <option value="basic">Basic</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
+                onChange={setDifficultyFilter}
+                options={difficultyOptions}
+                ariaLabel="Filter vocabulary difficulty"
+              />
             </div>
         </FilterBar>
 
@@ -344,9 +352,11 @@ export function Vocabulary() {
               const excerpt = buildVocabCollapsedExcerpt(word);
               const statusKey = word.status ?? 'new';
               const statusLabel = wordStatusLabels[statusKey] ?? statusKey;
+              const pronunciationAudioUrl = localData.audioUrl || word.audioUrl;
+              const canPlayPronunciation = Boolean(pronunciationAudioUrl || isPronunciationPlaybackSupported());
 
               return (
-                <div key={word.id} className="vocab-learn-card text-left">
+                <div key={word.id} className={`vocab-learn-card text-left ${isExpanded ? 'md:col-span-2' : ''}`}>
                   <div
                     role="link"
                     tabIndex={0}
@@ -370,8 +380,20 @@ export function Vocabulary() {
                           ) : (
                             <span className="vocab-phonetic-line--muted">暂无音标</span>
                           )}
-                          {word.audioUrl ? (
-                            <Volume2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-label="音频（预留）" />
+                          {canPlayPronunciation ? (
+                            <button
+                              type="button"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                              aria-label="播放发音"
+                              title="播放发音"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                void playWordPronunciation(word.word, pronunciationAudioUrl, localData.phonetic);
+                              }}
+                            >
+                              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                            </button>
                           ) : null}
                           {localData.partOfSpeech ? (
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
@@ -434,8 +456,18 @@ export function Vocabulary() {
                           ) : (
                             <span className="vocab-phonetic-line--muted">暂无音标</span>
                           )}
-                          {word.audioUrl ? (
-                            <Volume2 className="h-4 w-4 shrink-0 text-slate-400" aria-label="音频（预留）" />
+                          {canPlayPronunciation ? (
+                            <button
+                              type="button"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                              aria-label="播放发音"
+                              title="播放发音"
+                              onClick={() => {
+                                void playWordPronunciation(word.word, pronunciationAudioUrl, localData.phonetic);
+                              }}
+                            >
+                              <Volume2 className="h-4 w-4 shrink-0" />
+                            </button>
                           ) : null}
                         </p>
                       </div>

@@ -78,7 +78,7 @@ try {
 
   mustInclude('src/App.tsx', '/library');
   mustInclude('src/lib/version.ts', 'APP_VERSION');
-  mustInclude('src/lib/version.ts', '0.4.2-r30-stepwise');
+  mustInclude('src/lib/version.ts', '0.4.2-alpha.15');
   mustInclude('src/lib/localDictionary.ts', 'isValidPhonetic');
   mustInclude('src/lib/localDictionary.ts', 'sanitizePhoneticDisplay');
   mustInclude('src/types/index.ts', 'WordContext');
@@ -115,9 +115,12 @@ try {
   // v0.4.2-r8: speech module + popover anchoring
   mustInclude('src/lib/speech.ts', 'isSpeechSupported');
   mustInclude('src/lib/speech.ts', 'speakWord');
+  mustInclude('src/lib/speech.ts', 'speakWithPhoneticOptimization');
   mustInclude('src/lib/speech.ts', 'stopSpeech');
   mustInclude('src/pages/Reader.tsx', 'handleSpeakWord');
   mustInclude('src/pages/Reader.tsx', 'autoPronouncedRef');
+  mustInclude('src/pages/Reader.tsx', 'playWordPronunciation');
+  mustInclude('src/pages/VocabularyDetail.tsx', 'playWordPronunciation');
   mustInclude('src/types/index.ts', 'autoPronounceOnLookup');
   mustInclude('src/types/index.ts', 'speechVoiceLang');
   mustInclude('src/pages/Settings.tsx', 'autoPronounceOnLookup');
@@ -148,7 +151,7 @@ try {
   mustInclude('src/lib/dictionary/formatDictionaryDisplay.ts', 'splitDictionaryLines');
   mustInclude('src/pages/Reader.tsx', 'dictionary-lookup-hero');
   // v0.4.2-r10: multiple contexts display
-  mustInclude('src/pages/VocabularyDetail.tsx', 'ContextAccordion');
+  mustInclude('src/pages/VocabularyDetail.tsx', 'AiContextSwitcher');
   mustInclude('src/pages/VocabularyDetail.tsx', 'contexts');
   // v0.4.2-r10: context merge fix
   mustInclude('src/lib/storage.ts', 'sourceSentenceId');

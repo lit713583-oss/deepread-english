@@ -2,7 +2,7 @@ import type { DictionaryEntry, DictionaryImportResult, DictionaryLevel, Dictiona
 
 export const IMPORTED_DICTIONARY_STORAGE_KEY = 'deepread.importedDictionary';
 
-type EntryInput = Partial<Record<keyof DictionaryEntry, unknown>>;
+type EntryInput = Partial<Record<keyof DictionaryEntry | 'audio', unknown>>;
 
 const allowedLevels: DictionaryLevel[] = ['basic', 'cet4', 'cet6', 'ielts', 'academic'];
 
@@ -42,6 +42,7 @@ export function normalizeLocalDictionaryEntry(input: EntryInput): DictionaryEntr
   const phonetic = toStringValue(input.phonetic);
   const ipa = toStringValue(input.ipa);
   const pronunciation = toStringValue(input.pronunciation);
+  const audioUrl = toStringValue(input.audioUrl ?? input.audio);
   const meaningEn = toStringValue(input.meaningEn);
   const definitions = toStringList(input.definitions);
 
@@ -52,6 +53,7 @@ export function normalizeLocalDictionaryEntry(input: EntryInput): DictionaryEntr
     phonetic,
     ipa,
     pronunciation: pronunciation || phonetic || ipa,
+    audioUrl: audioUrl || undefined,
     partOfSpeech: toStringValue(input.partOfSpeech),
     meaningCn: toStringValue(input.meaningCn),
     meaningEn,

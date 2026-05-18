@@ -14,6 +14,7 @@ import ComponentShowcase from './pages/ComponentShowcase';
 import SentenceBankDemo from './pages/SentenceBankNew';
 import DeepReadDemo from './pages/DeepReadDemo';
 import { TypingPractice } from './pages/TypingPractice';
+import { SynonymFlashcard } from './pages/SynonymFlashcard';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
           <Route path="/deep-reading" element={<SentenceBankDemo />} />
           <Route path="/deep-read-demo" element={<DeepReadDemo />} />
           <Route path="/typing-practice" element={<TypingPractice />} />
+          <Route path="/synonym-flashcard" element={<SynonymFlashcard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>
