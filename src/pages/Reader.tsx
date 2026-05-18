@@ -2,19 +2,20 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Keyboard, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { Bold, BookOpen, Check, ChevronDown, ChevronUp, Copy, FilePlus, Highlighter, Languages, MessageSquare, PanelLeftClose, PanelLeftOpen, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 
 import { DeepReadAnalysisCard } from '../components/DeepReadAnalysisCard';
 import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { DeepReadToolbarAction } from '../components/DeepReadSentenceToolbar';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { analyzeSentence, explainTermInSentence, generateIeltsReadingSynonym, generateSenseCoreGrammar, generateSentenceStructure, generateWritingTransferPractice, isLikelyUnsupportedStructureModel, parseSenseGroupsFromRaw, translateText } from '../lib/ai';
 import { sanitizeAnalysisContent } from '../lib/analysisSanitizer';
-import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync } from '../lib/localDictionary';
+import { createLocalTranslationHint, formatLocalDictionaryEntry, lookupLocalTermDetailed, lookupLocalTermDetailedAsync, sanitizePhoneticDisplay } from '../lib/localDictionary';
 import { getDocumentDisplayTitle, storage } from '../lib/storage';
-import { isSpeechSupported, speakSentence, speakWord, stopSpeech } from '../lib/speech';
+import { isPronunciationPlaybackSupported, isSpeechSupported, playWordPronunciation, speakSentence } from '../lib/speech';
 import { splitIntoSentences } from '../lib/text';
-import { getPrimaryMeaningCn, getPrimaryMeaningEn, normalizeDefinitionLines, splitDictionaryLines } from '../lib/dictionary/formatDictionaryDisplay';
+import { splitDictionaryLines } from '../lib/dictionary/formatDictionaryDisplay';
 import { mockDocuments } from '../mocks/data';
 import type {
   AnalysisPurpose,
@@ -112,6 +113,22 @@ type TermAnnotationRange = {
   annotation: TermAnnotation;
   range: TextRange;
 };
+
+type ReaderNoteRange = {
+  note: ReaderNote;
+  range: TextRange;
+};
+
+type ReaderConfirmDialogState = {
+  open: boolean;
+  title?: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  onConfirm: () => void;
+};
+
+type HighlightPosition = 'first' | 'middle' | 'last' | 'single' | 'none';
 
 type TermPopoverState = {
   term: string;
@@ -563,6 +580,10 @@ function createSentenceNote(params: {
   };
 }
 
+function hasRetainableSentenceNoteContent(note: Pick<SentenceNote, 'translation' | 'localTranslationHint'>): boolean {
+  return Boolean(note.translation?.trim() || note.localTranslationHint?.trim());
+}
+
 function createReaderNote(params: {
   articleId: string;
   sentenceId: string;
@@ -613,25 +634,37 @@ const HIGHLIGHT_BG_MAP: Record<string, string> = {
 
 function getNoteVisualProps(
   matchingNotes: ReaderNote[],
+  highlightPosition: HighlightPosition = 'none',
 ): { noteClassName: string; highlightStyle: React.CSSProperties | undefined } {
   const boldNote = matchingNotes.find((n) => n.noteType === 'bold');
   const highlightNote = matchingNotes.find((n) => n.noteType === 'highlight');
   const userNote = matchingNotes.find((n) => n.noteType === 'note');
 
+  const effectiveHighlightNote = highlightNote;
+
   const noteClassName = [
     boldNote ? 'reader-inline-note' : '',
-    highlightNote ? `reader-highlight-${highlightNote.highlightColor || 'yellow'}` : '',
+    effectiveHighlightNote ? `reader-highlight-${effectiveHighlightNote.highlightColor || 'yellow'}` : '',
     userNote ? 'reader-inline-user-note' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   let highlightStyle: React.CSSProperties | undefined;
-  if (highlightNote) {
+  if (effectiveHighlightNote) {
+    const radius = '0.375rem';
+    const borderRadius =
+      highlightPosition === 'first'
+        ? `${radius} 0 0 ${radius}`
+        : highlightPosition === 'middle'
+          ? '0'
+          : highlightPosition === 'last'
+            ? `0 ${radius} ${radius} 0`
+            : radius;
+
     highlightStyle = {
-      backgroundColor: HIGHLIGHT_BG_MAP[highlightNote.highlightColor || 'yellow'] || HIGHLIGHT_BG_MAP.yellow,
-      borderRadius: 4,
-      paddingInline: 2,
+      backgroundColor: HIGHLIGHT_BG_MAP[effectiveHighlightNote.highlightColor || 'yellow'] || HIGHLIGHT_BG_MAP.yellow,
+      borderRadius,
     };
   }
 
@@ -670,6 +703,22 @@ function normalizeRange(range: TextRange): TextRange {
   };
 }
 
+function trimRangeWhitespace(sentence: string, range: TextRange): TextRange | null {
+  const normalized = normalizeRange(range);
+  let start = Math.max(0, Math.min(sentence.length, normalized.start));
+  let end = Math.max(start, Math.min(sentence.length, normalized.end));
+
+  while (start < end && /\s/.test(sentence[start] ?? '')) {
+    start += 1;
+  }
+
+  while (end > start && /\s/.test(sentence[end - 1] ?? '')) {
+    end -= 1;
+  }
+
+  return end > start ? { start, end } : null;
+}
+
 function rangesOverlap(a: TextRange, b: TextRange) {
   const normalizedA = normalizeRange(a);
   const normalizedB = normalizeRange(b);
@@ -695,14 +744,17 @@ function findTextRanges(sentence: string, searchText: string): TextRange[] {
   return ranges;
 }
 
-function getReaderNoteRanges(sentence: string, notes: ReaderNote[]) {
+function getReaderNoteRanges(sentence: string, notes: ReaderNote[]): ReaderNoteRange[] {
   return notes.flatMap((note) => {
     const hasStoredRange = typeof note.startOffset === 'number' && typeof note.endOffset === 'number' && note.endOffset > note.startOffset;
     const ranges = hasStoredRange
       ? [{ start: note.startOffset!, end: note.endOffset! }]
       : findTextRanges(sentence, note.selectedText);
 
-    return ranges.map((range) => ({ note, range }));
+    return ranges
+      .map((range) => trimRangeWhitespace(sentence, range))
+      .filter((range): range is TextRange => Boolean(range))
+      .map((range) => ({ note, range }));
   });
 }
 
@@ -716,8 +768,96 @@ function getTermAnnotationRanges(sentence: string, annotations: TermAnnotation[]
       ? [{ start: annotation.startOffset!, end: annotation.endOffset! }]
       : findTextRanges(sentence, annotation.selectedText);
 
-    return ranges.map((range) => ({ annotation, range }));
+    return ranges
+      .map((range) => trimRangeWhitespace(sentence, range))
+      .filter((range): range is TextRange => Boolean(range))
+      .map((range) => ({ annotation, range }));
   });
+}
+
+function getHighlightMatchForToken(tokenRange: TextRange, noteRanges: ReaderNoteRange[]): ReaderNoteRange | undefined {
+  return noteRanges.find(({ note, range }) => note.noteType === 'highlight' && rangesOverlap(tokenRange, range));
+}
+
+function isSameHighlightSegment(a?: ReaderNoteRange, b?: ReaderNoteRange): boolean {
+  if (!a || !b) {
+    return false;
+  }
+
+  return (
+    a.note.id === b.note.id &&
+    a.range.start === b.range.start &&
+    a.range.end === b.range.end &&
+    (a.note.highlightColor || 'yellow') === (b.note.highlightColor || 'yellow')
+  );
+}
+
+function getRawHighlightMatchForToken(
+  sentenceTokens: SentenceToken[],
+  tokenIndex: number,
+  noteRanges: ReaderNoteRange[],
+): ReaderNoteRange | undefined {
+  const token = sentenceTokens[tokenIndex];
+  if (!token) {
+    return undefined;
+  }
+
+  return getHighlightMatchForToken({ start: token.start, end: token.end }, noteRanges);
+}
+
+function getRenderableHighlightMatchForToken(
+  sentenceTokens: SentenceToken[],
+  tokenIndex: number,
+  noteRanges: ReaderNoteRange[],
+): ReaderNoteRange | undefined {
+  const token = sentenceTokens[tokenIndex];
+  const currentMatch = getRawHighlightMatchForToken(sentenceTokens, tokenIndex, noteRanges);
+  if (!token || !currentMatch) {
+    return undefined;
+  }
+
+  if (token.type === 'word') {
+    return currentMatch;
+  }
+
+  const prevMatch = getRawHighlightMatchForToken(sentenceTokens, tokenIndex - 1, noteRanges);
+  const nextMatch = getRawHighlightMatchForToken(sentenceTokens, tokenIndex + 1, noteRanges);
+
+  return isSameHighlightSegment(currentMatch, prevMatch) && isSameHighlightSegment(currentMatch, nextMatch)
+    ? currentMatch
+    : undefined;
+}
+
+function getVisualNotesForToken(
+  matchingNotes: ReaderNote[],
+  sentenceTokens: SentenceToken[],
+  tokenIndex: number,
+  noteRanges: ReaderNoteRange[],
+): ReaderNote[] {
+  const highlightMatch = getRenderableHighlightMatchForToken(sentenceTokens, tokenIndex, noteRanges);
+
+  return matchingNotes.filter((note) => note.noteType !== 'highlight' || note.id === highlightMatch?.note.id);
+}
+
+function getHighlightPositionForToken(
+  sentenceTokens: SentenceToken[],
+  tokenIndex: number,
+  noteRanges: ReaderNoteRange[],
+): HighlightPosition {
+  const currentMatch = getRenderableHighlightMatchForToken(sentenceTokens, tokenIndex, noteRanges);
+  if (!currentMatch) {
+    return 'none';
+  }
+
+  const prevMatch = getRenderableHighlightMatchForToken(sentenceTokens, tokenIndex - 1, noteRanges);
+  const nextMatch = getRenderableHighlightMatchForToken(sentenceTokens, tokenIndex + 1, noteRanges);
+  const continuesFromPrev = isSameHighlightSegment(currentMatch, prevMatch);
+  const continuesToNext = isSameHighlightSegment(currentMatch, nextMatch);
+
+  if (continuesFromPrev && continuesToNext) return 'middle';
+  if (continuesFromPrev) return 'last';
+  if (continuesToNext) return 'first';
+  return 'single';
 }
 
 function parsePhoneticFromAiContent(content: string): string {
@@ -758,14 +898,14 @@ function resolveTermPhonetic(params: {
   const localLookup = lookupLocalTermDetailed(params.term);
   const parsedFromAi = params.aiExplanation ? parsePhoneticFromAiContent(params.aiExplanation) : '';
   const phonetic =
-    params.annotation?.phonetic?.trim() ||
-    params.annotation?.ipa?.trim() ||
-    params.annotation?.pronunciation?.trim() ||
-    parsedFromAi ||
-    vocabularyEntry?.phonetic?.trim() ||
-    vocabularyEntry?.ipa?.trim() ||
-    vocabularyEntry?.pronunciation?.trim() ||
-    localLookup.entry?.phonetic?.trim() ||
+    sanitizePhoneticDisplay(params.annotation?.phonetic) ||
+    sanitizePhoneticDisplay(params.annotation?.ipa) ||
+    sanitizePhoneticDisplay(params.annotation?.pronunciation) ||
+    sanitizePhoneticDisplay(parsedFromAi) ||
+    sanitizePhoneticDisplay(vocabularyEntry?.phonetic) ||
+    sanitizePhoneticDisplay(vocabularyEntry?.ipa) ||
+    sanitizePhoneticDisplay(vocabularyEntry?.pronunciation) ||
+    sanitizePhoneticDisplay(localLookup.entry?.phonetic) ||
     '';
 
   return {
@@ -778,24 +918,20 @@ function resolveTermPhonetic(params: {
 function termPopoverPhoneticDisplay(popover: TermPopoverState): string {
   const fromFields = popover.phonetic?.trim() || popover.ipa?.trim() || popover.pronunciation?.trim();
   if (fromFields) {
-    return fromFields;
+    // Sanitize phonetic to filter out garbage like URLs
+    const sanitized = sanitizePhoneticDisplay(fromFields);
+    if (sanitized) return sanitized;
   }
   const parsed = parsePhoneticFromAiContent(popover.explanation);
   if (parsed) {
-    return parsed;
+    const sanitized = sanitizePhoneticDisplay(parsed);
+    if (sanitized) return sanitized;
   }
-  return '暂无音标';
+  return '';
 }
 
 function truncateTermPreview(term: string) {
   return term.length > 34 ? `${term.slice(0, 34)}...` : term;
-}
-
-function matchTypeLabel(matchType?: string) {
-  if (matchType === 'lemma') return '原形命中';
-  if (matchType === 'phrase') return '短语命中';
-  if (matchType === 'exact') return '原词命中';
-  return '未命中';
 }
 
 function sourceBadgeLabel(provider?: string) {
@@ -816,41 +952,11 @@ function ChipList({ items }: { items?: string[] }) {
   );
 }
 
-function DictionaryUsageSection({ label, items, variant = 'chips' }: { label: string; items?: string[]; variant?: 'chips' | 'lines' }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const clean = (items ?? []).map((item) => item.trim()).filter(Boolean);
-  if (!clean.length) return null;
-  const visibleItems = variant === 'lines' && !isExpanded ? clean.slice(0, 1) : clean;
-
-  return (
-    <section className="dictionary-lookup-section">
-      <p className="dictionary-lookup-section-title">{label}</p>
-      {variant === 'lines' ? (
-        <div className="space-y-1.5">
-          {visibleItems.map((item) => (
-            <p key={item} className="dictionary-lookup-example">
-              {item}
-            </p>
-          ))}
-          {clean.length > 1 ? (
-            <button type="button" onClick={() => setIsExpanded((current) => !current)} className="dictionary-lookup-context-toggle">
-              {isExpanded ? '收起例句' : `展开 ${clean.length - 1} 条`}
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <ChipList items={clean} />
-      )}
-    </section>
-  );
-}
-
 // ── Dictionary text cleaning utilities ──
 
 /** Convert literal "\\n" strings to real newlines, then normalize whitespace. */
 function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const [isSentenceExpanded, setIsSentenceExpanded] = useState(false);
-  const [showAllDefinitions, setShowAllDefinitions] = useState(false);
   const lookup = popover.localLookup;
   const entry = lookup?.entry ?? null;
   const phonetic = termPopoverPhoneticDisplay(popover);
@@ -859,19 +965,6 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
   const supportTags: string[] = [];
   if (entry?.level) supportTags.push(`Level: ${entry.level}`);
   if (entry?.tags) supportTags.push(...entry.tags);
-
-  // Clean definitions
-  const rawDefs = entry?.definitions ?? [];
-  const allDefinitionLines = normalizeDefinitionLines(rawDefs);
-  const maxDefinitionsDefault = 3;
-  const visibleDefinitions = showAllDefinitions ? allDefinitionLines : allDefinitionLines.slice(0, maxDefinitionsDefault);
-  const hasMoreDefinitions = allDefinitionLines.length > maxDefinitionsDefault;
-
-  // Primary meanings (concise)
-  const primaryCn = getPrimaryMeaningCn(entry);
-  const primaryEn = getPrimaryMeaningEn(entry);
-  const allMeaningCnLines = entry ? splitDictionaryLines(entry.meaningCn) : [];
-  const primaryCnLineCount = Math.min(2, allMeaningCnLines.length);
 
   return (
     <div className="dictionary-lookup-card">
@@ -913,125 +1006,143 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
           </div>
         ) : (
           <>
-            {/* Hero card: word + 1-line meanings only, no big bold paragraphs */}
+            {/* Hero card: word + phonetics + primary POS */}
             <section className="dictionary-lookup-hero">
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold tracking-tight text-slate-950 dark:text-slate-50">{entry.word || lookup?.displayWord || popover.term}</h3>
                 {entry.partOfSpeech ? (
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-300">
+                  <span className="vocab-detail-pos">
                     {entry.partOfSpeech}
                   </span>
                 ) : null}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 dark:text-slate-500">
                 {lookup?.query && lookup.query.toLowerCase() !== (entry.word || '').toLowerCase() ? <span>查询：{lookup.query}</span> : null}
-                {entry.lemma ? <span>原形：{entry.lemma}</span> : null}
-                <span>{matchTypeLabel(lookup?.matchType)}</span>
+                {entry.lemma && entry.lemma !== entry.word ? <span>原形：{entry.lemma}</span> : null}
               </div>
               {phonetic !== '暂无音标' ? (
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{phonetic}</p>
               ) : null}
-              {primaryCn ? (
-                <p className="mt-1.5 text-[13px] font-semibold leading-5 text-slate-900 dark:text-slate-100">{primaryCn}</p>
-              ) : null}
-              {primaryEn ? (
-                <p className="mt-0.5 text-[13px] font-medium leading-5 text-slate-700 dark:text-slate-300">{primaryEn}</p>
-              ) : null}
             </section>
 
             <hr className="dictionary-lookup-section-divider" />
-            {/* 中文释义 — only show extra lines beyond hero 1-2 line summary */}
-            {entry.meaningCn && allMeaningCnLines.length > primaryCnLineCount ? (
-              <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">释义</p>
-                <ul className="space-y-0.5">
-                  {allMeaningCnLines.slice(primaryCnLineCount).map((line, i) => (
-                    <li key={i} className="dictionary-lookup-example">{line}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {/* 英文释义 */}
-            {entry.meaningEn ? (
-              <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">英文释义</p>
-                <ul className="space-y-0.5">
-                  {splitDictionaryLines(entry.meaningEn).map((line, i) => (
-                    <li key={i} className="dictionary-lookup-example">{line}</li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {/* 英文定义 — collapsible, max 3 by default */}
-            {allDefinitionLines.length > 0 ? (
-              <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">英文定义</p>
-                <ul className="space-y-0.5">
-                  {visibleDefinitions.map((line, i) => (
-                    <li key={i} className="dictionary-lookup-example">{line}</li>
-                  ))}
-                </ul>
-                {hasMoreDefinitions ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllDefinitions((v) => !v)}
-                    className="mt-1 text-[10px] font-semibold text-sky-700 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100"
-                  >
-                    {showAllDefinitions ? '收起' : `展开更多（+${allDefinitionLines.length - maxDefinitionsDefault}）`}
-                  </button>
+            
+            {/* NEW: Display by POS groups if available */}
+            {entry.posGroups && entry.posGroups.length > 0 ? (
+              <>
+                {entry.posGroups.map((group, idx) => (
+                  <section key={idx} className="dictionary-lookup-section">
+                    <p className="dictionary-lookup-section-title">
+                      {group.pos.toUpperCase()} 释义
+                    </p>
+                    
+                    {/* Chinese definitions for this POS */}
+                    {group.chineseDefinitions.length > 0 && (
+                      <div className="mb-2">
+                        <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">中文</p>
+                        <ul className="space-y-0.5">
+                          {group.chineseDefinitions.map((def, i) => (
+                            <li key={i} className="dictionary-lookup-example">{def}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    
+                    {/* English definitions for this POS */}
+                    {group.englishDefinitions.length > 0 && (
+                      <div>
+                        <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">英文</p>
+                        <ul className="space-y-0.5">
+                          {group.englishDefinitions.map((def, i) => (
+                            <li key={i} className="dictionary-lookup-example">{def}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </>
+            ) : (
+              /* Legacy display for entries without POS groups - show combined meanings */
+              <>
+                {entry.meaningCn ? (
+                  <section className="dictionary-lookup-section">
+                    <p className="dictionary-lookup-section-title">释义</p>
+                    <ul className="space-y-0.5">
+                      {splitDictionaryLines(entry.meaningCn).map((line, i) => (
+                        <li key={i} className="dictionary-lookup-example">{line}</li>
+                      ))}
+                    </ul>
+                  </section>
                 ) : null}
-              </section>
-            ) : null}
+
+                {entry.meaningEn ? (
+                  <section className="dictionary-lookup-section">
+                    <p className="dictionary-lookup-section-title">英文释义</p>
+                    <ul className="space-y-0.5">
+                      {splitDictionaryLines(entry.meaningEn).map((line, i) => (
+                        <li key={i} className="dictionary-lookup-example">{line}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </>
+            )}
 
             <hr className="dictionary-lookup-section-divider" />
-            {/* 用法 / 搭配 */}
-            {(entry.collocations ?? []).length > 0 || (entry.ieltsReplacements ?? []).length > 0 ? (
+            
+            {/* Extended info: word family, tags, examples, synonyms/antonyms */}
+            {(entry.wordFamily ?? []).length > 0 || (entry.examples ?? []).length > 0 || 
+             (entry.collocations ?? []).length > 0 || (entry.synonyms ?? []).length > 0 || 
+             (entry.antonyms ?? []).length > 0 || supportTags.length > 0 ? (
               <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">用法 / 搭配</p>
+                <p className="dictionary-lookup-section-title">拓展信息</p>
+                
+                {/* Word Family */}
+                {entry.wordFamily?.length ? (
+                  <div className="mb-2">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">词形变化</p>
+                    <ChipList items={entry.wordFamily} />
+                  </div>
+                ) : null}
+                
+                {/* Examples */}
+                {entry.examples?.length ? (
+                  <div className="mb-2">
+                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">例句</p>
+                    <ul className="space-y-0.5">
+                      {entry.examples.slice(0, 3).map((ex, i) => (
+                        <li key={i} className="dictionary-lookup-example text-xs">{ex}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                
+                {/* Collocations */}
                 {entry.collocations?.length ? (
-                  <div className="mb-1.5">
+                  <div className="mb-2">
                     <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">常见搭配</p>
                     <ChipList items={entry.collocations} />
                   </div>
                 ) : null}
-                {entry.ieltsReplacements?.length ? (
-                  <div>
-                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">雅思替换</p>
-                    <ChipList items={entry.ieltsReplacements} />
-                  </div>
-                ) : null}
-              </section>
-            ) : null}
-
-            {/* 例句 */}
-            {(entry.examples ?? []).length > 0 ? (
-              <DictionaryUsageSection label="例句" items={entry.examples} variant="lines" />
-            ) : null}
-
-            {/* 词族 / 标签 */}
-            {(entry.synonyms ?? []).length > 0 || (entry.antonyms ?? []).length > 0 || (entry.wordFamily ?? []).length > 0 || supportTags.length > 0 ? (
-              <section className="dictionary-lookup-section">
-                <p className="dictionary-lookup-section-title">词族 / 标签</p>
+                
+                {/* Synonyms */}
                 {entry.synonyms?.length ? (
-                  <div className="mb-1.5">
+                  <div className="mb-2">
                     <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">同义词</p>
                     <ChipList items={entry.synonyms} />
                   </div>
                 ) : null}
+                
+                {/* Antonyms */}
                 {entry.antonyms?.length ? (
-                  <div className="mb-1.5">
+                  <div className="mb-2">
                     <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">反义词</p>
                     <ChipList items={entry.antonyms} />
                   </div>
                 ) : null}
-                {entry.wordFamily?.length ? (
-                  <div className="mb-1.5">
-                    <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">词族</p>
-                    <ChipList items={entry.wordFamily} />
-                  </div>
-                ) : null}
+                
+                {/* Tags */}
                 {supportTags.length > 0 ? (
                   <div>
                     <p className="mb-1 text-[10px] text-slate-400 dark:text-slate-500">标签</p>
@@ -1042,7 +1153,7 @@ function LocalDictionaryContent({ popover }: { popover: TermPopoverState }) {
             ) : null}
 
             <hr className="dictionary-lookup-section-divider" />
-            {/* 来源 — source URL, badge, license, attribution only here */}
+            {/* Source attribution */}
             {(entry.source || entry.license || entry.attribution || popover.provider) ? (
               <section className="dictionary-lookup-section text-[10px] text-slate-400 dark:text-slate-500">
                 {popover.provider ? (
@@ -1193,7 +1304,7 @@ function TermExplanationPopover({
   popover,
   layout,
   isExplainingTerm,
-  termAlreadyInVocabulary,
+  termVocabularyStatus,
   onCopy,
   onSaveTerm,
   onGenerateAi,
@@ -1208,7 +1319,10 @@ function TermExplanationPopover({
   popover: TermPopoverState;
   layout: TermPopoverLayout;
   isExplainingTerm: boolean;
-  termAlreadyInVocabulary: boolean;
+  termVocabularyStatus: {
+    local: boolean;
+    aiContext: boolean;
+  };
   onCopy: () => void;
   onSaveTerm: (sourceType: 'local' | 'ai') => void;
   onGenerateAi: () => void;
@@ -1230,27 +1344,35 @@ function TermExplanationPopover({
   }, []);
 
   const phonetic = termPopoverPhoneticDisplay(popover);
+  const pronunciationAudioUrl =
+    popover.localLookup?.entry?.audioUrl ||
+    storage.getVocabulary().find((word) => word.word.trim().toLowerCase() === popover.term.trim().toLowerCase())?.audioUrl;
   const hasAiExplanation = !!(popover.aiExplanation || (popover.source === 'ai' && popover.explanation?.trim()));
+  const activeTabAlreadySaved = activeTab === 'ai' ? termVocabularyStatus.aiContext : termVocabularyStatus.local;
+  const canSaveActiveTab = activeTab === 'local' || hasAiExplanation;
 
   // Auto-pronounce on popover open (once per term)
-  const autoPronouncedRef = useRef(false);
+  const autoPronouncedRef = useRef<string>('');
   useEffect(() => {
-    if (!autoPronouncedRef.current && isSpeechSupported()) {
-      autoPronouncedRef.current = true;
-      const settings = storage.getReaderSettings();
-      if (settings.autoPronounceOnLookup) {
-        speakWord(popover.term);
-      }
-    }
+    // Only auto-pronounce if setting is enabled and term hasn't been pronounced yet
+    const settings = storage.getReaderSettings();
+    if (!settings.autoPronounceOnLookup) return;
+    if (autoPronouncedRef.current === popover.term) return;
+
+    autoPronouncedRef.current = popover.term;
+
+    const phonetic = popover.phonetic || popover.ipa || popover.pronunciation;
+    void playWordPronunciation(popover.term, pronunciationAudioUrl, phonetic);
+
     return () => {
-      stopSpeech();
+      // Don't stop speech on unmount - let it finish playing
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- run once per popover mount (keyed)
-  }, []);
+  }, [popover.term, pronunciationAudioUrl, popover.phonetic, popover.ipa, popover.pronunciation]);
 
   const handleSpeakWord = useCallback(() => {
-    speakWord(popover.term);
-  }, [popover.term]);
+    const phonetic = popover.phonetic || popover.ipa || popover.pronunciation;
+    void playWordPronunciation(popover.term, pronunciationAudioUrl, phonetic);
+  }, [popover.term, popover.phonetic, popover.ipa, popover.pronunciation, pronunciationAudioUrl]);
 
 
 
@@ -1306,8 +1428,8 @@ function TermExplanationPopover({
           <div className="reader-term-popover-chip" title={popover.term}>
             {truncateTermPreview(popover.term)}
           </div>
-          {isSpeechSupported() ? (
-            <button type="button" onClick={handleSpeakWord} className="reader-term-popover-speaker-btn" aria-label="朗读单词" title="朗读单词">
+          {isPronunciationPlaybackSupported() ? (
+            <button type="button" onClick={handleSpeakWord} className="reader-term-popover-speaker-btn" aria-label="播放发音" title="播放发音">
               <Volume2 className="h-3.5 w-3.5" />
             </button>
           ) : null}
@@ -1333,14 +1455,14 @@ function TermExplanationPopover({
             <Copy className="mr-1 h-3.5 w-3.5" />
             <span className="reader-term-action-label">复制</span>
           </Button>
-          {termAlreadyInVocabulary ? (
+          {activeTabAlreadySaved ? (
             <span className="reader-term-popover-vocab-status" role="status">已收录</span>
-          ) : (
+          ) : canSaveActiveTab ? (
             <Button type="button" onClick={() => onSaveTerm(activeTab)} variant="success" size="sm" className="px-2.5 py-1.5 text-xs">
               <BookOpen className="mr-1 h-3.5 w-3.5" />
               <span className="reader-term-action-label">生词</span>
             </Button>
-          )}
+          ) : null}
           {activeTab === 'ai' && !hasAiExplanation ? (
             <Button type="button" onClick={onGenerateAi} disabled={isExplainingTerm} variant="soft" size="sm" className="px-2.5 py-1.5 text-xs">
               <Sparkles className="mr-1 h-3.5 w-3.5" />
@@ -1414,6 +1536,11 @@ export function Reader() {
   const [selectedReaderNoteId, setSelectedReaderNoteId] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>('idle');
   const [notice, setNotice] = useState('');
+  const [confirmDialog, setConfirmDialog] = useState<ReaderConfirmDialogState>({
+    open: false,
+    message: '',
+    onConfirm: () => {},
+  });
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [costConfirmDepth, setCostConfirmDepth] = useState<OutputDepth | null>(null);
@@ -1457,6 +1584,9 @@ export function Reader() {
   const pendingUrlArticleIdRef = useRef<string | null>(null);
   const hasTermPopover = Boolean(termPopover);
   const [aiHighlightSpans, setAiHighlightSpans] = useState<Array<{ text: string; kind: string }>>([]);
+  const closeConfirmDialog = useCallback(() => {
+    setConfirmDialog({ open: false, message: '', onConfirm: () => {} });
+  }, []);
   const handleStructureHighlight = useCallback(
     (spans: Array<{ text: string; kind: string }>) => {
       setAiHighlightSpans(spans);
@@ -3753,67 +3883,98 @@ export function Reader() {
   }, [activeSentence, panelState, readerSettings, upsertSentenceNote]);
 
   const handleClearCurrentAnalysis = useCallback(() => {
-    if (!activeSentence) {
+    if (!activeSentence || !selectedDoc) {
       return;
     }
 
-    if (!window.confirm('确定清空当前句子的精读正文吗？翻译、笔记、生词与重点标记会保留。')) {
-      return;
-    }
+    setConfirmDialog({
+      open: true,
+      title: '清空精读正文',
+      message: '确定清空当前句子的精读正文吗？翻译、笔记、生词与重点标记会保留。',
+      confirmLabel: '清空精读',
+      danger: true,
+      onConfirm: () => {
+        closeConfirmDialog();
 
     const editedAt = new Date().toISOString();
-    const note = upsertSentenceNote({
-      sentence: activeSentence,
-      translation: panelState.type === 'sentence' ? panelState.translation : activeSentence.savedNote?.translation,
-      localTranslationHint: panelState.type === 'sentence' ? panelState.localTranslationHint : activeSentence.savedNote?.localTranslationHint,
-      analysis: '',
-      analysisPurpose: panelState.type === 'sentence'
-        ? panelState.analysisPurpose ?? activeSentence.savedNote?.analysisPurpose
-        : activeSentence.savedNote?.analysisPurpose,
-      outputDepth: panelState.type === 'sentence'
-        ? panelState.outputDepth ?? activeSentence.savedNote?.outputDepth
-        : activeSentence.savedNote?.outputDepth,
-      analysisVersion: panelState.type === 'sentence' ? panelState.analysisVersion : activeSentence.savedNote?.analysisVersion,
-      analysisDetailLevel: panelState.type === 'sentence'
-        ? panelState.analysisDetailLevel ?? activeSentence.savedNote?.analysisDetailLevel
-        : activeSentence.savedNote?.analysisDetailLevel,
-      analysisMode: panelState.type === 'sentence'
-        ? panelState.analysisMode ?? activeSentence.savedNote?.analysisMode
-        : activeSentence.savedNote?.analysisMode,
-      analysisGeneratedAt: panelState.type === 'sentence'
-        ? panelState.analysisGeneratedAt ?? activeSentence.savedNote?.analysisGeneratedAt
-        : activeSentence.savedNote?.analysisGeneratedAt,
-      analysisEditedAt: editedAt,
-      analysisEditedManually: true,
-      analysisModel: panelState.type === 'sentence' ? panelState.analysisModel : activeSentence.savedNote?.analysisModel,
-      analysisProvider: panelState.type === 'sentence' ? panelState.analysisProvider : activeSentence.savedNote?.analysisProvider,
-      sentenceStructure: panelState.type === 'sentence' ? panelState.sentenceStructure : activeSentence.savedNote?.sentenceStructure,
-      sentenceStructureStatus: panelState.type === 'sentence' ? panelState.sentenceStructureStatus : activeSentence.savedNote?.sentenceStructureStatus,
-      sentenceStructureError: panelState.type === 'sentence' ? panelState.sentenceStructureError : activeSentence.savedNote?.sentenceStructureError,
-      stepwiseSections: undefined,
-      stepwiseStatus: undefined,
-      stepwiseErrors: undefined,
+    const translation = panelState.type === 'sentence' ? panelState.translation : activeSentence.savedNote?.translation;
+    const localTranslationHint = panelState.type === 'sentence' ? panelState.localTranslationHint : activeSentence.savedNote?.localTranslationHint;
+    const shouldKeepSentenceNote = hasRetainableSentenceNoteContent({ translation, localTranslationHint });
+
+    const existingNotes = storage.getSentenceNotes();
+    const existingNote = existingNotes.find((note) => {
+      return (
+        note.id === activeSentence.savedNote?.id ||
+        note.sentenceId === activeSentence.id ||
+        (note.sourceArticleId === selectedDoc.id && note.sentence === activeSentence.text)
+      );
     });
+
+    if (!shouldKeepSentenceNote) {
+      const nextNotes = existingNote
+        ? existingNotes.filter((note) => note.id !== existingNote.id)
+        : existingNotes;
+
+      storage.saveSentenceNotes(nextNotes);
+      setSentenceNotes(nextNotes);
+      setPanelState({ type: 'sentence', text: activeSentence.text, saved: false });
+      setAutoSaveStatus('idle');
+      showNotice('已清空精读并移出句子库');
+      return;
+    }
+
+    const note: SentenceNote = existingNote
+      ? {
+          ...existingNote,
+          sentenceId: activeSentence.id,
+          sentence: activeSentence.text,
+          translation,
+          localTranslationHint,
+          analysis: '',
+          analysisPurpose: undefined,
+          outputDepth: undefined,
+          analysisVersion: undefined,
+          analysisDetailLevel: undefined,
+          analysisMode: undefined,
+          analysisGeneratedAt: undefined,
+          analysisEditedAt: editedAt,
+          analysisEditedManually: true,
+          analysisModel: undefined,
+          analysisProvider: undefined,
+          sentenceStructure: undefined,
+          sentenceStructureStatus: undefined,
+          sentenceStructureError: undefined,
+          stepwiseSections: undefined,
+          stepwiseStatus: undefined,
+          stepwiseErrors: undefined,
+          sourceArticleTitle: selectedDoc.title,
+        }
+      : createSentenceNote({
+          sentenceId: activeSentence.id,
+          sentence: activeSentence.text,
+          sourceArticle: selectedDoc,
+          translation,
+          localTranslationHint,
+          analysis: '',
+          analysisEditedAt: editedAt,
+          analysisEditedManually: true,
+        });
+
+    const nextNotes = existingNote
+      ? existingNotes.map((item) => (item.id === existingNote.id ? note : item))
+      : [note, ...existingNotes];
+
+    storage.saveSentenceNotes(nextNotes);
+    setSentenceNotes(nextNotes);
 
     setPanelState({
       type: 'sentence',
       text: activeSentence.text,
-      translation: note?.translation,
-      localTranslationHint: note?.localTranslationHint,
+      translation: note.translation,
+      localTranslationHint: note.localTranslationHint,
       analysis: '',
-      analysisPurpose: note?.analysisPurpose,
-      outputDepth: note?.outputDepth,
-      analysisVersion: note?.analysisVersion,
-      analysisDetailLevel: note?.analysisDetailLevel,
-      analysisMode: note?.analysisMode,
-      analysisGeneratedAt: note?.analysisGeneratedAt,
-      analysisEditedAt: note?.analysisEditedAt,
-      analysisEditedManually: note?.analysisEditedManually,
-      analysisModel: note?.analysisModel,
-      analysisProvider: note?.analysisProvider,
-      sentenceStructure: note?.sentenceStructure,
-      sentenceStructureStatus: note?.sentenceStructureStatus,
-      sentenceStructureError: note?.sentenceStructureError,
+      analysisEditedAt: note.analysisEditedAt,
+      analysisEditedManually: note.analysisEditedManually,
       stepwiseSections: undefined,
       stepwiseStatus: undefined,
       stepwiseErrors: undefined,
@@ -3821,7 +3982,9 @@ export function Reader() {
     });
     setAutoSaveStatus('updated');
     showNotice('已清空精读正文');
-  }, [activeSentence, panelState, upsertSentenceNote]);
+      },
+    });
+  }, [activeSentence, closeConfirmDialog, panelState, selectedDoc]);
 
   const handleAddTerm = useCallback(async (term?: string, sourceOverride?: 'local' | 'ai') => {
     if (!activeSentence || !selectedDoc) {
@@ -3954,12 +4117,14 @@ export function Reader() {
     if (!text.trim() || !range) return;
 
     const existingNotes = storage.getReaderNotes();
+    // For highlight notes, also check highlightColor to allow toggling same color
     const duplicate = existingNotes.find(n =>
       n.articleId === selectedDoc.id &&
       n.sentenceId === activeSentence.id &&
       n.startOffset === range.start &&
       n.endOffset === range.end &&
-      n.noteType === noteType,
+      n.noteType === noteType &&
+      (noteType !== 'highlight' || n.highlightColor === highlightColor),
     );
     const label = NOTE_TYPE_LABELS[noteType];
     if (duplicate) {
@@ -4107,16 +4272,25 @@ export function Reader() {
   }, [activeSentence, noteDraft, selectedDoc]);
 
   const handleDeleteReaderNote = useCallback((noteId: string) => {
-    if (!window.confirm('确定删除这个重点标记吗？')) {
-      return;
-    }
+    const targetNote = storage.getReaderNotes().find((note) => note.id === noteId);
+    const isPlainNote = targetNote?.styleType === 'note' || targetNote?.noteType === 'note';
 
-    storage.deleteReaderNote(noteId);
-    setReaderNotes(storage.getReaderNotes());
-    setSelectedReaderNoteId((currentId) => (currentId === noteId ? null : currentId));
-    setNoteDraft((currentDraft) => (currentDraft?.editingId === noteId ? null : currentDraft));
-    showNotice('重点标记已删除');
-  }, []);
+    setConfirmDialog({
+      open: true,
+      title: isPlainNote ? '删除笔记' : '删除重点标记',
+      message: isPlainNote ? '确定删除这条笔记吗？' : '确定删除这个重点标记吗？',
+      confirmLabel: '删除',
+      danger: true,
+      onConfirm: () => {
+        closeConfirmDialog();
+        storage.deleteReaderNote(noteId);
+        setReaderNotes(storage.getReaderNotes());
+        setSelectedReaderNoteId((currentId) => (currentId === noteId ? null : currentId));
+        setNoteDraft((currentDraft) => (currentDraft?.editingId === noteId ? null : currentDraft));
+        showNotice(isPlainNote ? '笔记已删除' : '重点标记已删除');
+      },
+    });
+  }, [closeConfirmDialog]);
 
   const findExistingTermAnnotation = useCallback((term: string, range?: TextRange | null) => {
     if (!activeSentence || !selectedDoc) {
@@ -4564,17 +4738,33 @@ export function Reader() {
     (panelState.type === 'sentence' && (panelState.translation || panelState.localTranslationHint || panelState.analysis)),
   );
   const sentenceInSentenceBank = Boolean(activeSentence?.savedNote);
-  const termPopoverTermInVocabulary = useMemo(() => {
+  const termPopoverVocabularyStatus = useMemo(() => {
     void vocabRev;
     if (!termPopover) {
-      return false;
+      return { local: false, aiContext: false };
     }
     const t = termPopover.term.trim().toLowerCase();
     if (!t) {
-      return false;
+      return { local: false, aiContext: false };
     }
-    return storage.getVocabulary().some((w) => w.word.trim().toLowerCase() === t);
-  }, [termPopover, vocabRev]);
+    const vocabulary = storage.getVocabulary();
+    const entries = vocabulary.filter((w) => w.word.trim().toLowerCase() === t);
+    const local = entries.length > 0;
+    const aiContext = entries.some((word) => {
+      const contextMatch = (word.contexts ?? []).some((ctx) => {
+        const sameSentence = ctx.sentenceId === activeSentence?.id || ctx.sourceSentence === termPopover.sentence;
+        const sameText = ctx.selectedText.trim().toLowerCase() === t;
+        return sameSentence && sameText && Boolean(ctx.aiContextExplanation?.trim());
+      });
+      const legacyMatch =
+        word.articleId === selectedDoc?.id &&
+        word.sourceText === termPopover.sentence &&
+        Boolean((word.contextualMeaning || word.aiExplanation)?.trim());
+      return contextMatch || legacyMatch;
+    });
+
+    return { local, aiContext };
+  }, [activeSentence?.id, selectedDoc?.id, termPopover, vocabRev]);
   const sentenceToolbarActions = useMemo<DeepReadToolbarAction[]>(() => {
     const saveVariant: DeepReadToolbarAction['variant'] = sentenceInSentenceBank ? 'status' : 'action';
     return [
@@ -4628,7 +4818,7 @@ export function Reader() {
         label: '朗读句子',
         icon: <Volume2 className="h-4 w-4" />,
         onClick: () => {
-          if (activeSentence) speakSentence(activeSentence.text);
+          if (activeSentence) void speakSentence(activeSentence.text);
         },
         color: 'blue' as const,
       }] : []),
@@ -4664,7 +4854,7 @@ export function Reader() {
     }
 
     const sr = anchor.getBoundingClientRect();
-    const dockMaxW = Math.min(480, window.innerWidth - 16);
+    const dockMaxW = Math.min(760, window.innerWidth - 16);
     const dockH = 118;
 
     const SENTENCE_PAD = 8;
@@ -4794,8 +4984,9 @@ export function Reader() {
             <div className="flex items-center gap-1">
               <Link
                 to="/import"
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                className="reader-sidebar-toggle"
                 title="导入文章"
+                aria-label="导入文章"
               >
                 <FilePlus className="h-4 w-4" />
               </Link>
@@ -4888,7 +5079,7 @@ export function Reader() {
         onMouseDown={handleReaderPaperMouseDown}
       >
         {selectedDoc ? (
-          <div className="mx-auto max-w-3xl">
+          <div className="relative mx-auto max-w-3xl">
             <div data-reader-article-heading="true" className="reader-sticky-header">
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 items-center gap-2">
@@ -4900,14 +5091,6 @@ export function Reader() {
                       {selectedDoc.source || selectedDoc.category}
                     </span>
                   )}
-                  <Link
-                    to={`/typing-practice?doc=${selectedDoc.id}`}
-                    className="ml-1 inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-50/80 px-2 py-0.5 text-[11px] font-medium text-amber-700 opacity-70 transition-opacity hover:opacity-100 dark:border-amber-500/30 dark:bg-amber-900/20 dark:text-amber-400"
-                    title="Typing Practice (Experimental)"
-                  >
-                    <Keyboard className="h-3 w-3" />
-                    <span className="hidden sm:inline">Typing</span>
-                  </Link>
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
                   <span>{selectedDoc.wordCount ?? 0} words</span>
@@ -4991,14 +5174,15 @@ export function Reader() {
                                   : ''
                         }`}
                       >
-                        {sentenceTokens.length > 0 ? sentenceTokens.map((token) => {
+                        {sentenceTokens.length > 0 ? sentenceTokens.map((token, tokenIndex) => {
                           const tokenRange = { start: token.start, end: token.end };
                           const matchingNotes = noteRanges
                             .filter(({ range }) => rangesOverlap(tokenRange, range))
                             .map(({ note }) => note);
                           const matchingAnnotation = sentenceTermAnnotationRanges.find(({ range }) => rangesOverlap(tokenRange, range))?.annotation;
+                          const visualNotes = getVisualNotesForToken(matchingNotes, sentenceTokens, tokenIndex, noteRanges);
                           const boldNote = matchingNotes.find((note) => note.noteType === 'bold');
-                          const highlightNote = matchingNotes.find((note) => note.noteType === 'highlight');
+                          const highlightNote = visualNotes.find((note) => note.noteType === 'highlight');
                           const userNote = matchingNotes.find((note) => note.noteType === 'note');
                           const isSelectedTerm = Boolean(selectedRange && rangesOverlap(tokenRange, selectedRange));
                           const noteId = userNote?.id ?? boldNote?.id ?? highlightNote?.id;
@@ -5018,7 +5202,11 @@ export function Reader() {
                                 return false;
                               })
                             : undefined;
-                          const { noteClassName, highlightStyle } = getNoteVisualProps(matchingNotes);
+                          
+                          const highlightPosition = highlightNote
+                            ? getHighlightPositionForToken(sentenceTokens, tokenIndex, noteRanges)
+                            : 'none';
+                          const { noteClassName, highlightStyle } = getNoteVisualProps(visualNotes, highlightPosition);
                           const tokenClassName = [
                             'reader-token',
                             token.type === 'word' ? 'reader-token-word' : '',
@@ -5205,7 +5393,11 @@ export function Reader() {
                         ? rangesOverlap(tokenRange, currentSentenceSelection.range)
                         : false;
 
-                      const { noteClassName, highlightStyle } = getNoteVisualProps(matchingNotes);
+                      const visualNotes = getVisualNotesForToken(matchingNotes, activeSentenceTokens, ti, activeSentenceNoteRanges);
+                      const highlightPosition = visualNotes.some((note) => note.noteType === 'highlight')
+                        ? getHighlightPositionForToken(activeSentenceTokens, ti, activeSentenceNoteRanges)
+                        : 'none';
+                      const { noteClassName, highlightStyle } = getNoteVisualProps(visualNotes, highlightPosition);
                       const csTokenClass = [
                         'reader-token',
                         token.type === 'word' ? 'reader-token-word' : '',
@@ -5700,7 +5892,7 @@ export function Reader() {
               popover={termPopover}
               layout={termPopoverLayout}
               isExplainingTerm={isExplainingTerm}
-              termAlreadyInVocabulary={termPopoverTermInVocabulary}
+              termVocabularyStatus={termPopoverVocabularyStatus}
               onCopy={handleCopyTermExplanation}
               onSaveTerm={handleSaveTermFromPopover}
               onGenerateAi={handleGenerateAiForPopover}
@@ -5715,6 +5907,16 @@ export function Reader() {
             document.body,
           )
         : null}
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        confirmLabel={confirmDialog.confirmLabel}
+        danger={confirmDialog.danger}
+        onConfirm={confirmDialog.onConfirm}
+        onCancel={closeConfirmDialog}
+      />
     </div>
   );
 }
